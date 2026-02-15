@@ -1,0 +1,175 @@
+.sidebar {
+  width: 260px;
+  height: 100vh;
+  background: #ffffff;
+  border-right: 1px solid #edf2f7;
+  position: fixed;
+  left: 0; /* Desktop par hamesha dikhega */
+  top: 0;
+  z-index: 1001;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.02);
+}
+
+.collapsed {
+  width: 85px;
+}
+
+/* --- Logo Section --- */
+.logoBox {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 80px;
+}
+
+.logo {
+  height: 60px;
+  object-fit: contain;
+}
+
+/* --- Navigation & Underline Fix --- */
+.nav {
+  padding: 10px 12px;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: #8a94a6;
+  cursor: pointer;
+  margin-bottom: 6px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  text-decoration: none !important; /* No underline */
+  outline: none !important;
+}
+
+.navItem:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+  text-decoration: none !important;
+}
+
+/* --- Active State --- */
+.active {
+  background: #0076BE !important; /* Figma Blue */
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(0, 118, 190, 0.2);
+  text-decoration: none !important;
+}
+
+.active .icon {
+  color: #ffffff !important;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* --- User Profile (Bottom Section) --- */
+.userProfile {
+  margin: 15px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  background: #0076BE;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.userRole {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b3674;
+  margin: 0;
+}
+
+.logoutText {
+  font-size: 11px;
+  color: #ee5d50;
+  font-weight: 500;
+}
+
+/* --- Toggle Button Always Visible --- */
+.toggleBtn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  transition: all 0.2s;
+}
+
+/* --- Mobile View Support (Fix for not opening) --- */
+@media (max-width: 768px) {
+  .sidebar {
+    left: -260px; /* Mobile par hide rakho by default */
+  }
+
+  /* Jab 'isOpen' prop se ye class add hogi */
+  .sidebarOpen {
+    left: 0 !important;
+  }
+
+  .collapsed {
+    left: -260px; /* Mobile par collapse ka sense nahi banta, hide hi rahega */
+  }
+}
+
+/* --- Overlay Fix --- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: 0.3s;
+}
+
+.overlayVisible {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Scrollbar */
+.nav::-webkit-scrollbar { width: 4px; }
+.nav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }

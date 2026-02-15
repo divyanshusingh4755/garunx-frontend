@@ -1,0 +1,222 @@
+/* --- Global Container --- */
+.container {
+  padding: 30px;
+  background-color: #f4f7fe;
+  min-height: 100vh;
+  font-family: 'Plus Jakarta Sans', sans-serif; /* Modern dashboard font */
+}
+
+/* --- Header Section --- */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  gap: 15px;
+}
+
+.titleSection h1 {
+  color: #2b3674;
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.titleSection p {
+  color: #a3aed0;
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.addBtn {
+  background: #4318ff;
+  color: white;
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: none;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 10px 20px rgba(67, 24, 255, 0.2);
+}
+
+.addBtn:hover {
+  background: #3311cc;
+  transform: translateY(-3px);
+  box-shadow: 0 12px 25px rgba(67, 24, 255, 0.3);
+}
+
+/* --- Table Image Fix (Ab image badi nahi dikhegi) --- */
+.tableImg {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid #e0e5f2;
+}
+
+/* --- Action Buttons --- */
+.actionButtons {
+  display: flex;
+  gap: 10px;
+}
+
+.editBtn, .deleteBtn {
+  padding: 8px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: 0.2s;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.editBtn { background-color: #e6f0ff; color: #4318ff; }
+.editBtn:hover { background-color: #4318ff; color: white; }
+
+.deleteBtn { background-color: #feebeb; color: #ee5d50; }
+.deleteBtn:hover { background-color: #ee5d50; color: white; }
+
+/* --- Edit Popup (Modal) Form Logic --- */
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 10px 0;
+}
+
+.imageUploadSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: #f8faff;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px dashed #d1d9e8;
+}
+
+.previewWrapper {
+  position: relative;
+  width: 100px;
+  height: 100px;
+}
+
+.previewImg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid white;
+  box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+}
+
+.uploadLabel {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: #4318ff;
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  border: 2px solid white;
+}
+
+/* --- Form Fields --- */
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inputGroup label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2b3674;
+  margin-left: 4px;
+}
+
+.editForm input {
+  padding: 14px 16px;
+  border: 1px solid #d1d9e8;
+  border-radius: 14px;
+  font-size: 15px;
+  transition: 0.3s;
+  background: white;
+}
+
+.editForm input:focus {
+  border-color: #4318ff;
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(67, 24, 255, 0.1);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+/* --- Modal Footer --- */
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.cancelBtn {
+  background: #f4f7fe;
+  color: #2b3674;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+}
+
+.submitBtn {
+  background: #4318ff;
+  color: white;
+  padding: 12px 30px;
+  border-radius: 12px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  min-width: 150px;
+}
+
+/* --- Responsive Adjustments --- */
+@media (max-width: 768px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .addBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+  }
+
+  .modalFooter {
+    flex-direction: column-reverse;
+  }
+
+  .cancelBtn, .submitBtn {
+    width: 100%;
+  }
+}

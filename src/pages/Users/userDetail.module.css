@@ -1,0 +1,176 @@
+/* Container & Main Layout */
+.container { 
+  padding: 2rem; 
+  background: #f4f7fe; 
+  min-height: 100vh; 
+  font-family: 'DM Sans', sans-serif;
+}
+
+.topNav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.backBtn { 
+  display: flex; 
+  align-items: center; 
+  gap: 8px; 
+  border: none; 
+  background: white; 
+  color: #4318ff; 
+  font-weight: 700; 
+  cursor: pointer; 
+  padding: 10px 18px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  transition: 0.3s;
+}
+
+.backBtn:hover {
+  transform: translateX(-5px);
+  background: #4318ff;
+  color: white;
+}
+
+.pageTitle { font-size: 20px; font-weight: 700; color: #2b3674; }
+
+/* Grid Structure */
+.profileGrid { 
+  display: grid; 
+  grid-template-columns: 350px 1fr; 
+  gap: 30px; 
+}
+
+/* Left Section: Main Identity Card */
+.mainIdentityCard { 
+  background: white; 
+  border-radius: 25px; 
+  padding: 40px 20px; 
+  text-align: center; 
+  box-shadow: 0 10px 30px rgba(0,0,0,0.03); 
+  height: fit-content;
+  position: relative;
+}
+
+.avatarWrapper {
+  position: relative;
+  width: 130px;
+  height: 130px;
+  margin: 0 auto 20px;
+}
+
+.largeAvatar { 
+  width: 100%; 
+  height: 100%; 
+  border-radius: 50%; 
+  border: 5px solid #f4f7fe; 
+  object-fit: cover;
+}
+
+.defaultAvatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #f4f7fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.onlineDot {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  background: #05CD99;
+  border: 3px solid white;
+  border-radius: 50%;
+}
+
+.basicInfo h1 { 
+  font-size: 24px; 
+  color: #2b3674; 
+  margin-bottom: 5px; 
+  text-transform: capitalize; 
+  font-weight: 800;
+}
+
+.roleTag { color: #a3aed0; font-weight: 600; font-size: 14px; margin-bottom: 15px; }
+
+.badgeRow { display: flex; justify-content: center; gap: 10px; align-items: center; }
+
+.activeBadge { background: #E6F9F4; color: #05CD99; padding: 6px 16px; border-radius: 12px; font-weight: 700; font-size: 12px; }
+.inactiveBadge { background: #FDEEEE; color: #EE5D50; padding: 6px 16px; border-radius: 12px; font-weight: 700; font-size: 12px; }
+
+.idBadge { background: #f4f7fe; color: #2b3674; padding: 6px 16px; border-radius: 12px; font-weight: 700; font-size: 12px; }
+
+/* Right Section: Info Details Wrapper */
+.infoDetailsWrapper { 
+  background: white; 
+  border-radius: 25px; 
+  padding: 35px; 
+  box-shadow: 0 10px 30px rgba(0,0,0,0.03); 
+}
+
+.sectionHeader { margin-bottom: 25px; border-bottom: 1px solid #f4f7fe; padding-bottom: 15px; }
+.sectionHeader h3 { font-size: 18px; color: #2b3674; font-weight: 700; }
+
+.detailsGrid { 
+  display: grid; 
+  grid-template-columns: repeat(2, 1fr); 
+  gap: 20px; 
+}
+
+.infoBox { 
+  display: flex; 
+  align-items: center; 
+  gap: 15px; 
+  background: #f8f9ff; 
+  padding: 20px; 
+  border-radius: 18px; 
+  transition: 0.3s;
+}
+
+.infoBox:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(67, 24, 255, 0.08); }
+
+.iconCircle { 
+  background: white; 
+  width: 45px; 
+  height: 45px; 
+  border-radius: 12px; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  color: #4318ff; 
+  box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+}
+
+.infoBox p { margin: 0; color: #a3aed0; font-size: 13px; font-weight: 600; }
+.infoBox strong { color: #2b3674; font-size: 15px; display: block; margin-top: 2px; }
+
+.highlightText { color: #4318ff !important; font-weight: 800 !important; }
+
+/* Responsive Media Queries */
+@media (max-width: 1024px) {
+  .profileGrid { grid-template-columns: 1fr; }
+  .mainIdentityCard { height: auto; }
+}
+
+@media (max-width: 600px) {
+  .container { padding: 1rem; }
+  .detailsGrid { grid-template-columns: 1fr; }
+  .topNav { flex-direction: column; gap: 15px; align-items: flex-start; }
+  .infoBox { padding: 15px; }
+  .mainIdentityCard { padding: 30px 15px; }
+}
+
+/* Utils */
+.centerBox { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 80vh; }
+.loader { 
+  width: 50px; height: 50px; border: 5px solid #f3f3f3; border-top: 5px solid #4318ff; 
+  border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px;
+}
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }

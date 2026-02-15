@@ -1,0 +1,130 @@
+.header {
+  height: 80px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: calc(100% - 260px); /* Sidebar width */
+  z-index: 999;
+  border-bottom: 1px solid #f1f5f9;
+  font-family: 'Poppins', sans-serif;
+  transition: all 0.3s ease;
+}
+
+.leftSection {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.menuBtn {
+  display: none; /* Desktop par hide */
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.welcome {
+  text-align: left;
+}
+
+.hiText {
+  font-size: 0.85rem;
+  color: #64748b;
+  font-weight: 500;
+  margin: 0;
+}
+
+.portalName {
+  font-size: 1.15rem;
+  color: #1e293b;
+  font-weight: 700;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.searchBox {
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 35px;
+  border: 1px solid #0076BE;
+}
+
+.searchBox input {
+  border: none;
+  background: transparent;
+  outline: none;
+  margin-left: 10px;
+  width: 220px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.9rem;
+  color: #1e293b;
+}
+
+.iconCircle {
+  width: 42px;
+  height: 42px;
+  background: #eef2ff; /* Figma blue tint */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4f46e5;
+  cursor: pointer;
+}
+
+.profileCircle {
+  width: 42px;
+  height: 42px;
+  background: #e0f2fe; /* Light blue tint */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0369a1;
+  cursor: pointer;
+}
+
+/* --- Responsive View --- */
+
+@media (max-width: 768px) {
+  .header {
+    width: 100%;
+    padding: 0 20px;
+  }
+
+  .menuBtn {
+    display: block;
+  }
+
+  /* Mobile par 'Welcome to Admin Portal' ko hide kiya */
+  .portalName {
+    display: none;
+  }
+
+  .hiText {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  .searchBox {
+    display: none; /* Mobile par space kam karne ke liye search hide */
+  }
+
+  .actions {
+    gap: 10px;
+  }
+}

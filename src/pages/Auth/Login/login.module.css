@@ -1,0 +1,120 @@
+.loginScreen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 80vh;
+  background-color: #F4F7FE;
+  padding: 0px;
+}
+
+.loginContent {
+  width: 100%;
+  max-width: 457px;
+  text-align: center;
+}
+
+.logoImg {
+  width: 120px;
+  margin-bottom: 20px;
+}
+
+.loginCard {
+  background: white;
+  padding: 45px;
+  border-radius: 24px;
+  box-shadow: 0px 20px 40px rgba(0, 0, 0, 0.03);
+  text-align: left;
+}
+
+.title {
+  font-size: 36px;
+  font-weight: 500;
+  color: rgba(32, 32, 32, 1);
+  margin-bottom: 40px;
+}
+
+.gxInputGroup {
+  position: relative;
+  margin-bottom: 30px;
+}
+
+.gxInputGroup input {
+  width: 100%;
+  padding: 12px;
+  font-size: 15px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  background: #fff;
+  outline: none;
+  color: #1B2559;
+  z-index: 2;
+}
+
+.gxInputGroup label {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  background-color: white;
+  color: #A3AED0;
+  font-size: 14px;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  z-index: 3;
+}
+
+.gxInputGroup input:focus + label,
+.gxInputGroup input:not(:placeholder-shown) + label {
+  top: 0;
+  font-size: 12px;
+  color: #0076BE;
+  font-weight: 600;
+}
+
+.gxInputGroup input:focus {
+  border: 2px solid #0076BE;
+}
+
+.gxEyeIcon {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #A3AED0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  z-index: 4;
+  transition: color 0.2s;
+}
+
+.gxEyeIcon:hover {
+  color: #0076BE;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 30px;
+}
+
+.forgot {
+  font-size: 14px;
+  color: #718096;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.legal {
+  margin-top: 60px;
+  font-size: 11px;
+  color: #A3AED0;
+  line-height: 1.6;
+}
+
+@media (max-width: 480px) {
+  .loginCard { padding: 30px 20px; }
+  .title { font-size: 26px; }
+}

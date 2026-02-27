@@ -1,6 +1,6 @@
-import React, { useContext } from "react"; // 1. useContext import kiya
+import React, { useContext, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { AuthContext } from "../../../context/authContext"; // 2. Context import kiya
+import { AuthContext } from "../../../context/authContext";
 import {
   LayoutDashboard,
   BookOpen,
@@ -21,12 +21,15 @@ import {
   X,
   Menu,
   LogOut,
+  Palette,
+  ChevronDown,
 } from "lucide-react";
 import logo from "../../../assets/images/gx-logo.png";
 import styles from "./sidebar.module.css";
 
 const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
   const { logout } = useContext(AuthContext);
+  const [isLocationOpen, setIsLocationOpen] = useState(false);
 
   const menuItems = [
     {
@@ -35,10 +38,24 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/dashboard",
     },
     { name: "Booking", icon: <BookOpen size={20} />, path: "/bookings" },
-    { name: "Employees", icon: <UsersIcon size={20} />, path: "/employees" },
-    { name: "Create Roles", icon: <UserPlus size={20} />, path: "/roles" },
-    { name: "Locations", icon: <MapPin size={20} />, path: "/location" },
-    { name: "Agents", icon: <UserCheck size={20} />, path: "/agents" },
+    {
+      name: "Theme Setting",
+      icon: <Palette size={20} />, // Colors aur themes ke liye sabse best
+      path: "/theme-setting",
+    },
+    // { name: "Create Roles", icon: <UserPlus size={20} />, path: "/roles" },
+    {
+      name: "Locations",
+      icon: <MapPin size={20} />,
+      path: "/manage-location",
+      // hasDropdown: true,
+      // subItems: [{ name: "Manage Location", path: "/manage-location" }],
+    },
+    {
+      name: "Coordinators",
+      icon: <UserCheck size={20} />,
+      path: "/coordinators",
+    },
     { name: "Users", icon: <UsersIcon size={20} />, path: "/users" },
     {
       name: "Services & packages",
@@ -76,64 +93,75 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       ></div>
 
       <aside
-        className={`
-        ${styles.sidebar} 
-        ${isOpen ? styles.sidebarOpen : ""} 
-        ${isCollapsed ? styles.collapsed : ""}
-      `}
+        className={`${styles.sidebar} ${isOpen ? styles.sidebarOpen : ""} ${isCollapsed ? styles.collapsed : ""}`}
       >
         <div className={styles.logoBox}>
           {!isCollapsed && (
             <img src={logo} alt="GarunX" className={styles.logo} />
           )}
           <button className={styles.toggleBtn} onClick={toggleSidebar}>
-            {isOpen ? (
-              <X size={20} />
-            ) : isCollapsed ? (
-              <Menu size={20} />
-            ) : (
-              <X size={20} />
-            )}
+            {isOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
         <nav className={styles.nav}>
           {menuItems.map((item, index) => (
-            <NavLink
-              key={index}
-              to={item.path}
-              className={({ isActive }) =>
-                `${styles.navItem} ${isActive ? styles.active : ""}`
-              }
-            >
-              <span className={styles.icon}>{item.icon}</span>
-              {!isCollapsed && <span className={styles.name}>{item.name}</span>}
-            </NavLink>
+            <div key={index} className={styles.menuGroup}>
+              <div className={styles.navItemContainer}>
+                <NavLink
+                  to={item.path}
+                  className={({ isActive }) =>
+                    `${styles.navItem} ${isActive ? styles.active : ""}`
+                  }
+                  onClick={() =>
+                    item.hasDropdown && setIsLocationOpen(!isLocationOpen)
+                  }
+                >
+                  <span className={styles.icon}>{item.icon}</span>
+                  {!isCollapsed && (
+                    <span className={styles.name}>{item.name}</span>
+                  )}
+                </NavLink>
+
+                {item.hasDropdown && !isCollapsed && (
+                  <ChevronDown
+                    size={16}
+                    className={`${styles.chevron} ${isLocationOpen ? styles.rotate : ""}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setIsLocationOpen(!isLocationOpen);
+                    }}
+                  />
+                )}
+              </div>
+
+              {item.hasDropdown && isLocationOpen && !isCollapsed && (
+                <div className={styles.subMenu}>
+                  {item.subItems.map((sub, i) => (
+                    <NavLink
+                      key={i}
+                      to={sub.path}
+                      className={({ isActive }) =>
+                        `${styles.subNavItem} ${isActive ? styles.subActive : ""}`
+                      }
+                    >
+                      <div className={styles.dot}></div>
+                      {sub.name}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </nav>
 
-        {/* 4. Logout trigger yahan lagaya hai */}
-        <div
-          className={styles.userProfile}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            console.log("Logout button triggered!");
-            logout();
-          }}
-          style={{
-            cursor: "pointer",
-            position: "relative",
-            zIndex: 1000,
-          }}
-        >
+        <div className={styles.userProfile} onClick={logout}>
           <div className={styles.avatar}>
             {isCollapsed ? <LogOut size={18} /> : "G"}
           </div>
           {!isCollapsed && (
             <div className={styles.userInfo}>
               <p className={styles.userRole}>GarunX Admin</p>
-
               <span className={styles.logoutText}>Logout</span>
             </div>
           )}

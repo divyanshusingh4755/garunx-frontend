@@ -1,5 +1,5 @@
 import React from "react";
-import { Search, Bell, User, Menu } from "lucide-react";
+import { Search, Bell, Mail, Menu } from "lucide-react";
 import styles from "./header.module.css";
 
 const Header = ({ toggleSidebar }) => {
@@ -26,11 +26,11 @@ const Header = ({ toggleSidebar }) => {
 
         {/* Action Icons with Backgrounds */}
         <div className={styles.iconCircle}>
-          <Bell size={20} strokeWidth={2.5} />
+          <Mail size={20} strokeWidth={2.5} />
         </div>
 
         <div className={styles.profileCircle}>
-          <User size={20} strokeWidth={2.5} />
+          <Bell size={20} strokeWidth={2.5} />
         </div>
       </div>
     </header>

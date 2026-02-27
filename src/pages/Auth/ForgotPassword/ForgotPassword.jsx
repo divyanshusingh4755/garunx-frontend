@@ -1,38 +1,70 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { forgotPassword } from "../../../services/authServices";
-import { toast } from "react-hot-toast";
+import {
+  forgotPassword,
+  resetPassword,
+  verifyOtp,
+} from "../../../services/authServices";
+import { Loader2 } from "lucide-react"; // Loader icon ke liye
 import Button from "../../../components/UI/Button/Button";
 import logo from "../../../assets/images/gx-logo.png";
 import "../auth.css";
 
 export const ForgotPassword = () => {
   const [email, setEmail] = useState("");
-  const [isSent, setIsSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [userId, setUserId] = useState(null);
+  const [step, setStep] = useState(1); // 1: Email, 2: OTP, 3: New Password
   const navigate = useNavigate();
 
-  const { mutate, isPending } = useMutation({
+  // STAGE 1: Send OTP
+  const { mutate: handleForgot, isPending: isForgotPending } = useMutation({
     mutationFn: forgotPassword,
-    onMutate: (variables) => {
-      console.log("⏳ Mutation starting with variables:", variables);
-    },
-    onSuccess: (data) => {
-      console.log("🎉 Mutation Success! Data:", data);
-      toast.success("OTP sent successfully!");
-      setIsSent(true);
-    },
-    onError: (err) => {
-      console.error("🔥 Mutation Error:", err);
-      toast.error(err.message || "Failed to send reset request");
+    onSuccess: () => {
+      // Service file already toast.success dikha chuki hogi
+      setStep(2);
     },
   });
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!email) return toast.error("Please enter your email address");
+  // STAGE 2: Verify OTP & Get UserId
+  const { mutate: handleVerify, isPending: isVerifying } = useMutation({
+    mutationFn: verifyOtp,
+    onSuccess: (response) => {
+      const fetchedId = response?.data?.userId || response?.userId;
+      if (fetchedId) {
+        setUserId(fetchedId);
+        setStep(3);
+      }
+    },
+  });
 
-    mutate(email);
+  // STAGE 3: Reset Password
+  const { mutate: handleReset, isPending: isResetPending } = useMutation({
+    mutationFn: resetPassword,
+    onSuccess: () => {
+      navigate("/login");
+    },
+  });
+
+  const onSubmitEmail = (e) => {
+    e.preventDefault();
+    handleForgot(email);
+  };
+
+  const onSubmitOTP = (e) => {
+    e.preventDefault();
+    handleVerify({ email, otp });
+  };
+
+  const onSubmitReset = (e) => {
+    e.preventDefault();
+    handleReset({
+      userId: userId,
+      otp: otp,
+      newPassword: newPassword,
+    });
   };
 
   return (
@@ -40,46 +72,100 @@ export const ForgotPassword = () => {
       <div className="authContent">
         <img src={logo} alt="GarunX" className="logoImg" />
         <div className="authCard">
-          <h1 className="authTitle">Forgot Password?</h1>
+          <h1 className="authTitle">
+            {step === 1 && "Forgot Password?"}
+            {step === 2 && "Verify OTP"}
+            {step === 3 && "Set New Password"}
+          </h1>
 
-          {!isSent ? (
-            <form onSubmit={handleSubmit}>
-              <p className="authSubtitle">
-                No worries! Enter your registered email address and we'll send
-                you an OTP to reset your password.
-              </p>
+          {/* STEP 1: ENTER EMAIL */}
+          {step === 1 && (
+            <form onSubmit={onSubmitEmail}>
+              <p className="authSubtitle">Enter email to receive OTP.</p>
               <div className="inputGroup">
                 <input
                   type="email"
-                  placeholder=" "
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder=" "
                 />
                 <label>Email Address</label>
               </div>
               <Button
                 type="submit"
                 style={{ width: "100%" }}
-                disabled={isPending}
+                disabled={isForgotPending}
               >
-                {isPending ? "Sending..." : "Send Reset OTP"}
+                {isForgotPending ? (
+                  <Loader2 className="spin" size={18} />
+                ) : (
+                  "Send OTP"
+                )}
               </Button>
             </form>
-          ) : (
-            <div className="successState">
-              <p>
-                An OTP has been sent to your email. Please check your inbox and
-                spam folder.
-              </p>
-              <Button
-                onClick={() => navigate("/login")}
-                style={{ marginTop: "15px", width: "100%" }}
-              >
-                Back to Login
-              </Button>
-            </div>
           )}
+
+          {/* STEP 2: VERIFY OTP */}
+          {step === 2 && (
+            <form onSubmit={onSubmitOTP}>
+              <p className="authSubtitle">
+                Enter 6-digit OTP sent to <b>{email}</b>
+              </p>
+              <div className="inputGroup">
+                <input
+                  type="text"
+                  required
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  maxLength={6}
+                  placeholder=" "
+                />
+                <label>Enter OTP</label>
+              </div>
+              <Button
+                type="submit"
+                style={{ width: "100%" }}
+                disabled={isVerifying}
+              >
+                {isVerifying ? (
+                  <Loader2 className="spin" size={18} />
+                ) : (
+                  "Verify OTP"
+                )}
+              </Button>
+            </form>
+          )}
+
+          {/* STEP 3: NEW PASSWORD */}
+          {step === 3 && (
+            <form onSubmit={onSubmitReset}>
+              <p className="authSubtitle">Create a strong new password.</p>
+              <div className="inputGroup">
+                <input
+                  type="password"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder=" "
+                  minLength={6}
+                />
+                <label>New Password</label>
+              </div>
+              <Button
+                type="submit"
+                style={{ width: "100%" }}
+                disabled={isResetPending}
+              >
+                {isResetPending ? (
+                  <Loader2 className="spin" size={18} />
+                ) : (
+                  "Reset Password"
+                )}
+              </Button>
+            </form>
+          )}
+
           <Link to="/login" className="backLink">
             Return to Sign In
           </Link>

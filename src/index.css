@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
   --gx-blue-gradient: linear-gradient(180deg, #1A88E1 0%, #0056D2 100%);
@@ -6,16 +6,24 @@
   --text-main: #1B2559;
   --text-gray: #A3AED0;
   --border-color: #E2E8F0;
+  --primary-font: 'Inter', sans-serif; /* Variable banaya hai */
 }
 
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-family: 'Poppins', sans-serif; /* Default font Poppins ho gaya */
 }
 
 body {
-  background-color: #F8F9FB; /* Figma wala light background */
+  font-family: var(--primary-font); /* Yahan se har jagah Inter implement hoga */
+  background-color: #F8F9FB;
+  color: var(--text-main);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Form elements ko font inherit karne ke liye force karna padta hai */
+button, input, select, textarea {
+  font-family: inherit;
 }

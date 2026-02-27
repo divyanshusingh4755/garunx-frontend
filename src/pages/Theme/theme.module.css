@@ -1,0 +1,91 @@
+.container {
+  padding: 1rem;
+  max-width: 800px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1rem;
+}
+.card {
+  background: #fff;
+  padding: 1rem;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+.colorGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.0rem;
+  margin-bottom: 2rem;
+}
+.colorItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  border: 1px solid #eee;
+  border-radius: 8px;
+}
+.info label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.6rem;
+}
+.info span {
+  font-size: 0.6rem;
+  color: #666;
+  font-family: monospace;
+}
+.colorInput {
+  border: none;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  background: none;
+}
+.previewSection {
+  margin-top: 1rem;
+  padding: 0.5rem;
+  border-top: 1px solid #eee;
+}
+.previewBox {
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  text-align: center;
+}
+.previewBox button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  margin: 5px;
+  cursor: pointer;
+}
+.saveBtn {
+  width: 100%;
+  padding: 12px;
+  background: #212259;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: bold;
+  margin-top: 0.5rem;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

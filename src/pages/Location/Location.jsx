@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { MapPin, Upload, Loader2, Info, CheckCircle2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import axios from "axios"; // Direct axios for simplicity or use your services
 import {
   uploadLocationImage,
   createLocation,
 } from "../../services/locationServices";
-import { toast } from "react-hot-toast";
 import styles from "./addLocation.module.css";
 
 const AddLocation = () => {
@@ -13,7 +14,7 @@ const AddLocation = () => {
   const [imageUrl, setImageUrl] = useState("");
 
   const [formData, setFormData] = useState({
-    name: "name",
+    name: "",
     country: "India",
     state: "",
     city: "",
@@ -22,28 +23,51 @@ const AddLocation = () => {
     description: "",
   });
 
+  // --- 📡 FETCH STATES ---
+  const { data: statesRes, isLoading: statesLoading } = useQuery({
+    queryKey: ["allStates"],
+    queryFn: async () => {
+      const res = await axios.get(
+        "https://garunx-backend.onrender.com/api/state/get-all-state",
+      );
+      return res.data?.data || [];
+    },
+  });
+
+  // --- 📡 FETCH CITIES ---
+  const { data: citiesRes, isLoading: citiesLoading } = useQuery({
+    queryKey: ["allCities"],
+    queryFn: async () => {
+      const res = await axios.get(
+        "https://garunx-backend.onrender.com/api/city/get-all-city",
+      );
+      return res.data?.data || [];
+    },
+  });
+
+  // Filter cities based on selected state
+  const filteredCities =
+    citiesRes?.filter((c) => !formData.state || c.state === formData.state) ||
+    [];
+
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image file!");
+      return;
+    }
 
     setUploading(true);
     try {
       const res = await uploadLocationImage(file);
-
       const finalUrl =
-        res.url ||
-        res.data?.url ||
-        (typeof res.data === "string" ? res.data : "");
-
-      if (finalUrl) {
-        setImageUrl(finalUrl);
-        toast.success("Image uploaded!");
-      } else {
-        console.error("URL not found in response:", res);
-        toast.error("Image upload success but URL missing!");
-      }
-    } catch {
-      toast.error("Upload failed! Check API Path in Service.");
+        res?.data?.url ||
+        res?.url ||
+        (typeof res?.data === "string" ? res.data : "");
+      if (finalUrl) setImageUrl(finalUrl);
+    } catch (err) {
+      console.error("Upload failed:", err);
     } finally {
       setUploading(false);
     }
@@ -51,25 +75,23 @@ const AddLocation = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (!imageUrl) {
-      return toast.error("Please upload a location image first");
+      alert("Please upload a location image first!");
+      return;
     }
 
     const finalPayload = {
       ...formData,
-      name: formData.name || formData.city,
-      image: imageUrl,
+      name: formData.name.trim() || formData.city.trim(),
       pincode: Number(formData.pincode),
+      image: imageUrl,
     };
 
     setLoading(true);
     try {
       await createLocation(finalPayload);
-      toast.success("Location created successfully!");
-
-      // Reset Form
       setFormData({
+        name: "",
         country: "India",
         state: "",
         city: "",
@@ -79,7 +101,7 @@ const AddLocation = () => {
       });
       setImageUrl("");
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to create location");
+      console.error("Save failed:", err);
     } finally {
       setLoading(false);
     }
@@ -87,26 +109,25 @@ const AddLocation = () => {
 
   return (
     <div className={styles.container}>
-      <div className={styles.infographHeader}>
+      {/* <div className={styles.infographHeader}>
         <div className={styles.iconCircle}>
-          <MapPin size={32} />
+          <MapPin size={20} />
         </div>
         <div className={styles.headerText}>
           <h1>Location Registration</h1>
-          <p>Register new service points with precise data and images</p>
+          <p>Register new service points with precise data</p>
         </div>
-      </div>
+      </div> */}
 
       <div className={styles.contentGrid}>
-        {/* Form Section */}
         <div className={styles.formCard}>
           <form onSubmit={handleSubmit}>
             <div className={styles.inputGrid}>
               <div className={styles.inputGroup}>
-                <label>Location Name (Required)</label>
+                <label>Location Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Noida Branch / Head Office"
+                  placeholder="e.g. Noida HQ"
                   required
                   value={formData.name}
                   onChange={(e) =>
@@ -114,37 +135,64 @@ const AddLocation = () => {
                   }
                 />
               </div>
+
+              {/* --- STATE DROPDOWN --- */}
               <div className={styles.inputGroup}>
-                <label>Country (Fixed)</label>
-                <input
-                  type="text"
-                  value={formData.country}
-                  readOnly
-                  className={styles.readOnly}
-                />
-              </div>
-              <div className={styles.inputGroup}>
-                <label>State</label>
-                <input
-                  type="text"
+                <label>
+                  State{" "}
+                  {statesLoading && (
+                    <Loader2 size={12} className={styles.spin} />
+                  )}
+                </label>
+                <select
                   required
+                  className={styles.selectInput}
                   value={formData.state}
                   onChange={(e) =>
-                    setFormData({ ...formData, state: e.target.value })
+                    setFormData({
+                      ...formData,
+                      state: e.target.value,
+                      city: "",
+                    })
                   }
-                />
+                >
+                  <option value="">Select State</option>
+                  {statesRes?.map((s) => (
+                    <option key={s._id} value={s.state}>
+                      {s.state}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              {/* --- CITY DROPDOWN --- */}
               <div className={styles.inputGroup}>
-                <label>City</label>
-                <input
-                  type="text"
+                <label>
+                  City{" "}
+                  {citiesLoading && (
+                    <Loader2 size={12} className={styles.spin} />
+                  )}
+                </label>
+                <select
                   required
+                  className={styles.selectInput}
+                  disabled={!formData.state}
                   value={formData.city}
                   onChange={(e) =>
                     setFormData({ ...formData, city: e.target.value })
                   }
-                />
+                >
+                  <option value="">
+                    {formData.state ? "Select City" : "Choose State First"}
+                  </option>
+                  {filteredCities.map((c) => (
+                    <option key={c._id} value={c.city}>
+                      {c.city}
+                    </option>
+                  ))}
+                </select>
               </div>
+
               <div className={styles.inputGroup}>
                 <label>Pincode</label>
                 <input
@@ -187,9 +235,7 @@ const AddLocation = () => {
               disabled={loading || uploading}
             >
               {loading ? (
-                <>
-                  <Loader2 className={styles.spin} /> Saving...
-                </>
+                <Loader2 className={styles.spin} size={18} />
               ) : (
                 "Create Location"
               )}
@@ -197,36 +243,34 @@ const AddLocation = () => {
           </form>
         </div>
 
-        {/* Media Section */}
+        {/* --- IMAGE UPLOAD CARD --- */}
         <div className={styles.mediaCard}>
           <div className={styles.sectionTitle}>
             <Info size={18} /> <span>Visual Documentation</span>
           </div>
-
           <label
             className={`${styles.imageDropzone} ${imageUrl ? styles.hasPreview : ""}`}
           >
             {uploading ? (
               <div className={styles.uploadStatus}>
                 <Loader2 className={styles.spin} size={40} />
-                <p>Uploading to cloud...</p>
+                <p>Uploading...</p>
               </div>
             ) : imageUrl ? (
               <div className={styles.previewContainer}>
                 <img
                   src={imageUrl}
-                  alt="Location"
+                  alt="Preview"
                   className={styles.previewImage}
                 />
                 <div className={styles.reuploadOverlay}>
-                  <Upload size={20} /> Change Image
+                  <Upload size={20} /> Change
                 </div>
               </div>
             ) : (
               <div className={styles.placeholder}>
-                <Upload size={40} />
-                <strong>Select Location Image</strong>
-                <p>Recommended: 800x600 PNG/JPG</p>
+                <Upload size={20} />
+                <strong>Select Image</strong>
               </div>
             )}
             <input
@@ -234,14 +278,9 @@ const AddLocation = () => {
               hidden
               accept="image/*"
               onChange={handleImageUpload}
+              disabled={uploading}
             />
           </label>
-
-          {imageUrl && (
-            <div className={styles.successNote}>
-              <CheckCircle2 size={16} /> Image linked to database
-            </div>
-          )}
         </div>
       </div>
     </div>

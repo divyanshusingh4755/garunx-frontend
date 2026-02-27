@@ -1,275 +1,182 @@
-import React, { useEffect, useState, useCallback } from "react";
-import {
-  fetchLocations,
-  removeLocation,
-  updateLocation,
-  uploadLocationImage,
-} from "../../services/locationServices";
-import { toast } from "react-hot-toast";
+import React, { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchLocations } from "../../services/locationServices";
 import { useNavigate } from "react-router-dom";
-import { Edit, Trash2, Plus, Loader2, Camera, MapPin } from "lucide-react";
+import {
+  Plus,
+  Loader2,
+  Download,
+  Filter,
+  Search,
+  ArrowUpDown,
+  X,
+} from "lucide-react";
 import Table from "../../components/UI/Table/Table";
-import Modal from "../../components/UI/Modal/Modal";
+import AddLocation from "./Location";
 import styles from "./locationList.module.css";
 
 const LocationList = () => {
-  const [locations, setLocations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState(null);
-  const [isUpdating, setIsUpdating] = useState(false);
-
   const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
 
-  // Load Data function wrapped in useCallback for performance
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
+  const {
+    data: locations = [],
+    isLoading,
+    refetch,
+  } = useQuery({
+    queryKey: ["locations"],
+    queryFn: async () => {
       const res = await fetchLocations();
-      setLocations(res.data || res);
-    } catch {
-      toast.error("Failed to load locations");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      return res.data || res;
+    },
+  });
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Handle Delete
-  const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete this location?")) {
-      try {
-        await removeLocation(id);
-        toast.success("Location deleted successfully");
-        loadData();
-      } catch {
-        toast.error("Error deleting location");
-      }
-    }
+  const handleSort = (key) => {
+    let direction = "asc";
+    if (sortConfig.key === key && sortConfig.direction === "asc")
+      direction = "desc";
+    setSortConfig({ key, direction });
   };
 
-  // Open Edit Modal
-  const handleEditOpen = (location) => {
-    setSelectedLocation({ ...location });
-    setIsModalOpen(true);
-  };
-
-  // Handle Image Upload within Modal
-  const handleImageChange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const tId = toast.loading("Uploading new image...");
-    try {
-      const res = await uploadLocationImage(file);
-      const newImageUrl = res.url || res.data?.url;
-
-      setSelectedLocation((prev) => ({
-        ...prev,
-        image: newImageUrl,
-      }));
-      toast.success("Image uploaded successfully", { id: tId });
-    } catch {
-      toast.error("Image upload failed", { id: tId });
+  const sortedLocations = useMemo(() => {
+    let sortableItems = Array.isArray(locations) ? [...locations] : [];
+    if (searchTerm) {
+      sortableItems = sortableItems.filter(
+        (loc) =>
+          loc.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          loc.city?.toLowerCase().includes(searchTerm.toLowerCase()),
+      );
     }
-  };
-
-  const handleUpdate = async (e) => {
-    e.preventDefault();
-    setIsUpdating(true);
-    try {
-      await updateLocation(selectedLocation._id, selectedLocation);
-
-      toast.success("Location updated successfully");
-      setIsModalOpen(false);
-      loadData();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Update failed");
-    } finally {
-      setIsUpdating(false);
+    if (sortConfig.key !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || "";
+        const bValue = b[sortConfig.key] || "";
+        if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1;
+        return 0;
+      });
     }
-  };
+    return sortableItems;
+  }, [locations, sortConfig, searchTerm]);
 
   const columns = [
     {
-      header: "Image",
+      header: (
+        <div className={styles.sortHeader} onClick={() => handleSort("name")}>
+          Name <ArrowUpDown size={14} />
+        </div>
+      ),
       render: (row) => (
-        <img src={row.image} alt="location" className={styles.tableImg} />
+        <span
+          className={styles.locationNameLink}
+          onClick={() => navigate(`/location/${row._id}`)}
+        >
+          {row.name || "N/A"}
+        </span>
       ),
     },
-    { header: "Location Name", key: "name" },
-    { header: "City", key: "city" },
-    { header: "State", key: "state" },
     {
-      header: "Actions",
+      header: "ID",
       render: (row) => (
-        <div className={styles.actionButtons}>
-          <button
-            className={styles.editBtn}
-            onClick={() => handleEditOpen(row)}
-            title="Edit Location"
-          >
-            <Edit size={18} />
-          </button>
-          <button
-            className={styles.deleteBtn}
-            onClick={() => handleDelete(row._id)}
-            title="Delete Location"
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
+        <span className={styles.idText}>
+          {row._id?.slice(-5).toUpperCase() || "ID000"}
+        </span>
+      ),
+    },
+    {
+      header: "Full Address",
+      render: (row) => (
+        <span className={styles.addressText}>
+          {row.fullAddress || row.address || `${row.city}, ${row.state}`}
+        </span>
+      ),
+    },
+    { header: "Pincode", key: "pincode" },
+    {
+      header: "Onboarding Date",
+      render: (row) => (
+        <span>
+          {new Date(row.createdAt || Date.now()).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+        </span>
       ),
     },
   ];
 
+  if (isLoading)
+    return (
+      <div className={styles.loaderWrapper}>
+        <Loader2 className={styles.spin} size={40} />
+      </div>
+    );
+
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <div className={styles.titleSection}>
-          <div className={styles.iconCircle}>
-            <MapPin size={22} color="#4318ff" />
-          </div>
-          <div>
-            <h1>Location Management</h1>
-            <p>View and manage all service locations</p>
-          </div>
-        </div>
-        <button
-          className={styles.addBtn}
-          onClick={() => navigate("/add-location")}
-        >
-          <Plus size={18} /> Add New Location
-        </button>
-      </div>
-
-      {loading ? (
-        <div className={styles.loaderWrapper}>
-          <Loader2 className={styles.spin} size={40} />
-          <p>Fetching locations...</p>
-        </div>
-      ) : (
-        <div className={styles.tableCard}>
-          <Table columns={columns} data={locations} />
-        </div>
-      )}
-
-      {/* Global Modal for Editing */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Update Location Details"
-      >
-        {selectedLocation && (
-          <form onSubmit={handleUpdate} className={styles.editForm}>
-            <div className={styles.imageUploadSection}>
-              <div className={styles.previewWrapper}>
-                <img
-                  src={selectedLocation.image}
-                  alt="preview"
-                  className={styles.previewImg}
-                />
-                <label className={styles.uploadLabel}>
-                  <Camera size={16} />
-                  <input
-                    type="file"
-                    hidden
-                    onChange={handleImageChange}
-                    accept="image/*"
-                  />
-                </label>
-              </div>
-              <p>Click camera to change photo</p>
-            </div>
-
-            <div className={styles.inputGroup}>
-              <label>Location Name</label>
+      <div className={styles.tableCard}>
+        {/* Header with uniform buttons */}
+        <div className={styles.tableHeaderSection}>
+          <h2 className={styles.tableTitle}>Locations</h2>
+          <div className={styles.rightActions}>
+            <div className={styles.searchWrapper}>
+              <Search size={16} className={styles.searchIcon} />
               <input
                 type="text"
-                value={selectedLocation.name}
-                placeholder="Enter location name"
-                onChange={(e) =>
-                  setSelectedLocation({
-                    ...selectedLocation,
-                    name: e.target.value,
-                  })
-                }
-                required
+                placeholder="Search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+            <button className={styles.ghostBtn}>
+              <Filter size={16} /> Filter
+            </button>
+            <button className={styles.ghostBtn}>
+              <Download size={16} /> Export
+            </button>
+            <button
+              className={styles.ghostBtn}
+              onClick={() => setIsModalOpen(true)}
+            >
+              <Plus size={16} /> Add New Location
+            </button>
+          </div>
+        </div>
 
-            <div className={styles.row}>
-              <div className={styles.inputGroup}>
-                <label>City</label>
-                <input
-                  type="text"
-                  value={selectedLocation.city}
-                  placeholder="City"
-                  onChange={(e) =>
-                    setSelectedLocation({
-                      ...selectedLocation,
-                      city: e.target.value,
-                    })
-                  }
-                />
-              </div>
-              <div className={styles.inputGroup}>
-                <label>State</label>
-                <input
-                  type="text"
-                  value={selectedLocation.state}
-                  placeholder="State"
-                  onChange={(e) =>
-                    setSelectedLocation({
-                      ...selectedLocation,
-                      state: e.target.value,
-                    })
-                  }
-                />
-              </div>
-            </div>
+        <div className={styles.tabNav}>
+          <span className={styles.activeTab}>All</span>
+          <span>Locations</span>
+          <span>Location Head</span>
+        </div>
 
-            <div className={styles.inputGroup}>
-              <label>Pincode</label>
-              <input
-                type="number"
-                value={selectedLocation.pincode}
-                placeholder="Enter 6-digit pincode"
-                onChange={(e) =>
-                  setSelectedLocation({
-                    ...selectedLocation,
-                    pincode: e.target.value,
-                  })
-                }
-              />
-            </div>
+        <div className={styles.responsiveTable}>
+          <Table columns={columns} data={sortedLocations} />
+        </div>
+      </div>
 
-            <div className={styles.modalFooter}>
-              <button
-                type="button"
-                className={styles.cancelBtn}
-                onClick={() => setIsModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isUpdating}
-                className={styles.submitBtn}
-              >
-                {isUpdating ? (
-                  <Loader2 className={styles.spin} size={18} />
-                ) : (
-                  "Save Changes"
-                )}
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      {/* Popup Modal */}
+      {isModalOpen && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <button
+              className={styles.closeBtn}
+              onClick={() => setIsModalOpen(false)}
+            >
+              <X size={20} />
+            </button>
+            <AddLocation
+              onClose={() => {
+                setIsModalOpen(false);
+                refetch();
+              }}
+              isPopup={true}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,7 +4,7 @@
   background: #ffffff;
   border-right: 1px solid #edf2f7;
   position: fixed;
-  left: 0; /* Desktop par hamesha dikhega */
+  left: 0;
   top: 0;
   z-index: 1001;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -17,7 +17,6 @@
   width: 85px;
 }
 
-/* --- Logo Section --- */
 .logoBox {
   padding: 14px 16px;
   display: flex;
@@ -31,12 +30,18 @@
   object-fit: contain;
 }
 
-/* --- Navigation & Underline Fix --- */
 .nav {
   padding: 10px 12px;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.navItemContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
 }
 
 .navItem {
@@ -47,25 +52,21 @@
   border-radius: 12px;
   color: #8a94a6;
   cursor: pointer;
-  margin-bottom: 6px;
   transition: all 0.2s ease;
   white-space: nowrap;
-  text-decoration: none !important; /* No underline */
-  outline: none !important;
+  text-decoration: none !important;
+  flex: 1;
 }
 
 .navItem:hover {
-  background: #f1f5f9;
+  background: #8fb7df;
   color: #1e293b;
-  text-decoration: none !important;
 }
 
-/* --- Active State --- */
 .active {
-  background: #0076BE !important; /* Figma Blue */
+  background: #0076BE !important;
   color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(0, 118, 190, 0.2);
-  text-decoration: none !important;
 }
 
 .active .icon {
@@ -81,10 +82,70 @@
 
 .name {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
-/* --- User Profile (Bottom Section) --- */
+/* --- Dropdown Specific --- */
+.chevron {
+  position: absolute;
+  right: 15px;
+  color: #8a94a6;
+  transition: transform 0.3s ease;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.active .chevron {
+  color: #ffffff;
+}
+
+.rotate {
+  transform: rotate(180deg);
+}
+
+.subMenu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 10px 48px;
+  animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.subNavItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #64748b;
+  text-decoration: none !important;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: 0.2s;
+}
+
+.subNavItem:hover {
+  color: #0076BE;
+  background: #b9d6f3;
+}
+
+.subActive {
+  color: #0076BE !important;
+  font-weight: 600;
+}
+
+.dot {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+/* --- User Profile & Others --- */
 .userProfile {
   margin: 15px;
   padding: 12px;
@@ -94,7 +155,6 @@
   gap: 12px;
   align-items: center;
   cursor: pointer;
-  transition: all 0.3s;
 }
 
 .avatar {
@@ -106,54 +166,25 @@
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-weight: 600;
   flex-shrink: 0;
 }
 
-.userRole {
-  font-size: 13px;
-  font-weight: 600;
-  color: #2b3674;
-  margin: 0;
-}
+.userRole { font-size: 13px; font-weight: 600; color: #2b3674; margin: 0; }
+.logoutText { font-size: 11px; color: #ee5d50; font-weight: 500; }
 
-.logoutText {
-  font-size: 11px;
-  color: #ee5d50;
-  font-weight: 500;
-}
-
-/* --- Toggle Button Always Visible --- */
 .toggleBtn {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 6px;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #64748b;
-  transition: all 0.2s;
 }
 
-/* --- Mobile View Support (Fix for not opening) --- */
 @media (max-width: 768px) {
-  .sidebar {
-    left: -260px; /* Mobile par hide rakho by default */
-  }
-
-  /* Jab 'isOpen' prop se ye class add hogi */
-  .sidebarOpen {
-    left: 0 !important;
-  }
-
-  .collapsed {
-    left: -260px; /* Mobile par collapse ka sense nahi banta, hide hi rahega */
-  }
+  .sidebar { left: -260px; }
+  .sidebarOpen { left: 0 !important; }
 }
 
-/* --- Overlay Fix --- */
 .overlay {
   position: fixed;
   inset: 0;
@@ -165,11 +196,4 @@
   transition: 0.3s;
 }
 
-.overlayVisible {
-  opacity: 1;
-  visibility: visible;
-}
-
-/* Scrollbar */
-.nav::-webkit-scrollbar { width: 4px; }
-.nav::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+.overlayVisible { opacity: 1; visibility: visible; }

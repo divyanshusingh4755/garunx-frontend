@@ -1,81 +1,106 @@
 import React, { useState } from "react";
 import {
-  ListFilter,
-  Download,
-  Plus,
-  Eye,
+  SquarePen,
+  Trash2,
   UserCheck,
-  UserX,
   ChevronLeft,
   ChevronRight,
+  Loader2,
+  Filter,
+  Download,
+  Plus,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { fetchUsers } from "../../services/userServices";
+import { fetchUsers, deactivateUser } from "../../services/userServices";
 import Table from "../../components/UI/Table/Table";
 import styles from "./users.module.css";
 
 const Users = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("All");
+  const queryClient = useQueryClient();
+  const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
-  const limit = 10;
-
-  const { data: apiResponse, isLoading } = useQuery({
-    queryKey: ["users", page, activeTab],
-    queryFn: () =>
-      fetchUsers({
-        page: page,
-        limit: limit,
-        role: "USER",
-        isComplete: true,
-        isActive: activeTab === "All" ? undefined : activeTab === "Active",
-      }),
+  const [sortConfig, setSortConfig] = useState({
+    key: "createdAt",
+    direction: "desc",
   });
 
-  const allUsers = apiResponse?.data || [];
+  const {
+    data: apiResponse,
+    isLoading,
+    isFetching,
+  } = useQuery({
+    queryKey: ["users", page, activeStatus],
+    queryFn: () =>
+      fetchUsers({ page, limit: 10, role: "USER", isComplete: true }),
+    placeholderData: (previousData) => previousData,
+  });
 
-  const totalItems =
-    apiResponse?.pagination?.total || (allUsers.length > 0 ? 11 : 0);
-  const totalPages =
-    apiResponse?.pagination?.pages || Math.ceil(totalItems / limit);
-  const currentPage = apiResponse?.pagination?.page || page;
+  const mutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => deactivateUser(id, currentStatus),
+    onSuccess: () => queryClient.invalidateQueries(["users"]),
+  });
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return "—";
+    const d = new Date(dateStr?.$date || dateStr);
+    return isNaN(d)
+      ? "—"
+      : d.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+  };
+
+  const handleSort = (key) => {
+    setSortConfig((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+  };
 
   const columns = [
     {
-      header: "User",
+      header: "Select",
+      render: () => <input type="checkbox" className={styles.tableCheck} />,
+    },
+    {
+      header: "User Name",
+      key: "fullName",
+      sortable: true,
       render: (row) => (
-        <div className={styles.userInfo}>
-          <img
+        <div className={styles.userCell}>
+          {/* <img
             src={
               row.profileImage ||
-              `https://ui-avatars.com/api/?name=${row.fullName || row.phoneNumber}&background=random`
+              `https://ui-avatars.com/api/?name=${row.fullName}`
             }
-            className={styles.avatar}
             alt="profile"
-          />
-          <div className={styles.nameDetails}>
-            <span className={styles.userName}>
-              {row.fullName || "Guest User"}
-            </span>
-          </div>
+          /> */}
+          <span
+            className={styles.clickableName}
+            onClick={() => navigate(`/users/${row._id?.$oid || row._id}`)}
+          >
+            {row.fullName || "Guest User"}
+          </span>
         </div>
       ),
     },
+    { header: "Email", key: "email", sortable: true },
     { header: "Phone", key: "phoneNumber" },
-    { header: "Referral", key: "referralCode" },
     {
-      header: "Joined On",
-      render: (row) => {
-        const dateObj = row.createdAt?.$date || row.createdAt;
-        return dateObj ? new Date(dateObj).toLocaleDateString("en-GB") : "N/A";
-      },
+      header: "Created On",
+      key: "createdAt",
+      sortable: true,
+      render: (row) => formatDate(row.createdAt),
     },
     {
       header: "Status",
       render: (row) => (
         <span
-          className={row.isActive ? styles.badgeActive : styles.badgeInactive}
+          className={row.isActive ? styles.statusActive : styles.statusInactive}
         >
           {row.isActive ? "Active" : "Inactive"}
         </span>
@@ -84,18 +109,23 @@ const Users = () => {
     {
       header: "Actions",
       render: (row) => (
-        <div className={styles.actions}>
-          <button
-            className={styles.actionBtn}
-            onClick={() => navigate(`/users/${row._id?.$oid || row._id}`)}
-          >
-            <Eye size={18} />
+        <div className={styles.actionGroup}>
+          <button className={styles.editBtn} style={{ cursor: "default" }}>
+            <SquarePen size={20} />
           </button>
-          <button className={styles.actionBtn}>
+          <button
+            className={styles.deleteBtn}
+            onClick={() =>
+              mutation.mutate({
+                id: row._id?.$oid || row._id,
+                currentStatus: row.isActive,
+              })
+            }
+          >
             {row.isActive ? (
-              <UserX size={18} className={styles.redIcon} />
+              <Trash2 size={20} color="#ee5d50" />
             ) : (
-              <UserCheck size={18} className={styles.greenIcon} />
+              <UserCheck size={20} color="#015F9D" />
             )}
           </button>
         </div>
@@ -103,68 +133,93 @@ const Users = () => {
     },
   ];
 
+  // Logic to prevent "No Data" crash
+  const rawData = apiResponse?.data || [];
+  const sortedUsers = [...rawData].sort((a, b) => {
+    let aV =
+      sortConfig.key === "createdAt"
+        ? a.createdAt?.$date || a.createdAt
+        : a[sortConfig.key];
+    let bV =
+      sortConfig.key === "createdAt"
+        ? b.createdAt?.$date || b.createdAt
+        : b[sortConfig.key];
+    if (!aV) return 1;
+    if (!bV) return -1;
+    return sortConfig.direction === "asc"
+      ? aV > bV
+        ? 1
+        : -1
+      : aV < bV
+        ? 1
+        : -1;
+  });
+
   return (
-    <div className={styles.container}>
-      <div className={styles.topHeader}>
-        <h1 className={styles.mainTitle}>User Management</h1>
-        <div className={styles.headerBtns}>
-          <button className={styles.btnSecondary}>
-            <ListFilter size={18} /> Filter
+    <div className={styles.pageContainer}>
+      {(isLoading || isFetching) && (
+        <div className={styles.fullLoader}>
+          <Loader2 className={styles.spin} size={40} />
+        </div>
+      )}
+
+      <div className={styles.header}>
+        <h1 className={styles.title}>Users</h1>
+        <div className={styles.actions}>
+          <button className={styles.secondaryBtn}>
+            <Filter size={12} /> Filter
           </button>
-          <button className={styles.btnSecondary}>
-            <Download size={18} /> Export
+          <button className={styles.secondaryBtn}>
+            <Download size={12} /> Export
+          </button>
+          <button className={styles.primaryBtn}>
+            <Plus size={12} /> Add New User
           </button>
         </div>
       </div>
 
-      <div className={styles.tabsContainer}>
-        {["All", "Active", "Inactive"].map((tab) => (
-          <button
-            key={tab}
-            className={activeTab === tab ? styles.tabActive : styles.tabLink}
-            onClick={() => {
-              setActiveTab(tab);
-              setPage(1);
-            }}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      <div className={styles.card}>
+        <div className={styles.tabs}>
+          {["All", "Active", "Inactive"].map((s) => (
+            <button
+              key={s}
+              className={activeStatus === s ? styles.tabActive : styles.tab}
+              onClick={() => {
+                setActiveStatus(s);
+                setPage(1);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
 
-      <div className={styles.tableWrapper}>
-        {isLoading ? (
-          <div className={styles.loadingState}>Fetching Users...</div>
-        ) : (
-          <>
-            <Table columns={columns} data={allUsers} />
+        <Table
+          columns={columns}
+          data={sortedUsers}
+          sortConfig={sortConfig}
+          onSort={handleSort}
+        />
 
-            <div className={styles.paginationSection}>
-              <div className={styles.pageCount}>
-                Showing <b>{allUsers.length}</b> of <b>{totalItems}</b> users
-              </div>
-              <div className={styles.paginationControls}>
-                <button
-                  className={styles.pCircleBtn}
-                  disabled={currentPage <= 1}
-                  onClick={() => setPage((prev) => prev - 1)}
-                >
-                  <ChevronLeft size={20} />
-                </button>
-                <span className={styles.pageIndicator}>
-                  Page {currentPage} of {totalPages}
-                </span>
-                <button
-                  className={styles.pCircleBtn}
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setPage((prev) => prev + 1)}
-                >
-                  <ChevronRight size={20} />
-                </button>
-              </div>
-            </div>
-          </>
-        )}
+        <div className={styles.footer}>
+          <span className={styles.entryText}>
+            Showing <b>{sortedUsers.length}</b> users
+          </span>
+          <div className={styles.pagination}>
+            <button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+              <ChevronLeft size={24} />
+            </button>
+            <span className={styles.pageInfo}>
+              Page {page} of {apiResponse?.pagination?.pages || 1}
+            </span>
+            <button
+              disabled={page >= (apiResponse?.pagination?.pages || 1)}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              <ChevronRight size={24} />
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

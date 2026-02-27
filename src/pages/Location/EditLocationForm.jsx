@@ -1,113 +1,161 @@
 import React, { useState } from "react";
+import { useParams } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  fetchLocations,
   updateLocation,
-  uploadLocationImage,
 } from "../../services/locationServices";
+import { MapPin, SquarePen, Loader2, Check, X } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { Camera, Loader2 } from "lucide-react";
 import styles from "./locationList.module.css";
 
-const EditLocationForm = ({ initialData, onSuccess, onCancel }) => {
-  const [formData, setFormData] = useState({ ...initialData });
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
+const LocationDetail = () => {
+  const { id } = useParams();
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("Details");
+  const [editingField, setEditingField] = useState(null);
+  const [editValue, setEditValue] = useState("");
 
-  const handleImageChange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  const { data: locations = [], isLoading } = useQuery({
+    queryKey: ["locations"],
+    queryFn: fetchLocations,
+  });
 
-    setUploading(true);
-    const tId = toast.loading("Uploading image...");
-    try {
-      const res = await uploadLocationImage(file);
-      const imageUrl = res.url || res.data.url;
-      setFormData((prev) => ({ ...prev, image: imageUrl }));
-      toast.success("Image uploaded!", { id: tId });
-    } catch {
-      toast.error("Upload failed", { id: tId });
-    } finally {
-      setUploading(false);
-    }
+  const data =
+    locations?.data?.find((loc) => (loc._id?.$oid || loc._id) === id) ||
+    locations?.find((loc) => (loc._id?.$oid || loc._id) === id);
+
+  // --- Mutation with Error Handling ---
+  const mutation = useMutation({
+    mutationFn: (updatedPayload) => updateLocation(id, updatedPayload),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["locations"]);
+      toast.success("Field updated!");
+      setEditingField(null);
+    },
+    onError: (error) => {
+      console.error("Update Error:", error.response?.data);
+      toast.error(
+        error.response?.data?.message || "Check console for 400 error details",
+      );
+    },
+  });
+
+  const handleUpdate = (key) => {
+    // Exact same structure jo aapne provide kiya hai
+    const payload = {
+      name: data?.name || "",
+      country: data?.country || "India",
+      state: data?.state || "",
+      city: data?.city || "",
+      fullAddress: data?.fullAddress || data?.address || "",
+      pincode: data?.pincode || "",
+      image: data?.image || "https://wow.com",
+      description: data?.description || "",
+      // Override the field that is being edited
+      [key]: editValue,
+    };
+
+    mutation.mutate(payload);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await updateLocation(formData._id, formData);
-      toast.success("Location updated successfully");
-      onSuccess();
-    } catch {
-      toast.error("Failed to update location");
-    } finally {
-      setLoading(false);
-    }
-  };
+  if (isLoading)
+    return (
+      <div className={styles.loaderWrapper}>
+        <Loader2 className={styles.spin} size={40} />
+      </div>
+    );
+
+  // Fields define kar rahe hain jo Figma mein hain
+  const detailFields = [
+    { label: "Location Name", value: data?.name, key: "name" },
+    { label: "Pincode", value: data?.pincode, key: "pincode" },
+    { label: "State", value: data?.state, key: "state" },
+    { label: "City", value: data?.city, key: "city" },
+    {
+      label: "Full Address",
+      value: data?.fullAddress || data?.address,
+      key: "fullAddress",
+    },
+    { label: "Description", value: data?.description, key: "description" },
+  ];
 
   return (
-    <form onSubmit={handleSubmit} className={styles.editForm}>
-      <div className={styles.imageUploadSection}>
-        <img src={formData.image} alt="preview" className={styles.previewImg} />
-        <label className={styles.uploadLabel}>
-          {uploading ? (
-            <Loader2 className={styles.spin} size={16} />
-          ) : (
-            <Camera size={16} />
-          )}
-          Change Photo
-          <input
-            type="file"
-            hidden
-            onChange={handleImageChange}
-            disabled={uploading}
-          />
-        </label>
+    <div className={styles.container}>
+      <div className={styles.tableCard}>
+        <h2 className={styles.tableTitle}>Location Detail</h2>
+        <div className={styles.locationBadge}>
+          <div className={styles.pinIcon}>
+            <MapPin size={18} color="#fff" />
+          </div>
+          <span>
+            Location : {data?._id?.slice(-6).toUpperCase() || "LC-XXXX"}
+          </span>
+        </div>
+
+        <div className={styles.tabNav}>
+          <span
+            className={activeTab === "Related" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("Related")}
+          >
+            Related
+          </span>
+          <span
+            className={activeTab === "Details" ? styles.activeTab : ""}
+            onClick={() => setActiveTab("Details")}
+          >
+            Details
+          </span>
+        </div>
+
+        {activeTab === "Details" && (
+          <div className={styles.detailsGridContainer}>
+            {detailFields.map((field, index) => (
+              <div key={index} className={styles.detailRow}>
+                <label className={styles.fieldLabel}>{field.label}</label>
+                <div className={styles.fieldValueWrapper}>
+                  {editingField === field.key ? (
+                    <div className={styles.editInputGroup}>
+                      <input
+                        className={styles.inlineInput}
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        autoFocus
+                      />
+                      <Check
+                        size={16}
+                        className={styles.saveIcon}
+                        onClick={() => handleUpdate(field.key)}
+                      />
+                      <X
+                        size={16}
+                        className={styles.cancelIcon}
+                        onClick={() => setEditingField(null)}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <span className={styles.fieldValue}>
+                        {field.value || "N/A"}
+                      </span>
+                      <SquarePen
+                        size={14}
+                        className={styles.editIconSmall}
+                        onClick={() => {
+                          setEditingField(field.key);
+                          setEditValue(field.value || "");
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-
-      <input
-        type="text"
-        value={formData.name}
-        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-        placeholder="Location Name"
-        required
-      />
-
-      <div className={styles.row}>
-        <input
-          type="text"
-          value={formData.city}
-          onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-          placeholder="City"
-        />
-        <input
-          type="text"
-          value={formData.state}
-          onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-          placeholder="State"
-        />
-      </div>
-
-      <input
-        type="number"
-        value={formData.pincode}
-        onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
-        placeholder="Pincode"
-      />
-
-      <div className={styles.actionButtons} style={{ marginTop: "10px" }}>
-        <button
-          type="submit"
-          disabled={loading || uploading}
-          className={styles.submitBtn}
-        >
-          {loading ? "Saving..." : "Save Changes"}
-        </button>
-        <button type="button" onClick={onCancel} className={styles.cancelBtn}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </div>
   );
 };
 
-export default EditLocationForm;
+export default LocationDetail;

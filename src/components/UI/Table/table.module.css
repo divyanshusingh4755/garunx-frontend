@@ -1,43 +1,82 @@
-.tableContainer {
-  background: #ffffff;
-  border-radius: 20px;
-  padding: 20px;
+/* Container for the entire table */
+.tableWrapper {
+  width: 100%;
   overflow-x: auto;
-  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.02);
+  /* background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.03);  */
 }
 
+/* Base Table Styling - IMPORTANT FOR BORDERS */
 .customTable {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: collapse !important; /* Rows ke borders ko merge karne ke liye */
+  border-spacing: 0;
   text-align: left;
+  /* background-color: white; */
 }
 
+/* --- Headers (TH) --- */
 .customTable th {
-  padding: 16px;
-  color: #A3AED0; /* Muted Blue from Figma */
-  font-size: 14px;
-  font-weight: 500;
-  border-bottom: 1px solid #F4F7FE;
-}
-
-.customTable td {
-  padding: 16px;
-  color: #2B3674; /* Deep Navy */
-  font-size: 15px;
-  font-weight: 600;
-  border-bottom: 1px solid #F4F7FE;
-}
-
-.customTable tr:last-child td {
-  border-bottom: none;
-}
-
-.statusBadge {
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 16px 15px;
+  background: #FCFDFE;
+  /* Header ke niche thoda solid border */
+  border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
+  color: #A3AED0;
   font-size: 12px;
-  text-transform: capitalize;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
 }
 
-.status-active { background: #E6FAF5; color: #05CD99; }
-.status-pending { background: #FFF8E6; color: #FFB800; }
+/* --- Rows (TD) - HAR ROW KE NICHE BORDER --- */
+.customTable td {
+  padding: 8px 15px; /* Spacing thodi badhayi hai */
+  font-size: 12px;
+  color: #000;
+  font-weight: 600;
+  /* YAHI HAI WO LINE JO AAPKO CHIYE */
+  border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
+  vertical-align: middle;
+  background-clip: padding-box;
+}
+
+/* Sorting Header Wrapper */
+.headerContent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* Row Hover Effect */
+.customTable tr:hover td {
+  background-color: #F8FAFB;
+  transition: all 0.2s ease;
+}
+
+
+
+/* No Data State */
+.noData {
+  text-align: center;
+  padding: 50px !important;
+  color: #A3AED0;
+}
+
+/* Checkbox Styling */
+.customTable input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #4318FF;
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .customTable td {
+    padding: 12px 10px;
+    font-size: 12px;
+  }
+}

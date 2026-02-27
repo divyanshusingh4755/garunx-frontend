@@ -1,50 +1,52 @@
 import axiosInstance from "../api/axiosInstance";
 import { API_ENDPOINTS } from "../api/endpoints/location";
+import { toast } from "react-hot-toast";
 
-// 1. Image Upload (Sahi hai)
+// Helper function to extract error messages
+const handleError = (error, defaultMsg) => {
+  return error.response?.data?.message || error.message || defaultMsg;
+};
+
+// 1. Image Upload
 export const uploadLocationImage = async (file) => {
-  console.group("📡 [API Call]: Image Upload");
+  const tid = toast.loading("Uploading image...");
+  const formData = new FormData();
+  formData.append("image", file);
+
   try {
-    const formData = new FormData();
-    formData.append("image", file);
     const response = await axiosInstance.post(
       API_ENDPOINTS.UPLOAD_IMAGE,
       formData,
-      { headers: { "Content-Type": "multipart/form-data" } },
     );
-    console.log("✅ [Upload Success]:", response.data);
+    toast.success("Image uploaded!", { id: tid });
     return response.data;
   } catch (error) {
-    console.error("❌ [Upload Failed]:", error.response?.data || error.message);
+    toast.error(handleError(error, "Image upload failed"), { id: tid });
     throw error;
-  } finally {
-    console.groupEnd();
   }
 };
 
-// 2. Create Location (Sahi hai)
+// 2. Create Location
 export const createLocation = async (locationData) => {
-  console.group("📡 [API Call]: Create Location");
+  const tid = toast.loading("Creating new location...");
+  const payload = {
+    ...locationData,
+    pincode: Number(locationData.pincode),
+  };
   try {
-    const payload = { ...locationData, pincode: Number(locationData.pincode) };
     const response = await axiosInstance.post(
       API_ENDPOINTS.CREATE_LOCATION,
       payload,
     );
-    console.log("✅ [Creation Success]:", response.data);
+    toast.success("Location created successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    console.error(
-      "❌ [Creation Failed]:",
-      error.response?.data || error.message,
-    );
+    toast.error(handleError(error, "Failed to create location"), { id: tid });
     throw error;
-  } finally {
-    console.groupEnd();
   }
 };
 
-// 3. Get All Locations (Updated with Logs & Endpoints)
+// 3. Get All Locations (No toast loading here because it's usually called on page load)
 export const fetchLocations = async () => {
   console.group("📡 [API Call]: Fetch All Locations");
   try {
@@ -53,13 +55,16 @@ export const fetchLocations = async () => {
     return response.data;
   } catch (error) {
     console.error("❌ [Fetch Failed]:", error.response?.data || error.message);
+    toast.error("Failed to fetch locations list");
     throw error;
   } finally {
     console.groupEnd();
   }
 };
 
+// 4. Update Location
 export const updateLocation = async (id, data) => {
+  const tid = toast.loading("Updating location details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
     const payload = {
@@ -71,28 +76,36 @@ export const updateLocation = async (id, data) => {
       API_ENDPOINTS.UPDATE_LOCATION(id),
       payload,
       {
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
       },
     );
 
+    toast.success("Location updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
+    toast.error(handleError(error, "Update failed"), { id: tid });
     console.error("Update Error:", error.response?.data || error.message);
     throw error;
   }
 };
-// 5. Delete Location (Updated with Logs & Endpoints)
+
+// 5. Delete Location
 export const removeLocation = async (id) => {
+  const tid = toast.loading("Removing location...");
   console.group(`📡 [API Call]: Delete Location ID: ${id}`);
   try {
-    const response = await axiosInstance.delete(
+    // ⚠️ UPDATE: Idhar 2nd argument mein data bhejna mandatory hai
+    const response = await axiosInstance.patch(
       API_ENDPOINTS.DELETE_LOCATION(id),
+      { status: false }, // <--- Ye wo body hai jo backend mang raha hai
     );
+
+    toast.success("Location removed successfully!", { id: tid });
     console.log("✅ [Delete Success]:", response.data);
     return response.data;
   } catch (error) {
+    const msg = handleError(error, "Failed to delete location");
+    toast.error(msg, { id: tid });
     console.error("❌ [Delete Failed]:", error.response?.data || error.message);
     throw error;
   } finally {

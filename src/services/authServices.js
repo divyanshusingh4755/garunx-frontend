@@ -1,33 +1,70 @@
 import axiosInstance from "../api/axiosInstance";
 import AUTH_ENDPOINTS from "../api/endpoints/auth";
+import { toast } from "react-hot-toast";
+
+// Helper function to extract error messages
+const handleError = (error, defaultMsg) => {
+  const msg = error.response?.data?.message || error.message || defaultMsg;
+  return msg;
+};
 
 export const loginUser = async (identifier, password) => {
+  const tid = toast.loading("Logging you in...");
   try {
     const response = await axiosInstance.post(AUTH_ENDPOINTS.LOGIN, {
       identifier,
       password,
       role: "ADMIN",
     });
+    toast.success("Welcome back! Login successful.", { id: tid });
     return response.data;
   } catch (error) {
+    toast.error(handleError(error, "Login failed"), { id: tid });
     throw error.response?.data || { message: "Server Error" };
   }
 };
 
 export const forgotPassword = async (email) => {
-  console.log("📡 API Call Started for Email:", email);
+  const tid = toast.loading("Sending OTP to your email...");
+  console.log("📡 Sending OTP to:", email);
   try {
     const response = await axiosInstance.post(AUTH_ENDPOINTS.FORGOT_PASSWORD, {
       email,
       role: "ADMIN",
     });
-    console.log("✅ API Response Received:", response.data); // Log 2
+    toast.success("OTP sent successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    console.error(
-      "❌ API Error in forgotPassword Service:",
-      error.response?.data || error.message,
-    );
+    toast.error(handleError(error, "Failed to send OTP"), { id: tid });
     throw error.response?.data || { message: "Failed to send OTP" };
+  }
+};
+
+export const verifyOtp = async (data) => {
+  const tid = toast.loading("Verifying OTP...");
+  try {
+    // data = { email: "...", otp: "..." }
+    const response = await axiosInstance.post("/auth/verify-otp", data);
+    toast.success("OTP verified! You can now reset password.", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Invalid or expired OTP"), { id: tid });
+    throw error.response?.data || { message: "Verification failed" };
+  }
+};
+
+export const resetPassword = async (payload) => {
+  const tid = toast.loading("Updating your password...");
+  console.log("📡 Saving New Password with OTP...");
+  try {
+    const response = await axiosInstance.post(
+      AUTH_ENDPOINTS.RESET_PASSWORD,
+      payload,
+    );
+    toast.success("Password updated! Please login.", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to reset password"), { id: tid });
+    throw error.response?.data || { message: "Failed to reset password" };
   }
 };

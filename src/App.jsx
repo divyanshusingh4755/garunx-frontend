@@ -5,10 +5,12 @@ import {
   Route,
   Navigate,
 } from "react-router-dom";
+import { Toaster } from "react-hot-toast"; // 👈 Import karna mat bhulna
 
-// DHYAN DEIN: useAuth ab hooks folder se aayega
+// Hooks
 import { useAuth } from "./hooks/useAuth";
 
+// Components
 import Layout from "./layout/DashboardLayout/Layout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Users from "./pages/Users/Users";
@@ -18,6 +20,10 @@ import AddLocation from "./pages/Location/Location";
 import { ForgotPassword } from "./pages/Auth/ForgotPassword/ForgotPassword";
 import { ResetPassword } from "./pages/Auth/ResetPassword/ResetPassword";
 import LocationList from "./pages/Location/LocationList";
+import ThemeSettings from "./pages/Theme/ThemeSetting";
+import Agents from "./pages/Users/Agent";
+import AgentDetail from "./pages/Users/AgentDetail";
+import LocationDetail from "./pages/Location/EditLocationForm";
 
 function App() {
   const { token, role } = useAuth();
@@ -28,6 +34,30 @@ function App() {
 
   return (
     <Router>
+      {/* ✅ Toaster ko Routes ke BAHAR rakha hai taaki ye globally kaam kare */}
+      <Toaster
+        position="top-right"
+        reverseOrder={false}
+        toastOptions={{
+          // Default Success Styling
+          success: {
+            style: {
+              background: "#ECFDF5", // Light Green
+              color: "#065F46", // Dark Green
+              border: "1px solid #10B981",
+            },
+          },
+          // Default Error Styling
+          error: {
+            style: {
+              background: "#FEF2F2", // Light Red
+              color: "#991B1B", // Dark Red
+              border: "1px solid #EF4444",
+            },
+          },
+        }}
+      />
+
       <Routes>
         {/* Public Routes */}
         <Route path="/login" element={<Login />} />
@@ -40,12 +70,15 @@ function App() {
         >
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/users" element={<Users />} />
+          <Route path="/coordinators" element={<Agents />} />
+          <Route path="/coordinators/:id" element={<AgentDetail />} />
           <Route path="/users/:id" element={<UserDetail />} />
           <Route path="/bookings" element={<Dashboard />} />
-          <Route path="/employees" element={<Dashboard />} />
+          <Route path="/theme-setting" element={<ThemeSettings />} />
           <Route path="/roles" element={<Dashboard />} />
           <Route path="/services" element={<Dashboard />} />
           <Route path="/location" element={<AddLocation />} />
+          <Route path="/location/:id" element={<LocationDetail />} />
           <Route path="/manage-location" element={<LocationList />} />
           <Route path="/agents" element={<Dashboard />} />
         </Route>

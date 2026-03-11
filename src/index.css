@@ -2,7 +2,7 @@
 
 :root {
   --gx-blue-gradient: linear-gradient(180deg, #1A88E1 0%, #0056D2 100%);
-  --bg-color: #F4F7FE;
+  --bg-color: #FFFFFF;
   --text-main: #1B2559;
   --text-gray: #A3AED0;
   --border-color: #E2E8F0;
@@ -17,7 +17,7 @@
 
 body {
   font-family: var(--primary-font); /* Yahan se har jagah Inter implement hoga */
-  background-color: #F8F9FB;
+  background-color: #FFFFFF;
   color: var(--text-main);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

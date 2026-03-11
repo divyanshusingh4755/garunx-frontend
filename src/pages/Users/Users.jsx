@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   SquarePen,
   Trash2,
@@ -9,6 +9,8 @@ import {
   Filter,
   Download,
   Plus,
+  Settings2,
+  X,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -16,15 +18,35 @@ import { fetchUsers, deactivateUser } from "../../services/userServices";
 import Table from "../../components/UI/Table/Table";
 import styles from "./users.module.css";
 
+// Saare possible columns jo response se aa sakte hain
+const MASTER_USER_COLUMNS = {
+  fullName: { header: "User Name", key: "fullName", sortable: true },
+  email: { header: "Email", key: "email", sortable: true },
+  phoneNumber: { header: "Phone", key: "phoneNumber" },
+  createdAt: { header: "Created On", key: "createdAt", sortable: true },
+  role: { header: "Role", key: "role" },
+  isAdmin: { header: "Admin", key: "isAdmin" }, // Admin column added
+};
+
 const Users = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
+  const [showColManager, setShowColManager] = useState(false);
   const [sortConfig, setSortConfig] = useState({
     key: "createdAt",
     direction: "desc",
   });
+
+  // Default visible columns
+  const [visibleKeys, setVisibleKeys] = useState([
+    "fullName",
+    "email",
+    "phoneNumber",
+    "createdAt",
+    "isAdmin",
+  ]);
 
   const {
     data: apiResponse,
@@ -54,106 +76,107 @@ const Users = () => {
         });
   };
 
-  const handleSort = (key) => {
-    setSortConfig((prev) => ({
-      key,
-      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-    }));
-  };
+  // Dynamic Column Logic
+  const columns = useMemo(() => {
+    const cols = [
+      {
+        header: "Select",
+        render: () => <input type="checkbox" className={styles.tableCheck} />,
+        width: "40px",
+      },
+    ];
 
-  const columns = [
-    {
-      header: "Select",
-      render: () => <input type="checkbox" className={styles.tableCheck} />,
-    },
-    {
-      header: "User Name",
-      key: "fullName",
-      sortable: true,
-      render: (row) => (
-        <div className={styles.userCell}>
-          {/* <img
-            src={
-              row.profileImage ||
-              `https://ui-avatars.com/api/?name=${row.fullName}`
-            }
-            alt="profile"
-          /> */}
-          <span
-            className={styles.clickableName}
-            onClick={() => navigate(`/users/${row._id?.$oid || row._id}`)}
-          >
-            {row.fullName || "Guest User"}
+    visibleKeys.forEach((key) => {
+      const config = { ...MASTER_USER_COLUMNS[key] };
+
+      if (key === "fullName") {
+        config.render = (row) => (
+          <div className={styles.userCell}>
+            <span
+              className={styles.clickableName}
+              onClick={() => navigate(`/users/${row._id?.$oid || row._id}`)}
+            >
+              {row.fullName || "Guest User"}
+            </span>
+          </div>
+        );
+      } else if (key === "createdAt") {
+        config.render = (row) => formatDate(row.createdAt);
+      } else if (key === "isAdmin") {
+        config.render = (row) => (
+          <span className={row.isAdmin ? styles.adminBadge : styles.userBadge}>
+            {row.isAdmin ? "Yes" : "No"}
           </span>
-        </div>
-      ),
-    },
-    { header: "Email", key: "email", sortable: true },
-    { header: "Phone", key: "phoneNumber" },
-    {
-      header: "Created On",
-      key: "createdAt",
-      sortable: true,
-      render: (row) => formatDate(row.createdAt),
-    },
-    {
-      header: "Status",
-      render: (row) => (
-        <span
-          className={row.isActive ? styles.statusActive : styles.statusInactive}
-        >
-          {row.isActive ? "Active" : "Inactive"}
-        </span>
-      ),
-    },
-    {
-      header: "Actions",
-      render: (row) => (
-        <div className={styles.actionGroup}>
-          <button className={styles.editBtn} style={{ cursor: "default" }}>
-            <SquarePen size={20} />
-          </button>
-          <button
-            className={styles.deleteBtn}
-            onClick={() =>
-              mutation.mutate({
-                id: row._id?.$oid || row._id,
-                currentStatus: row.isActive,
-              })
+        );
+      }
+      cols.push(config);
+    });
+
+    // Static Status & Actions Columns
+    cols.push(
+      {
+        header: "Status",
+        render: (row) => (
+          <span
+            className={
+              row.isActive ? styles.statusActive : styles.statusInactive
             }
           >
-            {row.isActive ? (
-              <Trash2 size={20} color="#ee5d50" />
-            ) : (
-              <UserCheck size={20} color="#015F9D" />
-            )}
-          </button>
-        </div>
-      ),
-    },
-  ];
+            {row.isActive ? "Active" : "Inactive"}
+          </span>
+        ),
+      },
+      {
+        header: "Actions",
+        render: (row) => (
+          <div className={styles.actionGroup}>
+            {/* <button className={styles.editBtn} style={{ cursor: "default" }}>
+              <SquarePen size={20} />
+            </button> */}
+            <button
+              className={styles.deleteBtn}
+              onClick={() =>
+                mutation.mutate({
+                  id: row._id?.$oid || row._id,
+                  currentStatus: row.isActive,
+                })
+              }
+            >
+              {row.isActive ? (
+                <Trash2 size={20} color="#ee5d50" />
+              ) : (
+                <UserCheck size={20} color="#015F9D" />
+              )}
+            </button>
+          </div>
+        ),
+      },
+    );
+    return cols;
+  }, [visibleKeys, navigate, mutation]);
 
-  // Logic to prevent "No Data" crash
   const rawData = apiResponse?.data || [];
-  const sortedUsers = [...rawData].sort((a, b) => {
-    let aV =
-      sortConfig.key === "createdAt"
-        ? a.createdAt?.$date || a.createdAt
-        : a[sortConfig.key];
-    let bV =
-      sortConfig.key === "createdAt"
-        ? b.createdAt?.$date || b.createdAt
-        : b[sortConfig.key];
-    if (!aV) return 1;
-    if (!bV) return -1;
-    return sortConfig.direction === "asc"
-      ? aV > bV
-        ? 1
-        : -1
-      : aV < bV
-        ? 1
-        : -1;
-  });
+  const sortedUsers = useMemo(() => {
+    return [...rawData].sort((a, b) => {
+      let aV =
+        sortConfig.key === "createdAt"
+          ? a.createdAt?.$date || a.createdAt
+          : a[sortConfig.key];
+      let bV =
+        sortConfig.key === "createdAt"
+          ? b.createdAt?.$date || b.createdAt
+          : b[sortConfig.key];
+      if (!aV) return 1;
+      if (!bV) return -1;
+      return sortConfig.direction === "asc"
+        ? aV > bV
+          ? 1
+          : -1
+        : aV < bV
+          ? 1
+          : -1;
+    });
+  }, [rawData, sortConfig]);
 
   return (
     <div className={styles.pageContainer}>
@@ -172,9 +195,50 @@ const Users = () => {
           <button className={styles.secondaryBtn}>
             <Download size={12} /> Export
           </button>
-          <button className={styles.primaryBtn}>
+
+          {/* Settings / Column Manager */}
+          <div className={styles.columnManagerContainer}>
+            <button
+              className={styles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
+            >
+              <Settings2 size={12} /> Settings
+            </button>
+            {showColManager && (
+              <div className={styles.colDropdown}>
+                <div className={styles.dropdownHeader}>
+                  <span>Manage Columns</span>
+                  <X
+                    size={14}
+                    className={styles.closeIcon}
+                    onClick={() => setShowColManager(false)}
+                  />
+                </div>
+                <div className={styles.optionsList}>
+                  {Object.keys(MASTER_USER_COLUMNS).map((key) => (
+                    <label key={key} className={styles.colOption}>
+                      <input
+                        type="checkbox"
+                        checked={visibleKeys.includes(key)}
+                        onChange={() =>
+                          setVisibleKeys((prev) =>
+                            prev.includes(key)
+                              ? prev.filter((k) => k !== key)
+                              : [...prev, key],
+                          )
+                        }
+                      />
+                      {MASTER_USER_COLUMNS[key].header}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* <button className={styles.primaryBtn}>
             <Plus size={12} /> Add New User
-          </button>
+          </button> */}
         </div>
       </div>
 
@@ -194,12 +258,20 @@ const Users = () => {
           ))}
         </div>
 
-        <Table
-          columns={columns}
-          data={sortedUsers}
-          sortConfig={sortConfig}
-          onSort={handleSort}
-        />
+        <div className={styles.responsiveTable}>
+          <Table
+            columns={columns}
+            data={sortedUsers}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
+          />
+        </div>
 
         <div className={styles.footer}>
           <span className={styles.entryText}>

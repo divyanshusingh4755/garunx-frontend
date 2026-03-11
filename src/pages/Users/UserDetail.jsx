@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getUserById } from "../../services/userServices";
-import { SquarePen, ChevronUp, ChevronDown, Loader2, User } from "lucide-react";
+import { Pencil, ChevronUp, ChevronDown, Loader2, User } from "lucide-react";
 import styles from "./userDetail.module.css";
 
 const UserDetail = () => {
@@ -50,18 +50,18 @@ const UserDetail = () => {
         <div className={styles.summaryInfo}>
           {/* user Id ki jagah ab userId (id) dikhegi */}
           <p>
-            user Id : <strong>{id}</strong>
+            User Id : <strong>{id}</strong>
           </p>
         </div>
       </div>
 
       <div className={styles.tabs}>
-        <button
+        {/* <button
           className={activeTab === "Related" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("Related")}
         >
           Related
-        </button>
+        </button> */}
         <button
           className={activeTab === "Details" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("Details")}
@@ -84,21 +84,21 @@ const UserDetail = () => {
                   <span className={styles.linkText}>
                     {userData?.bookingId || "N/A"}
                   </span>
-                  <SquarePen size={14} className={styles.editIcon} />
+                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Email</label>
                 <div className={styles.editableField}>
                   <span>{userData?.email || "N/A"}</span>
-                  <SquarePen size={14} className={styles.editIcon} />
+                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Occupation</label>
                 <div className={styles.editableField}>
                   <span>{userData?.occupation || "N/A"}</span>
-                  <SquarePen size={14} className={styles.editIcon} />
+                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
             </div>
@@ -114,21 +114,21 @@ const UserDetail = () => {
                 <label>First Name</label>
                 <div className={styles.editableField}>
                   <span>{userData?.fullName?.split(" ")[0] || "N/A"}</span>
-                  <SquarePen size={14} className={styles.editIcon} />
+                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Last Name</label>
                 <div className={styles.editableField}>
                   <span>{userData?.fullName?.split(" ")[1] || "N/A"}</span>
-                  <SquarePen size={14} className={styles.editIcon} />
+                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Phone</label>
                 <div className={styles.editableField}>
                   <span>{userData?.phoneNumber || "N/A"}</span>
-                  <SquarePen size={14} className={styles.editIcon} />
+                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
             </div>
@@ -155,21 +155,21 @@ const UserDetail = () => {
                   <label>Father</label>
                   <div className={styles.editableField}>
                     <span>{userData?.fatherName || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Grand Father</label>
                   <div className={styles.editableField}>
                     <span>{userData?.grandFatherName || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Gotra</label>
                   <div className={styles.editableField}>
                     <span>{userData?.gotra || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>
@@ -178,14 +178,14 @@ const UserDetail = () => {
                   <label>Great Grand Father</label>
                   <div className={styles.editableField}>
                     <span>{userData?.greatGrandFatherName || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Tehsil</label>
                   <div className={styles.editableField}>
                     <span>{userData?.tehsil || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>
@@ -213,21 +213,21 @@ const UserDetail = () => {
                   <label>State</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.state || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Village</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.village || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Address</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.street || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>
@@ -236,21 +236,21 @@ const UserDetail = () => {
                   <label>Pincode</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.pincode || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>City</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.city || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Country</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.country || "N/A"}</span>
-                    <SquarePen size={14} className={styles.editIcon} />
+                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>

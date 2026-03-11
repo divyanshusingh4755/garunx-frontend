@@ -125,7 +125,7 @@
 }
 
 .inputGroup input:focus, .inputGroup textarea:focus { 
-  border-color: #4318ff; 
+  border-color: #0076BE; 
   box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.05); 
 }
 
@@ -133,7 +133,7 @@
 .submitBtn { 
   width: 100%; 
   padding: 14px; 
-  background: #4318ff; 
+  background: #0076BE; 
   color: white; 
   border: none; 
   border-radius: 12px; 

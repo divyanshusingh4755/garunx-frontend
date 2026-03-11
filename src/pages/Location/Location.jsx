@@ -109,16 +109,6 @@ const AddLocation = () => {
 
   return (
     <div className={styles.container}>
-      {/* <div className={styles.infographHeader}>
-        <div className={styles.iconCircle}>
-          <MapPin size={20} />
-        </div>
-        <div className={styles.headerText}>
-          <h1>Location Registration</h1>
-          <p>Register new service points with precise data</p>
-        </div>
-      </div> */}
-
       <div className={styles.contentGrid}>
         <div className={styles.formCard}>
           <form onSubmit={handleSubmit}>
@@ -199,6 +189,7 @@ const AddLocation = () => {
                   type="number"
                   required
                   value={formData.pincode}
+                  placeholder="Pincode"
                   onChange={(e) =>
                     setFormData({ ...formData, pincode: e.target.value })
                   }

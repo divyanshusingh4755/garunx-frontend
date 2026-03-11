@@ -33,6 +33,7 @@
   /* Ye padding ensure karti hai ki content header ke niche na dabe */
   /* Agar header height 80px hai, toh ye 80px hi rakho */
   padding-top: 80px; 
+  background-color: #fff;
   padding-left: 25px;
   padding-right: 25px;
   padding-bottom: 25px;

@@ -7,7 +7,7 @@ import {
   verifyUserDocuments,
 } from "../../services/userServices";
 import {
-  SquarePen,
+  Pencil,
   ChevronUp,
   ChevronDown,
   Loader2,
@@ -123,19 +123,19 @@ const AgentDetail = () => {
               onClick={() => statusMutation.mutate()}
             >
               {userData?.isActive ? (
-                <XCircle size={18} />
+                <XCircle size={14} />
               ) : (
-                <CheckCircle size={18} />
+                <CheckCircle size={14} />
               )}
               {userData?.isActive ? "Deactivate" : "Activate"}
             </button>
             {/* Header Approve/Reject for KYC */}
             <button
               className={styles.approveBtn}
-              style={{ background: "#0176d3" }}
+              style={{ background: "#fff" }}
               onClick={handleApproveKYC}
             >
-              <CheckCircle size={18} /> Approve KYC
+              <CheckCircle size={14} /> Approve KYC
             </button>
             <button
               className={styles.rejectBtn}
@@ -182,12 +182,12 @@ const AgentDetail = () => {
         >
           Details
         </button>
-        <button
+        {/* <button
           className={activeTab === "Related" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("Related")}
         >
           Related
-        </button>
+        </button> */}
       </div>
 
       <div className={styles.mainContent}>
@@ -201,21 +201,21 @@ const AgentDetail = () => {
                     <label>Full Name</label>
                     <div className={styles.editableField}>
                       <span>{userData?.fullName}</span>
-                      <SquarePen size={14} />
+                      <Pencil size={14} />
                     </div>
                   </div>
                   <div className={styles.field}>
                     <label>Email</label>
                     <div className={styles.editableField}>
                       <span>{userData?.email}</span>
-                      <SquarePen size={14} />
+                      <Pencil size={14} />
                     </div>
                   </div>
                   <div className={styles.field}>
                     <label>Phone</label>
                     <div className={styles.editableField}>
                       <span>{userData?.phoneNumber}</span>
-                      <SquarePen size={14} />
+                      <Pencil size={14} />
                     </div>
                   </div>
                 </div>

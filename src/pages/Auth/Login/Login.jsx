@@ -1,4 +1,4 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useEffect } from "react";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { loginUser } from "../../../services/authServices";
@@ -15,13 +15,36 @@ const Login = () => {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+
+  // --- Load Saved Credentials on Mount ---
+  useEffect(() => {
+    const savedUser = localStorage.getItem("rememberedUsername");
+    const savedPass = localStorage.getItem("rememberedPassword");
+    if (savedUser && savedPass) {
+      setIdentifier(savedUser);
+      setPassword(savedPass);
+      setRememberMe(true);
+    }
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
     setLoading(true);
     try {
       const data = await loginUser(identifier, password);
       if (data && data.success) {
+        // Handle Remember Me logic
+        if (rememberMe) {
+          localStorage.setItem("rememberedUsername", identifier);
+          localStorage.setItem("rememberedPassword", password);
+        } else {
+          localStorage.removeItem("rememberedUsername");
+          localStorage.removeItem("rememberedPassword");
+        }
+
         login(data);
         navigate("/dashboard");
       } else {
@@ -74,36 +97,40 @@ const Login = () => {
               <Button
                 type="submit"
                 disabled={loading}
-                className={styles.submitBtn}
+                className={`${styles.submitBtn} ${loading ? styles.loadingBtn : ""}`}
               >
-                {loading ? "Logging in..." : "Log In"}
+                {loading ? "Verifying..." : "Login"}
               </Button>
 
               <div className={styles.formFooter}>
                 <div className={styles.rememberMe}>
-                  <input type="checkbox" id="remember" />
+                  <input
+                    type="checkbox"
+                    id="remember"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                  />
                   <label htmlFor="remember">Remember me</label>
                 </div>
                 <Link to="/forgot-password" className={styles.forgot}>
-                  Forgot Your Password?
+                  Forgot Password?
                 </Link>
               </div>
             </form>
           </div>
-
-          <p className={styles.notCustomer}>
-            Not a customer? <Link to="/signup">Try for Free</Link>
-          </p>
         </div>
       </div>
 
-      {/* Right Section: Content & Get Access (Salesforce Style) */}
+      {/* Right Section: Admin Dashboard Content */}
       <div className={styles.rightSection}>
         <div className={styles.contentBox}>
-          <h2 className={styles.marketingTitle}>Start your free trial.</h2>
+          <h2 className={styles.marketingTitle}>
+            The Ultimate Admin Command Center.
+          </h2>
           <p className={styles.marketingSub}>
-            No software to install. No hardware to setup. Join the world's #1
-            safety management platform.
+            Take full control of your operations. Monitor real-time analytics,
+            manage user permissions, and streamline your workflow with one
+            powerful interface.
           </p>
           <button className={styles.getAccessBtn}>
             Join Garunx <ArrowRight size={18} />

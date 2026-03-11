@@ -1,9 +1,10 @@
 import React from "react";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import styles from "./table.module.css";
 
-const Table = ({ columns, data, sortConfig, onSort }) => {
+const Table = ({ columns, data = [], sortConfig, onSort }) => {
   return (
+    // Is wrapper par overflow-x: auto hoga jo scroll chalayega
     <div className={styles.tableWrapper}>
       <table className={styles.customTable}>
         <thead>
@@ -11,9 +12,10 @@ const Table = ({ columns, data, sortConfig, onSort }) => {
             {columns.map((col, i) => (
               <th
                 key={i}
-                onClick={() => col.sortable && onSort(col.key)}
+                onClick={() => col.sortable && onSort && onSort(col.key)}
                 style={{
-                  width: col.width || "auto",
+                  width: col.width,
+                  minWidth: col.minWidth, // Fields ko space dene ke liye minWidth
                   cursor: col.sortable ? "pointer" : "default",
                 }}
               >
@@ -21,23 +23,17 @@ const Table = ({ columns, data, sortConfig, onSort }) => {
                   {col.header}
                   {col.sortable && (
                     <div className={styles.sortIcons}>
-                      <ChevronUp
-                        size={12}
-                        className={
-                          sortConfig?.key === col.key &&
-                          sortConfig.direction === "asc"
-                            ? styles.activeSort
-                            : styles.inactiveSort
-                        }
-                      />
                       <ChevronDown
-                        size={12}
-                        className={
-                          sortConfig?.key === col.key &&
-                          sortConfig.direction === "desc"
-                            ? styles.activeSort
+                        size={14}
+                        strokeWidth={4}
+                        fill="currentColor"
+                        className={`${styles.sortIcon} ${
+                          sortConfig?.key === col.key
+                            ? sortConfig.direction === "asc"
+                              ? styles.rotate180
+                              : styles.activeSort
                             : styles.inactiveSort
-                        }
+                        }`}
                       />
                     </div>
                   )}
@@ -47,7 +43,7 @@ const Table = ({ columns, data, sortConfig, onSort }) => {
           </tr>
         </thead>
         <tbody>
-          {data.length > 0 ? (
+          {data && data.length > 0 ? (
             data.map((row, i) => (
               <tr key={i}>
                 {columns.map((col, j) => (

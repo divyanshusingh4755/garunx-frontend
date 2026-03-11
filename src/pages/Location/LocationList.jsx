@@ -1,25 +1,45 @@
 import React, { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { fetchLocations } from "../../services/locationServices";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  fetchLocations,
+  removeLocation,
+} from "../../services/locationServices";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
   Loader2,
   Download,
   Filter,
-  Search,
-  ArrowUpDown,
   X,
+  Settings2,
+  Trash2,
 } from "lucide-react";
 import Table from "../../components/UI/Table/Table";
 import AddLocation from "./Location";
 import styles from "./locationList.module.css";
 
+const MASTER_COLUMN_CONFIGS = {
+  name: { header: "Name", key: "name", sortable: true },
+  _id: { header: "ID", key: "_id" },
+  fullAddress: { header: "Address", key: "fullAddress" },
+  pincode: { header: "Pincode", key: "pincode" },
+  city: { header: "City", key: "city" },
+  state: { header: "State", key: "state" },
+  createdAt: { header: "Date", key: "createdAt" },
+};
+
 const LocationList = () => {
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState("");
+  const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showColManager, setShowColManager] = useState(false);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
+  const [visibleKeys, setVisibleKeys] = useState([
+    "name",
+    "_id",
+    "fullAddress",
+    "pincode",
+  ]);
 
   const {
     data: locations = [],
@@ -33,80 +53,72 @@ const LocationList = () => {
     },
   });
 
-  const handleSort = (key) => {
-    let direction = "asc";
-    if (sortConfig.key === key && sortConfig.direction === "asc")
-      direction = "desc";
-    setSortConfig({ key, direction });
-  };
+  const deleteMutation = useMutation({
+    mutationFn: (id) => removeLocation(id),
+    onSuccess: () => queryClient.invalidateQueries(["locations"]),
+  });
 
-  const sortedLocations = useMemo(() => {
-    let sortableItems = Array.isArray(locations) ? [...locations] : [];
-    if (searchTerm) {
-      sortableItems = sortableItems.filter(
-        (loc) =>
-          loc.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          loc.city?.toLowerCase().includes(searchTerm.toLowerCase()),
-      );
-    }
-    if (sortConfig.key !== null) {
-      sortableItems.sort((a, b) => {
-        const aValue = a[sortConfig.key] || "";
-        const bValue = b[sortConfig.key] || "";
-        if (aValue < bValue) return sortConfig.direction === "asc" ? -1 : 1;
-        if (aValue > bValue) return sortConfig.direction === "asc" ? 1 : -1;
-        return 0;
-      });
-    }
-    return sortableItems;
-  }, [locations, sortConfig, searchTerm]);
+  const allAvailableKeys = useMemo(() => {
+    if (!locations.length) return Object.keys(MASTER_COLUMN_CONFIGS);
+    return Object.keys(locations[0]).filter(
+      (key) => typeof locations[0][key] !== "object" || key === "_id",
+    );
+  }, [locations]);
 
-  const columns = [
-    {
-      header: (
-        <div className={styles.sortHeader} onClick={() => handleSort("name")}>
-          Name <ArrowUpDown size={14} />
-        </div>
-      ),
+  const dynamicColumns = useMemo(() => {
+    const cols = visibleKeys.map((key) => {
+      const config = {
+        ...(MASTER_COLUMN_CONFIGS[key] || { header: key.toUpperCase(), key }),
+      };
+
+      if (key === "name") {
+        config.render = (row) => (
+          <span
+            className={styles.locationNameLink}
+            onClick={() => navigate(`/location/${row._id?.$oid || row._id}`)}
+          >
+            {row.name || "N/A"}
+          </span>
+        );
+      } else if (key === "_id") {
+        config.render = (row) => {
+          const idStr = row._id?.$oid || row._id?.toString() || "";
+          return (
+            <span className={styles.idText}>
+              {idStr.slice(-5).toUpperCase()}
+            </span>
+          );
+        };
+      } else if (key === "fullAddress") {
+        config.render = (row) => (
+          <span className={styles.addressText}>
+            {row.fullAddress || row.address || "N/A"}
+          </span>
+        );
+      } else if (key === "createdAt") {
+        config.render = (row) => (
+          <span>{new Date(row.createdAt).toLocaleDateString()}</span>
+        );
+      }
+      return config;
+    });
+
+    cols.push({
+      header: "Actions",
       render: (row) => (
-        <span
-          className={styles.locationNameLink}
-          onClick={() => navigate(`/location/${row._id}`)}
+        <button
+          className={styles.deleteActionBtn}
+          onClick={() => {
+            if (window.confirm("Delete this location?"))
+              deleteMutation.mutate(row._id?.$oid || row._id);
+          }}
         >
-          {row.name || "N/A"}
-        </span>
+          <Trash2 size={18} color="#ee5d50" />
+        </button>
       ),
-    },
-    {
-      header: "ID",
-      render: (row) => (
-        <span className={styles.idText}>
-          {row._id?.slice(-5).toUpperCase() || "ID000"}
-        </span>
-      ),
-    },
-    {
-      header: "Full Address",
-      render: (row) => (
-        <span className={styles.addressText}>
-          {row.fullAddress || row.address || `${row.city}, ${row.state}`}
-        </span>
-      ),
-    },
-    { header: "Pincode", key: "pincode" },
-    {
-      header: "Onboarding Date",
-      render: (row) => (
-        <span>
-          {new Date(row.createdAt || Date.now()).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </span>
-      ),
-    },
-  ];
+    });
+    return cols;
+  }, [visibleKeys, locations, navigate, deleteMutation]);
 
   if (isLoading)
     return (
@@ -118,62 +130,114 @@ const LocationList = () => {
   return (
     <div className={styles.container}>
       <div className={styles.tableCard}>
-        {/* Header with uniform buttons */}
         <div className={styles.tableHeaderSection}>
           <h2 className={styles.tableTitle}>Locations</h2>
           <div className={styles.rightActions}>
-            <div className={styles.searchWrapper}>
-              <Search size={16} className={styles.searchIcon} />
-              <input
-                type="text"
-                placeholder="Search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+            <button className={styles.ghostBtn}>
+              <Filter size={12} /> Filter
+            </button>
+            <button className={styles.ghostBtn}>
+              <Download size={12} /> Export
+            </button>
+
+            <div className={styles.columnManagerWrapper}>
+              <button
+                className={styles.ghostBtn}
+                onClick={() => setShowColManager(!showColManager)}
+              >
+                <Settings2 size={12} /> Settings
+              </button>
+              {showColManager && (
+                <div className={styles.colDropdown}>
+                  <div className={styles.dropdownHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={12}
+                      className={styles.closeIcon}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={styles.optionsList}>
+                    {allAvailableKeys.map((key) => (
+                      <label key={key} className={styles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key],
+                            )
+                          }
+                        />
+                        {key
+                          .replace(/([A-Z])/g, " $1")
+                          .replace(/^./, (str) => str.toUpperCase())}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            <button className={styles.ghostBtn}>
-              <Filter size={16} /> Filter
-            </button>
-            <button className={styles.ghostBtn}>
-              <Download size={16} /> Export
-            </button>
+
             <button
-              className={styles.ghostBtn}
+              className={styles.primaryBtn}
               onClick={() => setIsModalOpen(true)}
             >
-              <Plus size={16} /> Add New Location
+              <Plus size={12} /> Add New Location
             </button>
           </div>
         </div>
 
         <div className={styles.tabNav}>
           <span className={styles.activeTab}>All</span>
-          <span>Locations</span>
-          <span>Location Head</span>
+          {/* <span>Locations</span> */}
+          {/* <span>Location Head</span> */}
         </div>
 
         <div className={styles.responsiveTable}>
-          <Table columns={columns} data={sortedLocations} />
+          <Table
+            columns={dynamicColumns}
+            data={locations}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig({
+                key,
+                direction: sortConfig.direction === "asc" ? "desc" : "asc",
+              })
+            }
+          />
         </div>
       </div>
 
-      {/* Popup Modal */}
       {isModalOpen && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modalContent}>
-            <button
-              className={styles.closeBtn}
-              onClick={() => setIsModalOpen(false)}
-            >
-              <X size={20} />
-            </button>
-            <AddLocation
-              onClose={() => {
-                setIsModalOpen(false);
-                refetch();
-              }}
-              isPopup={true}
-            />
+        <div
+          className={styles.modalOverlay}
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            className={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              {/* <h3 className={styles.modalTitleText}>Add New Location</h3> */}
+              <button
+                className={styles.closeBtn}
+                onClick={() => setIsModalOpen(false)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className={styles.modalBody}>
+              <AddLocation
+                onClose={() => {
+                  setIsModalOpen(false);
+                  refetch();
+                }}
+                isPopup={true}
+              />
+            </div>
           </div>
         </div>
       )}

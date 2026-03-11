@@ -5,7 +5,7 @@ import {
   fetchLocations,
   updateLocation,
 } from "../../services/locationServices";
-import { MapPin, SquarePen, Loader2, Check, X } from "lucide-react";
+import { MapPin, Pencil, Loader2, Check, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import styles from "./locationList.module.css";
 
@@ -94,12 +94,12 @@ const LocationDetail = () => {
         </div>
 
         <div className={styles.tabNav}>
-          <span
+          {/* <span
             className={activeTab === "Related" ? styles.activeTab : ""}
             onClick={() => setActiveTab("Related")}
           >
             Related
-          </span>
+          </span> */}
           <span
             className={activeTab === "Details" ? styles.activeTab : ""}
             onClick={() => setActiveTab("Details")}
@@ -112,42 +112,46 @@ const LocationDetail = () => {
           <div className={styles.detailsGridContainer}>
             {detailFields.map((field, index) => (
               <div key={index} className={styles.detailRow}>
-                <label className={styles.fieldLabel}>{field.label}</label>
-                <div className={styles.fieldValueWrapper}>
-                  {editingField === field.key ? (
-                    <div className={styles.editInputGroup}>
-                      <input
-                        className={styles.inlineInput}
-                        value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
-                        autoFocus
-                      />
-                      <Check
-                        size={16}
-                        className={styles.saveIcon}
-                        onClick={() => handleUpdate(field.key)}
-                      />
-                      <X
-                        size={16}
-                        className={styles.cancelIcon}
-                        onClick={() => setEditingField(null)}
-                      />
-                    </div>
-                  ) : (
-                    <>
-                      <span className={styles.fieldValue}>
-                        {field.value || "N/A"}
-                      </span>
-                      <SquarePen
-                        size={14}
-                        className={styles.editIconSmall}
-                        onClick={() => {
-                          setEditingField(field.key);
-                          setEditValue(field.value || "");
-                        }}
-                      />
-                    </>
-                  )}
+                {/* Label, Value aur Icon ab is ek wrapper mein inline rahenge */}
+                <div className={styles.inlineRowWrapper}>
+                  <label className={styles.fieldLabel}>{field.label}</label>
+
+                  <div className={styles.fieldValueWrapper}>
+                    {editingField === field.key ? (
+                      <div className={styles.editInputGroup}>
+                        <input
+                          className={styles.inlineInput}
+                          value={editValue}
+                          onChange={(e) => setEditValue(e.target.value)}
+                          autoFocus
+                        />
+                        <Check
+                          size={16}
+                          className={styles.saveIcon}
+                          onClick={() => handleUpdate(field.key)}
+                        />
+                        <X
+                          size={16}
+                          className={styles.cancelIcon}
+                          onClick={() => setEditingField(null)}
+                        />
+                      </div>
+                    ) : (
+                      <div className={styles.valueWithIcon}>
+                        <span className={styles.fieldValue}>
+                          {field.value || "N/A"}
+                        </span>
+                        <Pencil
+                          size={14}
+                          className={styles.editIconSmall}
+                          onClick={() => {
+                            setEditingField(field.key);
+                            setEditValue(field.value || "");
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

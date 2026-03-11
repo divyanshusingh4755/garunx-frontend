@@ -1,45 +1,68 @@
 /* Container for the entire table */
 .tableWrapper {
   width: 100%;
-  overflow-x: auto;
-  /* background: #ffffff;
+  overflow-x: auto; /* Horizontal scroll yahan se aayega */
+  background: #ffffff;
   border-radius: 16px;
-  box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.03);  */
+  /* Scrollbar ko custom style de sakte ho taaki responsive dikhe */
+  scrollbar-width: thin; 
+  scrollbar-color: #cbd5e0 #f1f1f1;
 }
 
-/* Base Table Styling - IMPORTANT FOR BORDERS */
+/* Base Table Styling */
 .customTable {
   width: 100%;
-  border-collapse: collapse !important; /* Rows ke borders ko merge karne ke liye */
+  border-collapse: collapse !important;
   border-spacing: 0;
   text-align: left;
-  /* background-color: white; */
+  /* Ye line important hai responsive ke liye: */
+  min-width: 900px; 
 }
 
 /* --- Headers (TH) --- */
 .customTable th {
   padding: 16px 15px;
-  background: #FCFDFE;
-  /* Header ke niche thoda solid border */
+  background: #FFF;
   border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
-  color: #A3AED0;
+  color: #000;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  white-space: nowrap;
+  /* Columns ko wrap hone se bachayega scroll ke waqt */
+  white-space: nowrap; 
 }
 
-/* --- Rows (TD) - HAR ROW KE NICHE BORDER --- */
+/* --- Rows (TD) --- */
 .customTable td {
-  padding: 8px 15px; /* Spacing thodi badhayi hai */
-  font-size: 12px;
+  padding: 8px 15px; 
+  font-size: 14px;
   color: #000;
-  font-weight: 600;
-  /* YAHI HAI WO LINE JO AAPKO CHIYE */
+  font-weight: 400;
   border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
   vertical-align: middle;
   background-clip: padding-box;
+  /* Content lamba ho toh bhi table layout maintain rakhega */
+  white-space: nowrap; 
+}
+
+/* Scrollbar Styles for Chrome/Edge/Safari */
+.tableWrapper::-webkit-scrollbar {
+  height: 6px; /* Horizontal scrollbar ki height */
+}
+
+.tableWrapper::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+.tableWrapper::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 10px;
+}
+
+.tableWrapper::-webkit-scrollbar-thumb:hover {
+  background: #a3aed0;
 }
 
 /* Sorting Header Wrapper */
@@ -52,11 +75,28 @@
 
 /* Row Hover Effect */
 .customTable tr:hover td {
-  background-color: #F8FAFB;
+  background-color: #f9fafb; /* Thoda sa different shade hover par */
   transition: all 0.2s ease;
 }
 
+.sortIcon {
+  transition: transform 0.2s ease;
+  color: #000;
+}
 
+.rotate180 {
+  transform: rotate(180deg);
+  color: #000;
+}
+
+.activeSort {
+  transform: rotate(0deg);
+  color: #000;
+}
+
+.inactiveSort {
+  opacity: 0.3;
+}
 
 /* No Data State */
 .noData {
@@ -73,10 +113,13 @@
   accent-color: #4318FF;
 }
 
-/* Mobile Responsive */
+/* Mobile Responsive Adjustments */
 @media (max-width: 768px) {
+  .customTable {
+    min-width: 700px; /* Choti screen par itna min-width kaafi h scroll trigger karne k liye */
+  }
   .customTable td {
     padding: 12px 10px;
-    font-size: 12px;
+    font-size: 13px;
   }
 }

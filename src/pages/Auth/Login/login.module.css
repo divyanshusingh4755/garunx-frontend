@@ -5,7 +5,7 @@
   font-family: 'Poppins', sans-serif !important;
 }
 
-/* LEFT SECTION */
+/* LEFT SECTION (Login Form) */
 .leftSection {
   flex: 1;
   display: flex;
@@ -34,9 +34,9 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
-/* INPUT GROUP FIX */
+/* INPUT GROUP */
 .gxInputGroup {
-  position: relative; /* Parent must be relative */
+  position: relative;
   margin-bottom: 25px;
   display: flex;
   flex-direction: column;
@@ -44,32 +44,28 @@
 
 .gxInputGroup input {
   width: 100%;
-  padding: 15px 40px 15px 12px; /* Right padding 40px di hai eye icon ke liye */
+  padding: 15px 45px 15px 12px; /* Extra right padding for eye icon */
   font-size: 16px;
   border: 1px solid #A3AED0;
   border-radius: 4px;
   outline: none;
   background-color: transparent;
   z-index: 1;
-  box-sizing: border-box; /* Padding height na badhaye */
+  box-sizing: border-box;
 }
 
-/* EYE ICON POSITIONING */
 .gxEyeIcon {
   position: absolute;
-  right: 12px;
+  right: 15px;
   top: 50%;
-  transform: translateY(-50%); /* Exact center alignment */
+  transform: translateY(-50%);
   color: #A3AED0;
   cursor: pointer;
+  z-index: 5;
   display: flex;
   align-items: center;
-  justify-content: center;
-  z-index: 2; /* Input ke upar dikhega */
-  padding: 5px;
 }
 
-/* FLOATING LABEL FIX */
 .gxInputGroup label {
   position: absolute;
   left: 10px;
@@ -92,11 +88,7 @@
   font-weight: 600;
 }
 
-.gxInputGroup input:focus {
-  border-color: #0070d2;
-}
-
-/* BUTTONS & FOOTER */
+/* FOOTER & BUTTONS */
 .submitBtn {
   width: 100%;
   background-color: #0070d2 !important;
@@ -107,31 +99,15 @@
   border: none;
   cursor: pointer;
   margin-bottom: 20px;
-}
-.notCustomer {
-  text-align: center;         /* Text ko horizontal center karne ke liye */
-  margin-top: 30px;           /* Card se thoda niche gap dene ke liye */
-  font-size: 14px;
-  color: #706e6b;             /* Salesforce standard grey color */
-  display: block;             /* Poori width cover karega taaki center kaam kare */
-  width: 100%;
+  font-size: 16px;
 }
 
-.notCustomer a {
-  color: #0070d2;             /* Salesforce standard blue */
-  font-weight: 600;
-  text-decoration: none;      /* Underline hatane ke liye */
-  margin-left: 5px;           /* "Not a customer?" aur link ke beech thoda gap */
-}
-
-.notCustomer a:hover {
-  text-decoration: underline; /* Hover par feel aayegi ki clickable hai */
-}
 .formFooter {
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
+  margin-top: 10px;
 }
 
 .rememberMe {
@@ -141,18 +117,26 @@
   color: #706e6b;
 }
 
-.rememberMe input {
-  width: 16px;
-  height: 16px;
-}
-
 .forgot {
   color: #0070d2;
   text-decoration: none;
   font-weight: 500;
 }
 
-/* RIGHT SECTION */
+.notCustomer {
+  text-align: center;
+  margin-top: 30px;
+  font-size: 14px;
+  color: #706e6b;
+}
+
+.notCustomer a {
+  color: #0070d2;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* RIGHT SECTION (Marketing) */
 .rightSection {
   flex: 1.2;
   background: linear-gradient(135deg, #00A1E0 0%, #0070d2 100%);
@@ -163,15 +147,11 @@
   color: white;
 }
 
-.contentBox {
-  max-width: 500px;
-}
-
 .marketingTitle {
   font-size: 42px;
   font-weight: 700;
   margin-bottom: 20px;
-  line-height: 1.1;
+  line-height: 1.2;
 }
 
 .marketingSub {
@@ -194,6 +174,80 @@
   gap: 12px;
 }
 
+/* --- MOBILE RESPONSIVE --- */
+
 @media (max-width: 900px) {
-  .rightSection { display: none; }
+  .loginPage {
+    flex-direction: column;
+  }
+
+  /* Form Top par */
+  .leftSection {
+    order: 1; 
+    padding: 40px 20px;
+  }
+
+  /* Marketing Bottom par */
+  .rightSection {
+    order: 2; 
+    padding: 50px 20px;
+    text-align: center;
+  }
+
+  .contentBox {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .marketingTitle {
+    font-size: 30px;
+    margin-bottom: 15px;
+  }
+
+  .marketingSub {
+    font-size: 16px;
+    margin-bottom: 25px;
+  }
+
+  .getAccessBtn {
+    width: 100%; /* Mobile par button full width */
+    justify-content: center;
+  }
+}
+/* Disabled/Loading Button Style */
+.submitBtn:disabled,
+.loadingBtn {
+  background-color: #a5c7f9 !important; /* Light/Faded Blue */
+  cursor: not-allowed !important;
+  opacity: 0.8;
+  pointer-events: none; /* User click nahi kar payega */
+}
+
+/* Optional: Button par hover behavior jab wo disabled na ho */
+.submitBtn:hover:not(:disabled) {
+  background-color: #005fb2 !important;
+  filter: brightness(1.1);
+}
+@media (max-width: 480px) {
+  .loginCard {
+    padding: 25px 20px;
+    border: none;
+    box-shadow: none; /* Mobile par cleaner look bina card border ke */
+    background: transparent;
+  }
+
+  .leftSection {
+    background-color: #f4f7fe; /* Card bg match */
+  }
+
+  .formFooter {
+    flex-direction: column;
+    gap: 15px;
+    align-items: center;
+  }
+  
+  .logoImg {
+    width: 140px;
+  }
 }

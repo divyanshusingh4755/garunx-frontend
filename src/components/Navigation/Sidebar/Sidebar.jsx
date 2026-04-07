@@ -23,6 +23,7 @@ import {
   LogOut,
   Palette,
   ChevronDown,
+  Layers,
 } from "lucide-react";
 import logo from "../../../assets/images/gx-logo.png";
 import styles from "./sidebar.module.css";
@@ -48,8 +49,21 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       name: "Locations",
       icon: <MapPin size={20} />,
       path: "/manage-location",
-      // hasDropdown: true,
-      // subItems: [{ name: "Manage Location", path: "/manage-location" }],
+      hasDropdown: true,
+      subItems: [
+        { name: "Manage City", path: "/manage-city" },
+        { name: "Manage State", path: "/manage-state" },
+      ],
+    },
+    {
+      name: "Products",
+      icon: <Package size={20} />,
+      path: "/products",
+    },
+    {
+      name: "Categories",
+      icon: <Tag size={20} />,
+      path: "/categories",
     },
     {
       name: "Coordinators",
@@ -58,9 +72,14 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     },
     { name: "Users", icon: <UsersIcon size={20} />, path: "/users" },
     {
-      name: "Services & packages",
-      icon: <Package size={20} />,
+      name: "Services",
+      icon: <Layers size={20} />, // Changed to Layers for service differentiation
       path: "/services",
+    },
+    {
+      name: "Packages",
+      icon: <Package size={20} />,
+      path: "/manage-package",
     },
     {
       name: "Content Management",

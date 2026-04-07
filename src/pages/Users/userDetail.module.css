@@ -6,27 +6,39 @@
 
 .summaryCard { 
   background: #fff;
-    padding: 20px;
+    padding: 5px;
     border-radius: 8px;
     border: 1px solid #d8dde6;
     display: flex;
     align-items: center;
     gap: 20px;
-    margin-bottom: 20px;
+    margin-bottom: 2px;
 }
-.profileIconBox { background: #0070d2; padding: 10px; border-radius: 6px; }
+.profileIconBox { background: #0070d2; padding: 5px; border-radius: 3px; }
 .summaryInfo p { color: #000; font-size: 14px; }
-.infoSection{
- box-shadow: 0 4px 4px 0 rgba(176, 175, 175, 0.2), 0 4px 15px 0 rgba(177, 176, 176, 0.19); padding: 10px; border-radius: 10px; border: 1px solid #AAAAAA;
-}
+
 .tabs { display: flex; gap: 30px; border-bottom: 1px solid #e0e5f2; margin-bottom: 25px; }
 .tab, .tabActive { background: none; border: none; padding: 10px 5px; cursor: pointer; font-weight: 600; font-size: 15px; }
 .tab { color: #707ead; }
 .tabActive { color: #252C32; border-bottom: 2px solid #252C32; }
 
 .mainContent { background: white; border-radius: 16px; padding: 0px; border: 1px solid #f4f7fe; }
+.infoSection {
+  box-shadow: 0 4px 4px 0 rgba(176, 175, 175, 0.2), 0 4px 15px 0 rgba(177, 176, 176, 0.19);
+  padding: 15px; /* Mobile par thoda zyada breathing space */
+  border-radius: 10px;
+  border: 1px solid #edf2f7; /* Thoda light border zyada clean dikhta hai */
+  background: #fff;
+  margin-bottom: 20px;
+}
 
-.detailsGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 30px; border: rgba(218, 218, 218, 1);}
+.detailsGrid {
+  display: grid;
+  /* Desktop par 2 columns, par mobile par auto-adjust */
+  grid-template-columns: repeat(2, 1fr); 
+  gap: 20px 40px; /* Vertical gap 20px, Horizontal 40px */
+  margin-bottom: 30px;
+}
 .column { display: flex; flex-direction: column; gap: 15px; }
 
 .field { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #AAAAAA; padding-bottom: 8px; }
@@ -65,3 +77,24 @@
 .center { display: flex; justify-content: center; align-items: center; height: 100vh; }
 .spin { animation: spin 1s linear infinite; color: #0070d2; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 768px) {
+  .detailsGrid {
+    /* Mobile par 2 columns ki jagah 1 column kar dega */
+    grid-template-columns: 1fr; 
+    gap: 15px; /* Gap kam kar diya mobile ke liye */
+  }
+
+  .infoSection {
+    padding: 12px;
+    overflow: hidden; /* Content ko bahar jaane se rokne ke liye */
+  }
+}
+
+/* Agar content phir bhi bahar ja raha ho (Lambi Email ya ID) */
+.detailsGrid div {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  word-break: break-all; /* Long strings ko todne ke liye */
+  min-width: 0; /* Grid item shrink hone ke liye */
+}

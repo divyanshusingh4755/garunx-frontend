@@ -5,10 +5,57 @@
   min-height: 100vh;
   position: relative;
 }
+/* --- Step 4: CSS Update Karein --- */
+.tableCard {
+  position: relative; /* Zaroori hai absolute pagination ke liye */
+  padding-bottom: 20px; /* Pagination bar ki jagah chhodein */
+}
 
+.paginationStickyBar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: #ffffff;
+  border-top: 1px solid #edf2f7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  z-index: 10;
+}
+
+.paginationControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pageBtn {
+  padding: 6px 14px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.pageBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pageNumber b {
+  color: #4318FF; /* Dashboard ka theme color */
+}
 /* .tableCard {
   background: white;
-  border-radius: 20px;
+  border-radius: 0px;
   padding: 20px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.05);
 } */
@@ -18,9 +65,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   gap: 15px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
 .tableTitle {
@@ -28,12 +75,15 @@
   font-size: 22px;
   font-weight: 700;
   margin: 0;
+  flex-shrink: 0;
 }
 
 .rightActions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
 }
 
 /* --- Dropdown Fix --- */
@@ -115,9 +165,9 @@
 }
 
 .modalHeader {
-  padding: 0px 12px;
+  padding: 16px 24px;
   display: flex;
-  justify-content: end;
+  justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid #f4f7fe;
 }
@@ -186,18 +236,51 @@
   gap: 8px;
   cursor: pointer;
 } */
+/* Table ke bahar ka gap khatam karne ke liye */
+.globalTableContainer {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 10px; /* Space above table */
+}
 
+/* Rows ke beech ka padding set karne ke liye (Users jaisa look) */
+.globalTableContainer td {
+  padding: 6px 4px !important; /* Ye row ko breathing space dega */
+  vertical-align: middle;
+  height: 20px; /* Fixed height for consistency */
+}
+
+.globalTableContainer th {
+  padding: 2px 4px !important;
+}
+
+/* Checkbox alignment */
+.tableCheck {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* Location name link styling */
+.locationNameLink {
+  font-size: 14px; font-weight: 400; color: #000; cursor: pointer;
+}
+
+.locationNameLink:hover {
+  color: #4318ff; text-decoration: underline;
+}
 /* --- Table Styles --- */
 .responsiveTable {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
-.locationNameLink {
+/* .locationNameLink {
   color: #000;
   font-weight: 400;
   cursor: pointer;
-}
+} */
 .deleteActionBtn{
   background-color: #fff;
   border: none;
@@ -207,7 +290,8 @@
   gap: 25px;
   font-size: 14px;
   font-weight: 400;
-  margin-bottom: 20px;
+  margin-top: 10px;
+  margin-bottom: 10px;
   border-bottom: 1px solid #f4f7fe;
 }
 
@@ -355,22 +439,11 @@
 
 /* Har column (field) ke niche halki line */
 .detailRow {
-  /* Border-bottom ko thoda aur light aur thin rakha hai */
-  border-bottom: 1px solid #edf2f7; 
-  padding: 16px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important;
+  padding: 6px 0;
   transition: all 0.2s ease;
 }
 
-/* Last rows se border hatane ke liye (optional) */
-/* Agar grid 2 columns ka hai, toh last 2 rows ka border hatega */
-.detailRow:nth-last-child(-n+2) {
-  /* border-bottom: none; */ 
-}
-
-.detailRow:hover {
-  background-color: #f8faff;
-  border-bottom-color: #4318ff50; /* Hover par border primary color ka light shade ban jayega */
-}
 
 /* Label aur Value ke beech spacing */
 .inlineRowWrapper {
@@ -386,6 +459,53 @@
   font-weight: 500;
   /* Label ke liye fixed width de sakte hain agar alignment perfect chahiye */
   min-width: 120px; 
+}
+/* Container ko relative rakhna zaroori hai */
+.searchContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+}
+
+/* Icon ko input ke upar position kiya */
+.searchContainer svg {
+  position: absolute;
+  left: 12px;
+  z-index: 10;
+  pointer-events: none; /* Taaki icon par click karne se bhi input focus ho */
+}
+
+.searchInput {
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 14px;
+  width: 200px;
+  outline: none;
+  transition: all 0.3s ease;
+  background: #fff;
+}
+
+.searchInput:focus {
+  border-color: #015F9D;
+  width: 200px; /* Focus hone par smooth lamba hoga */
+  box-shadow: 0 0 0 2px rgba(1, 95, 157, 0.1);
+}
+.invisibleOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  z-index: 999; /* Popup se niche */
+}
+/* Header actions layout adjustment */
+.actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
 /* --- Mobile Responsiveness --- */
 @media (max-width: 900px) {
@@ -406,3 +526,127 @@
     text-align: left;
   }
 }
+.detailsContentWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  margin-top: 4px;
+}
+
+.imageSectionBottom {
+  display: flex;
+  flex-direction: column;
+  align-items: left;
+  gap: 10px; /* Label aur image ke beech space */
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.imagePreviewSmall {
+  width: 200px;
+  height: 200px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;    /* Vertically center */
+  justify-content: center;  /* Horizontally center */
+  background: #f8fafc; /* Placeholder icon ya empty space ke liye */
+  padding: 5px; /* Thoda space boundary se taaki clean dikhe */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.locationImg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain; 
+  
+  display: block;
+}
+.inlineSelect {
+  padding: 8px 12px;
+  border: 1px solid #015F9D;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  width: 100%;
+  min-width: 200px;
+  cursor: pointer;
+  
+  /* --- Visibility Fix --- */
+  background-color: #ffffff !important; /* Pure White Background */
+  color: #000000 !important;            /* Pure Black Text */
+  appearance: auto;                     /* Default Arrow dikhane ke liye */
+}
+
+/* Dropdown ke andar ke options ko fix karein */
+.inlineSelect option {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  padding: 10px;
+}
+
+/* Focus state */
+.inlineSelect:focus {
+  border-color: #4318FF;
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+/* .imagePreviewSmall svg {
+  width: 40px;
+  height: 40px;
+  color: #cbd5e0;
+} */
+.relative { position: relative; }
+
+.filterPopup {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  width: 260px;
+  background: white;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  padding: 16px;
+  z-index: 1000;
+  animation: slideDown 0.2s ease-out;
+}
+@media (max-width: 600px) {
+  .rightActions {
+    justify-content: flex-start; /* Mobile par buttons left se start honge */
+    gap: 12px 8px; /* Pehla (12px) niche wali row ke liye gap hai */
+    width: 100%;
+  }
+
+  /* Buttons ko thoda sa flexible banane ke liye */
+  .rightActions button {
+    flex: 0 1 auto; /* Buttons apni natural width lenge */
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap; /* Text ko ek hi line mein rakhega */
+  }
+}
+
+/* --- Extra Small Screen (Jahan 2-2 buttons aane chahiye) --- */
+@media (max-width: 400px) {
+  .rightActions button {
+    flex: 1 1 45%; /* Ek row mein 2 buttons fit karne ke liye */
+    justify-content: center;
+  }
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.popupHeader { display: flex; justify-content: space-between; font-weight: 700; color: #1b2559; margin-bottom: 15px; }
+.popupBody { display: flex; flex-direction: column; gap: 12px; }
+.inputBox label { display: block; font-size: 12px; color: #707eae; margin-bottom: 4px; font-weight: 600; }
+.inputBox input { width: 100%; padding: 8px; border: 1px solid #d1d9e6; border-radius: 8px; font-size: 13px; }
+.popupFooter { display: flex; justify-content: space-between; margin-top: 15px; border-top: 1px solid #f4f7fe; padding-top: 10px; }
+.resetBtn { border: none; background: none; color: #ee5d50; cursor: pointer; font-size: 12px; }
+.applyBtn { background: #0E87C9; color: white; border: none; padding: 6px 14px; border-radius: 8px; cursor: pointer; }
+.cursorPointer { cursor: pointer; }
+.loaderWrapper { position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; justify-content: center; align-items: center; z-index: 100; }
+.spin { animation: spin 1s linear infinite; color: #1b2559; }

@@ -24,6 +24,15 @@ import ThemeSettings from "./pages/Theme/ThemeSetting";
 import Agents from "./pages/Users/Agent";
 import AgentDetail from "./pages/Users/AgentDetail";
 import LocationDetail from "./pages/Location/EditLocationForm";
+import AddState from "./pages/Location/State/AddState";
+import AddCity from "./pages/Location/City/AddCity";
+import ManageProduct from "./pages/Product/ManageProduct";
+import ManageService from "./pages/Service/ManageService";
+import AddServicePage from "./pages/Service/AddServicePage";
+import ServiceDetail from "./pages/Service/ServiceDetail";
+import ManageCategory from "./pages/Category/ManageCategory";
+import ManagePackage from "./pages/Package/ManagePackage";
+import PackageDetail from "./pages/Package/PackageDetail";
 
 function App() {
   const { token, role } = useAuth();
@@ -76,10 +85,18 @@ function App() {
           <Route path="/bookings" element={<Dashboard />} />
           <Route path="/theme-setting" element={<ThemeSettings />} />
           <Route path="/roles" element={<Dashboard />} />
-          <Route path="/services" element={<Dashboard />} />
+          <Route path="/services" element={<ManageService />} />
+          <Route path="/services/add" element={<AddServicePage />} />
+          <Route path="/services/:id" element={<ServiceDetail />} />
           <Route path="/location" element={<AddLocation />} />
           <Route path="/location/:id" element={<LocationDetail />} />
           <Route path="/manage-location" element={<LocationList />} />
+          <Route path="/manage-city" element={<AddCity />} />
+          <Route path="/manage-state" element={<AddState />} />
+          <Route path="/products" element={<ManageProduct />} />
+          <Route path="/categories" element={<ManageCategory />} />
+          <Route path="/manage-package" element={<ManagePackage />} />
+          <Route path="/packages/:id" element={<PackageDetail />} />
           <Route path="/agents" element={<Dashboard />} />
         </Route>
 

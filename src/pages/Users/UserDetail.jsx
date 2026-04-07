@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getUserById } from "../../services/userServices";
-import { Pencil, ChevronUp, ChevronDown, Loader2, User } from "lucide-react";
+import { Pencil, ChevronUp, ChevronDown, User } from "lucide-react";
+import Loader from "../../components/UI/Loader/Loader";
 import styles from "./userDetail.module.css";
 
 const UserDetail = () => {
@@ -26,12 +27,7 @@ const UserDetail = () => {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
-  if (isLoading)
-    return (
-      <div className={styles.center}>
-        <Loader2 className={styles.spin} />
-      </div>
-    );
+  if (isLoading) return <Loader fullPage={true} text="Loading User Details..." />;
 
   return (
     <div className={styles.container}>
@@ -45,7 +41,7 @@ const UserDetail = () => {
 
       <div className={styles.summaryCard}>
         <div className={styles.profileIconBox}>
-          <User size={24} color="#fff" />
+          <User size={20} color="#fff" />
         </div>
         <div className={styles.summaryInfo}>
           {/* user Id ki jagah ab userId (id) dikhegi */}
@@ -84,21 +80,18 @@ const UserDetail = () => {
                   <span className={styles.linkText}>
                     {userData?.bookingId || "N/A"}
                   </span>
-                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Email</label>
                 <div className={styles.editableField}>
                   <span>{userData?.email || "N/A"}</span>
-                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Occupation</label>
                 <div className={styles.editableField}>
                   <span>{userData?.occupation || "N/A"}</span>
-                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
             </div>
@@ -114,21 +107,18 @@ const UserDetail = () => {
                 <label>First Name</label>
                 <div className={styles.editableField}>
                   <span>{userData?.fullName?.split(" ")[0] || "N/A"}</span>
-                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Last Name</label>
                 <div className={styles.editableField}>
                   <span>{userData?.fullName?.split(" ")[1] || "N/A"}</span>
-                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
               <div className={styles.field}>
                 <label>Phone</label>
                 <div className={styles.editableField}>
                   <span>{userData?.phoneNumber || "N/A"}</span>
-                  <Pencil size={14} className={styles.editIcon} />
                 </div>
               </div>
             </div>
@@ -155,21 +145,18 @@ const UserDetail = () => {
                   <label>Father</label>
                   <div className={styles.editableField}>
                     <span>{userData?.fatherName || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Grand Father</label>
                   <div className={styles.editableField}>
                     <span>{userData?.grandFatherName || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Gotra</label>
                   <div className={styles.editableField}>
                     <span>{userData?.gotra || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>
@@ -178,14 +165,12 @@ const UserDetail = () => {
                   <label>Great Grand Father</label>
                   <div className={styles.editableField}>
                     <span>{userData?.greatGrandFatherName || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Tehsil</label>
                   <div className={styles.editableField}>
                     <span>{userData?.tehsil || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>
@@ -213,21 +198,18 @@ const UserDetail = () => {
                   <label>State</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.state || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Village</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.village || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Address</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.street || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>
@@ -236,21 +218,18 @@ const UserDetail = () => {
                   <label>Pincode</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.pincode || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>City</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.city || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
                 <div className={styles.field}>
                   <label>Country</label>
                   <div className={styles.editableField}>
                     <span>{userData?.address?.country || "N/A"}</span>
-                    <Pencil size={14} className={styles.editIcon} />
                   </div>
                 </div>
               </div>

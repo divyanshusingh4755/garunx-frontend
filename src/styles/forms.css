@@ -1,0 +1,170 @@
+/* Global Form Popup Styles */
+
+.gx-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.gx-form-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+  border: 1px solid #f0f2f8;
+}
+
+.gx-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #1b2559;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #f4f7fe;
+  padding-bottom: 12px;
+}
+
+.gx-section-header span {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.gx-input-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+}
+
+.gx-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.gx-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #707eae;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.gx-input,
+.gx-select,
+.gx-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d1d9e6;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  background: #fdfdfd;
+  transition: all 0.2s ease;
+  color: #1b2559;
+  font-family: inherit;
+}
+
+.gx-input:focus,
+.gx-select:focus,
+.gx-textarea:focus {
+  border-color: #0f88ca;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(15, 136, 202, 0.1);
+}
+
+.gx-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.gx-btn-secondary,
+.gx-btn-neutral {
+  padding: 10px 24px;
+  border-radius: 10px;
+  border: 1px solid #e0e5f2;
+  background: white;
+  color: #707eae;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 14px;
+}
+
+.gx-btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e0;
+  color: #1b2559;
+}
+
+.gx-btn-neutral {
+  border-color: #1089cb;
+  color: #1089cb;
+}
+
+.gx-btn-neutral:hover {
+  background: #eef8ff;
+  border-color: #0d75ae;
+  color: #0d75ae;
+}
+
+.gx-btn-primary {
+  padding: 11px 26px;
+  border-radius: 10px;
+  border: none;
+  background: #1089cb;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(16, 137, 203, 0.2);
+}
+
+.gx-btn-primary:hover {
+  background: #0d75ae;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 15px rgba(16, 137, 203, 0.3);
+}
+
+.gx-btn-primary:active {
+  transform: translateY(0);
+}
+
+.gx-badge-blue {
+  background: #eef8ff;
+  color: #1089cb;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #d0e8ff;
+}
+
+.gx-spin {
+  animation: gx-spin 1s linear infinite;
+}
+
+@keyframes gx-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .gx-input-grid {
+    grid-template-columns: 1fr;
+  }
+}

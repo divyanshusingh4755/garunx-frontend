@@ -21,7 +21,7 @@
 
 /* --- Headers (TH) --- */
 .customTable th {
-  padding: 16px 15px;
+  padding: 10px 10px;
   background: #FFF;
   border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
   color: #000;
@@ -35,14 +35,13 @@
 
 /* --- Rows (TD) --- */
 .customTable td {
-  padding: 8px 15px; 
+  padding: 0px 10px; 
   font-size: 14px;
   color: #000;
   font-weight: 400;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important; 
   vertical-align: middle;
   background-clip: padding-box;
-  /* Content lamba ho toh bhi table layout maintain rakhega */
   white-space: nowrap; 
 }
 
@@ -119,7 +118,7 @@
     min-width: 700px; /* Choti screen par itna min-width kaafi h scroll trigger karne k liye */
   }
   .customTable td {
-    padding: 12px 10px;
+    padding: 0px 10px;
     font-size: 13px;
   }
 }

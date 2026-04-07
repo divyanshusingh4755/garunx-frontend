@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { MapPin, Upload, Loader2, Info, CheckCircle2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios"; // Direct axios for simplicity or use your services
 import {
   uploadLocationImage,
   createLocation,
+  fetchAllStates,
+  fetchAllCities,
 } from "../../services/locationServices";
 import styles from "./addLocation.module.css";
 
@@ -24,31 +25,22 @@ const AddLocation = () => {
   });
 
   // --- 📡 FETCH STATES ---
-  const { data: statesRes, isLoading: statesLoading } = useQuery({
+  const { data: statesRes = [], isLoading: statesLoading } = useQuery({
     queryKey: ["allStates"],
-    queryFn: async () => {
-      const res = await axios.get(
-        "https://garunx-backend.onrender.com/api/state/get-all-state",
-      );
-      return res.data?.data || [];
-    },
+    queryFn: () => fetchAllStates(),
   });
 
   // --- 📡 FETCH CITIES ---
-  const { data: citiesRes, isLoading: citiesLoading } = useQuery({
+  const { data: citiesRes = [], isLoading: citiesLoading } = useQuery({
     queryKey: ["allCities"],
-    queryFn: async () => {
-      const res = await axios.get(
-        "https://garunx-backend.onrender.com/api/city/get-all-city",
-      );
-      return res.data?.data || [];
-    },
+    queryFn: () => fetchAllCities(),
   });
 
   // Filter cities based on selected state
-  const filteredCities =
-    citiesRes?.filter((c) => !formData.state || c.state === formData.state) ||
-    [];
+  const filteredCities = useMemo(() => {
+    if (!Array.isArray(citiesRes)) return [];
+    return citiesRes.filter((c) => !formData.state || c.state === formData.state);
+  }, [citiesRes, formData.state]);
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];

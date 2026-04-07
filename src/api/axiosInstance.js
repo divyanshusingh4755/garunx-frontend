@@ -13,6 +13,10 @@ axiosInstance.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    // 🔬 DEBUG LOG: See the exact URL and IDs being sent
+    console.log(`🌐 [API REQUEST]: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+    
     return config;
   },
   (error) => Promise.reject(error),

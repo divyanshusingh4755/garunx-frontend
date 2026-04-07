@@ -1,0 +1,533 @@
+.container {
+  padding: 24px;
+  background-color: #fff;
+  min-height: 100vh;
+}
+
+.tableHeaderSection {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 15px;
+  width: 100%;
+}
+
+.tableTitle {
+  color: #1b2559;
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.rightActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.searchWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchInput {
+  padding: 10px 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  outline: none;
+  font-size: 14px;
+  width: 220px;
+  transition: all 0.3s ease;
+  background: #f8fafc;
+}
+
+.searchInput:focus {
+  border-color: #0f88ca;
+  background: #fff;
+  width: 220px;
+  box-shadow: 0 0 0 3px rgba(15, 136, 202, 0.1);
+}
+
+.ghostBtn,
+.primaryBtn,
+.secondaryBtn {
+  background: #fff;
+  border: 1px solid #e0e5f2;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  color: #2b3674;
+}
+
+.primaryBtn {
+  color: #2b3674;
+}
+
+.ghostBtn {
+  color: #6a6e87;
+}
+
+.ghostBtn:hover,
+.primaryBtn:hover,
+.secondaryBtn:hover {
+  background: #f4f7fe;
+  border-color: #d1d9e8;
+}
+
+.applyBtn {
+  background: #0f88ca;
+  color: white;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applyBtn:hover {
+  background: #0d7bb3;
+}
+
+.resetBtn {
+  background: none;
+  border: none;
+  color: #ee5d50;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resetBtn:hover {
+  background: #fff5f5;
+}
+
+.relative {
+  position: relative;
+}
+
+.invisibleOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 900;
+}
+
+.filterPopup {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  background: white;
+  min-width: 250px;
+  border-radius: 12px;
+  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  padding: 16px;
+  border: 1px solid #eef2f6;
+  animation: slideIn 0.2s ease-out;
+}
+
+.popupHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-weight: 700;
+  color: #1b2559;
+  font-size: 14px;
+}
+
+.popupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inputBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inputBox label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #707eae;
+}
+
+.inputBox input,
+.inputBox select {
+  padding: 8px 12px;
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+  color: #1b2559;
+  background: white;
+}
+
+.inputBox input:focus,
+.inputBox select:focus {
+  border-color: #0f88ca;
+}
+
+.popupFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f4f7fe;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tableCard {
+  background: #fff;
+  border-radius: 12px;
+  overflow: visible;
+}
+
+.colManagerDropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  background: white;
+  min-width: 250px;
+  border-radius: 12px;
+  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  padding: 16px;
+  border: 1px solid #eef2f6;
+  animation: slideIn 0.2s ease-out;
+}
+
+.optionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.colOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #1b2559;
+  cursor: pointer;
+}
+
+.colOption input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #0f88ca;
+}
+
+.cursorPointer {
+  cursor: pointer;
+}
+
+.tableBlackText {
+  color: #000 !important;
+  font-weight: 400 !important;
+  font-size: 14px !important;
+}
+
+.clickableName {
+  font-size: 14px;
+  font-weight: 400;
+  color: #000;
+  cursor: pointer;
+}
+
+.clickableName:hover {
+  color: #0f88ca;
+  text-decoration: underline;
+}
+
+.actionBtns {
+  display: flex;
+  gap: 8px;
+}
+
+.editBtn,
+.deleteBtn {
+  background: none;
+  border: none;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editBtn {
+  color: #4f46e5;
+}
+
+.deleteBtn {
+  color: #ee5d50;
+}
+
+.editBtn:hover {
+  background: #f4f7fe;
+}
+
+.deleteBtn:hover {
+  background: #fff5f5;
+}
+
+.loader {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+  color: #1b2559;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 15px 0;
+  border-top: none;
+  background: transparent;
+}
+
+.pageInfo {
+  font-size: 13px;
+  color: #000;
+  font-weight: 400;
+}
+
+.pageInfo b {
+  color: #000;
+  font-weight: 600;
+}
+
+.pagination button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.2s;
+  color: #000;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: #f4f7fe;
+  border-color: #0f88ca;
+  color: #0f88ca;
+}
+
+.pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Variant & Pricing Detail View Styles */
+.variantsColumn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.variantCard {
+  background: #f8fafc;
+  border: 1px solid #eef2f8;
+  border-radius: 12px;
+  padding: 20px;
+  transition: all 0.2s ease;
+  position: relative;
+  height: 100%;
+  /* Ensure equal heights */
+}
+
+.variantCard:hover {
+  border-color: #0f88ca;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(15, 136, 202, 0.08);
+}
+
+.variantGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 20px;
+  align-items: flex-end;
+}
+
+.variantField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.variantLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: #707eae;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.variantValueWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  background: white;
+  padding: 0 12px;
+  border: 1px solid #eef2f8;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.variantCard:hover .variantValueWrapper {
+  border-color: #e2e8f0;
+}
+
+.variantValue {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1b2559;
+}
+
+.variantEditIcon {
+  color: #a3aed0;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.variantEditIcon:hover {
+  background: #f4f7fe;
+  color: #0f88ca;
+}
+
+.variantBadge {
+  position: absolute;
+  top: -10px;
+  left: 15px;
+  background: #0f88ca;
+  color: white;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* Edit Inputs within variants */
+.variantInput,
+.variantSelect {
+  flex: 1;
+  /* Take up all available space */
+  min-width: 0;
+  /* Prevent overflow issues */
+  padding: 8px 10px;
+  border: 1px solid #0f88ca;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #1b2559;
+  outline: none;
+  background: #fff;
+}
+
+.variantEditActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  /* Force fill the wrapper */
+}
+
+@media (max-width: 768px) {
+  .variantsColumn {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .variantGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.productCircleImg {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #eef2f8;
+  background: #f4f7fe;
+  flex-shrink: 0;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+  margin-left: 8px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+.productFallbackIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f7fe;
+  color: #a3aed0;
+  border: 1.5px solid #eef2f8;
+  margin-left: 8px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}

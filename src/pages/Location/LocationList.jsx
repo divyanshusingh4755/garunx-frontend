@@ -1,20 +1,24 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchLocations,
   removeLocation,
 } from "../../services/locationServices";
+import { exportToCSV } from "../../utils/exportUtils";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
-  Loader2,
+  Search,
   Download,
   Filter,
   X,
   Settings2,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import Table from "../../components/UI/Table/Table";
+import Loader from "../../components/UI/Loader/Loader";
 import AddLocation from "./Location";
 import styles from "./locationList.module.css";
 
@@ -31,46 +35,133 @@ const MASTER_COLUMN_CONFIGS = {
 const LocationList = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
+  const [showFilters, setShowFilters] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Table Config
   const [visibleKeys, setVisibleKeys] = useState([
     "name",
-    "_id",
     "fullAddress",
     "pincode",
+    "city",
+    "state",
+    "createdAt",
   ]);
-
-  const {
-    data: locations = [],
-    isLoading,
-    refetch,
-  } = useQuery({
-    queryKey: ["locations"],
-    queryFn: async () => {
-      const res = await fetchLocations();
-      return res.data || res;
-    },
+  const [sortConfig, setSortConfig] = useState({
+    key: "name",
+    direction: "asc",
   });
+
+  // API Filter States
+  const [quickSearch, setQuickSearch] = useState("");
+  const [tempFilters, setTempFilters] = useState({
+    cityFilter: "",
+    pincodeFilter: "",
+  });
+  const [appliedFilters, setAppliedFilters] = useState({
+    searchTerm: "",
+    cityFilter: "",
+    pincodeFilter: "",
+  });
+
+  // --- Step 2: useQuery Update Karein ---
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["locations", appliedFilters, sortConfig, currentPage], // currentPage yahan add karein
+    queryFn: () =>
+      fetchLocations({
+        searchTerm: appliedFilters.searchTerm || undefined,
+        city: appliedFilters.cityFilter || undefined,
+        pincode: appliedFilters.pincodeFilter || undefined,
+        sortBy: sortConfig.key,
+        sortOrder: sortConfig.direction,
+        page: currentPage, // 👈 Ye API ko page number bhejega
+        limit: 10, // 👈 Per page data limit
+      }),
+    keepPreviousData: true,
+  });
+
+  const totalPages = data?.totalPages || 1; // API se total pages nikaalein
+
+  const locations = useMemo(() => data?.data || [], [data]);
 
   const deleteMutation = useMutation({
     mutationFn: (id) => removeLocation(id),
     onSuccess: () => queryClient.invalidateQueries(["locations"]),
   });
 
-  const allAvailableKeys = useMemo(() => {
-    if (!locations.length) return Object.keys(MASTER_COLUMN_CONFIGS);
-    return Object.keys(locations[0]).filter(
-      (key) => typeof locations[0][key] !== "object" || key === "_id",
-    );
-  }, [locations]);
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      setAppliedFilters((prev) => {
+        if (prev.searchTerm === quickSearch) return prev;
+        return { ...prev, searchTerm: quickSearch };
+      });
+      setCurrentPage(1);
+    }, 800);
+    return () => clearTimeout(delayDebounceFn);
+  }, [quickSearch]);
 
+  const handleApplyFilters = () => {
+    setAppliedFilters((prev) => ({
+      ...prev,
+      cityFilter: tempFilters.cityFilter,
+      pincodeFilter: tempFilters.pincodeFilter,
+    }));
+    setCurrentPage(1);
+    setShowFilters(false);
+  };
+
+  const handleResetFilters = () => {
+    setTempFilters({ cityFilter: "", pincodeFilter: "" });
+    setAppliedFilters((prev) => ({
+      ...prev,
+      cityFilter: "",
+      pincodeFilter: "",
+    }));
+    setQuickSearch("");
+    setCurrentPage(1);
+    setShowFilters(false);
+  };
+
+  // Handlers
+  const updateSort = useCallback((key) => {
+    setSortConfig((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+  }, []);
+
+  const handleExport = () => {
+    // Agar locations API response hai, toh data extract karein (e.g., locations.data)
+    const dataToExport = locations?.data || locations;
+
+    // visibleKeys wahi array hai jo aapne Settings ya Table ke liye rakha hai
+    exportToCSV(dataToExport, "Locations_Report", visibleKeys);
+  };
+
+  // Memoized Dynamic Columns
   const dynamicColumns = useMemo(() => {
-    const cols = visibleKeys.map((key) => {
-      const config = {
-        ...(MASTER_COLUMN_CONFIGS[key] || { header: key.toUpperCase(), key }),
-      };
+    // 1. Pehle Select Checkbox column (Hamesha rahega)
+    const cols = [
+      {
+        render: () => <input type="checkbox" className={styles.tableCheck} />,
+        width: "40px",
+      },
+    ];
 
+    // 2. Visible Keys ke basis par columns add karein
+    Object.keys(MASTER_COLUMN_CONFIGS).forEach((key) => {
+      if (!visibleKeys.includes(key)) return; // Skip if not visible
+
+      // Master config se uthao ya fallback banao
+      const config = MASTER_COLUMN_CONFIGS[key]
+        ? { ...MASTER_COLUMN_CONFIGS[key] }
+        : { header: key.toUpperCase(), key: key };
+
+      // Custom Renders check karein
       if (key === "name") {
         config.render = (row) => (
           <span
@@ -81,65 +172,153 @@ const LocationList = () => {
           </span>
         );
       } else if (key === "_id") {
-        config.render = (row) => {
-          const idStr = row._id?.$oid || row._id?.toString() || "";
-          return (
-            <span className={styles.idText}>
-              {idStr.slice(-5).toUpperCase()}
-            </span>
-          );
-        };
-      } else if (key === "fullAddress") {
         config.render = (row) => (
-          <span className={styles.addressText}>
-            {row.fullAddress || row.address || "N/A"}
+          <span className={styles.idText}>
+            {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
           </span>
         );
       } else if (key === "createdAt") {
         config.render = (row) => (
-          <span>{new Date(row.createdAt).toLocaleDateString()}</span>
+          <span>
+            {row.createdAt
+              ? new Date(row.createdAt).toLocaleDateString("en-GB")
+              : "N/A"}
+          </span>
         );
       }
-      return config;
+
+      cols.push(config);
     });
 
+    // 3. Last mein Actions column (Hamesha rahega)
     cols.push({
       header: "Actions",
       render: (row) => (
         <button
           className={styles.deleteActionBtn}
-          onClick={() => {
-            if (window.confirm("Delete this location?"))
-              deleteMutation.mutate(row._id?.$oid || row._id);
-          }}
+          onClick={() =>
+            window.confirm("Are you sure you want to delete this location?") &&
+            deleteMutation.mutate(row._id?.$oid || row._id)
+          }
         >
           <Trash2 size={18} color="#ee5d50" />
         </button>
       ),
     });
-    return cols;
-  }, [visibleKeys, locations, navigate, deleteMutation]);
 
-  if (isLoading)
-    return (
-      <div className={styles.loaderWrapper}>
-        <Loader2 className={styles.spin} size={40} />
-      </div>
-    );
+    return cols;
+  }, [visibleKeys, navigate, deleteMutation]); // 👈 visibleKeys yahan hona MUST hai
 
   return (
     <div className={styles.container}>
+      {isLoading && <Loader fullPage={true} text="Loading Users..." />}
+
       <div className={styles.tableCard}>
         <div className={styles.tableHeaderSection}>
-          <h2 className={styles.tableTitle}>Locations</h2>
+          <h2 className={styles.tableTitle}>Location</h2>
+
           <div className={styles.rightActions}>
-            <button className={styles.ghostBtn}>
-              <Filter size={12} /> Filter
-            </button>
-            <button className={styles.ghostBtn}>
+            {/* Search Bar grouped with buttons */}
+            <div className={styles.searchContainer}>
+              {/* <Search size={18} color="#707eae" /> */}
+              <input
+                type="text"
+                placeholder="Quick Search..."
+                className={styles.searchInput}
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
+                    setCurrentPage(1);
+                  }
+                }}
+              />
+            </div>
+
+            {/* 2. Filter Section with Outside Click */}
+            <div className={styles.relative}>
+              <button
+                className={styles.ghostBtn}
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                <Filter size={16} /> Filter
+                {(appliedFilters.cityFilter ||
+                  appliedFilters.pincodeFilter ||
+                  appliedFilters.searchTerm) && (
+                    <span className={styles.activeFilterDot}></span>
+                  )}
+              </button>
+
+              {showFilters && (
+                <>
+                  {/* Invisible Overlay for Outside Click */}
+                  <div
+                    className={styles.invisibleOverlay}
+                    onClick={() => setShowFilters(false)}
+                  />
+                  <div className={styles.filterPopup}>
+                    <div className={styles.popupHeader}>
+                      <span>Advanced Filters</span>
+                      <X
+                        size={14}
+                        onClick={() => setShowFilters(false)}
+                        className={styles.cursorPointer}
+                      />
+                    </div>
+                    <div className={styles.popupBody}>
+                      <div className={styles.inputBox}>
+                        <label>City</label>
+                        <input
+                          placeholder="Filter by city"
+                          value={tempFilters.cityFilter}
+                          onChange={(e) =>
+                            setTempFilters({
+                              ...tempFilters,
+                              cityFilter: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className={styles.inputBox}>
+                        <label>Pincode</label>
+                        <input
+                          placeholder="Filter by pincode"
+                          value={tempFilters.pincodeFilter}
+                          onChange={(e) =>
+                            setTempFilters({
+                              ...tempFilters,
+                              pincodeFilter: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className={styles.popupFooter}>
+                      <button
+                        className={styles.resetBtn}
+                        onClick={handleResetFilters}
+                      >
+                        Reset
+                      </button>
+                      <button
+                        className={styles.applyBtn}
+                        onClick={handleApplyFilters}
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 3. Export Button */}
+            <button className={styles.ghostBtn} onClick={handleExport}>
               <Download size={12} /> Export
             </button>
 
+            {/* 4. Column Manager with Outside Click */}
             <div className={styles.columnManagerWrapper}>
               <button
                 className={styles.ghostBtn}
@@ -147,70 +326,111 @@ const LocationList = () => {
               >
                 <Settings2 size={12} /> Settings
               </button>
+
               {showColManager && (
-                <div className={styles.colDropdown}>
-                  <div className={styles.dropdownHeader}>
-                    <span>Manage Columns</span>
-                    <X
-                      size={12}
-                      className={styles.closeIcon}
-                      onClick={() => setShowColManager(false)}
-                    />
+                <>
+                  {/* Invisible Overlay for Outside Click */}
+                  <div
+                    className={styles.invisibleOverlay}
+                    onClick={() => setShowColManager(false)}
+                  />
+                  <div className={styles.colDropdown}>
+                    <div className={styles.dropdownHeader}>
+                      <span>Manage Columns</span>
+                      <X
+                        size={12}
+                        className={styles.closeIcon}
+                        onClick={() => setShowColManager(false)}
+                      />
+                    </div>
+                    <div className={styles.optionsList}>
+                      {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                        <label key={key} className={styles.colOption}>
+                          <input
+                            type="checkbox"
+                            checked={visibleKeys.includes(key)}
+                            onChange={() =>
+                              setVisibleKeys((prev) =>
+                                prev.includes(key)
+                                  ? prev.filter((k) => k !== key)
+                                  : [...prev, key],
+                              )
+                            }
+                          />
+                          {MASTER_COLUMN_CONFIGS[key].header}
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                  <div className={styles.optionsList}>
-                    {allAvailableKeys.map((key) => (
-                      <label key={key} className={styles.colOption}>
-                        <input
-                          type="checkbox"
-                          checked={visibleKeys.includes(key)}
-                          onChange={() =>
-                            setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key],
-                            )
-                          }
-                        />
-                        {key
-                          .replace(/([A-Z])/g, " $1")
-                          .replace(/^./, (str) => str.toUpperCase())}
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                </>
               )}
             </div>
 
+            {/* 5. Add New Location Button */}
             <button
               className={styles.primaryBtn}
               onClick={() => setIsModalOpen(true)}
             >
-              <Plus size={12} /> Add New Location
+              <Plus size={12} /> Add Location
             </button>
           </div>
         </div>
 
         <div className={styles.tabNav}>
-          <span className={styles.activeTab}>All</span>
-          {/* <span>Locations</span> */}
-          {/* <span>Location Head</span> */}
+          <span className={styles.activeTab}>All Locations</span>
         </div>
 
-        <div className={styles.responsiveTable}>
+        <div className={styles.globalTableContainer}>
           <Table
             columns={dynamicColumns}
             data={locations}
             sortConfig={sortConfig}
-            onSort={(key) =>
-              setSortConfig({
-                key,
-                direction: sortConfig.direction === "asc" ? "desc" : "asc",
-              })
-            }
+            onSort={updateSort}
           />
         </div>
       </div>
+      {/* --- Step 3: Pagination UI Add Karein --- */}
+      {/* 👇 Condition: Jab locations 10 se zyada honge tabhi ye bar dikhegi */}
+      {locations.length > 10 && (
+        <div className={styles.paginationStickyBar}>
+          <div className={styles.paginationInfo}>
+            Showing <b>{locations.length}</b> locations
+          </div>
 
+          <div className={styles.paginationControls}>
+            {/* PREVIOUS BUTTON */}
+            <button
+              className={styles.pageBtn}
+              onClick={() => {
+                setCurrentPage((prev) => Math.max(prev - 1, 1));
+                window.scrollTo(0, 0);
+              }}
+              disabled={currentPage === 1}
+              title="Previous Page"
+            >
+              <ChevronLeft size={18} />
+            </button>
+
+            <span className={styles.pageNumber}>
+              Page <b>{currentPage}</b> of <b>{totalPages}</b>
+            </span>
+
+            {/* NEXT BUTTON */}
+            <button
+              className={styles.pageBtn}
+              onClick={() => {
+                setCurrentPage((prev) => Math.min(prev + 1, totalPages));
+                window.scrollTo(0, 0);
+              }}
+              disabled={currentPage === totalPages}
+              title="Next Page"
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+      )}
+      {/* Add Location Modal */}
       {isModalOpen && (
         <div
           className={styles.modalOverlay}
@@ -221,7 +441,7 @@ const LocationList = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className={styles.modalHeader}>
-              {/* <h3 className={styles.modalTitleText}>Add New Location</h3> */}
+              <h3>Add New Location</h3>
               <button
                 className={styles.closeBtn}
                 onClick={() => setIsModalOpen(false)}

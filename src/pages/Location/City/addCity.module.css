@@ -1,0 +1,578 @@
+.container {
+  padding: 24px;
+  background-color: #fff;
+  min-height: 100vh;
+}
+
+/* Header Section - matching LocationList */
+.tableHeaderSection {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 15px;
+  width: 100%;
+}
+
+.tableTitle {
+  color: #1b2559;
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.rightActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* Search Box */
+.searchWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchInput {
+  padding: 10px 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  outline: none;
+  font-size: 14px;
+  width: 220px;
+  transition: all 0.3s ease;
+  background: #f8fafc;
+}
+
+.searchInput:focus {
+  border-color: #0F88CA;
+  background: #fff;
+  width: 220px;
+  box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.1);
+}
+
+/* Agar tumne search ke liye alag se button lagaya hai */
+.searchBtn {
+  background: #0F88CA;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.searchBtn:hover {
+  background: #3311cc;
+}
+
+/* Button Styles - matching LocationList */
+.ghostBtn, .primaryBtn {
+  background: #fff;
+  border: 1px solid #e0e5f2;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  color: #2b3674;
+}
+
+.primaryBtn {
+  color: #2b3674;
+}
+
+.ghostBtn {
+  color: #6a6e87;
+}
+
+.ghostBtn:hover, .primaryBtn:hover {
+  background: #f4f7fe;
+  border-color: #d1d9e8;
+}
+
+/* Filter Popup - Matching LocationList exact style */
+.relative {
+  position: relative;
+}
+
+.invisibleOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 900;
+}
+
+.filterPopup {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  background: white;
+  min-width: 250px;
+  border-radius: 12px;
+  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.1);
+  z-index: 9999; 
+  padding: 16px;
+  border: 1px solid #eef2f6;
+}
+
+.popupHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-weight: 700;
+  color: #1b2559;
+  font-size: 14px;
+}
+
+.popupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inputBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inputBox label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #707eae;
+}
+
+.inputBox input, .inputBox select {
+  padding: 8px 12px;
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+  color: #1b2559;
+  background: white;
+}
+
+.inputBox input:focus, .inputBox select:focus {
+  border-color: #0F88CA;
+}
+
+.popupFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f4f7fe;
+}
+
+.resetBtn {
+  background: none;
+  border: none;
+  color: #ee5d50;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applyBtn {
+  background: #0F88CA;
+  color: white;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Table Section */
+.tableCard {
+  background: #fff;
+  border-radius: 12px;
+  overflow: visible;
+}
+
+.tabNav {
+  display: flex;
+  gap: 25px;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 10px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #f4f7fe;
+}
+
+.activeTab {
+  color: #000;
+  border-bottom: 1px solid #000;
+  padding-bottom: 10px;
+  font-weight: 400;
+}
+
+.tableImg {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #eef2f8;
+  background: #f4f7fe;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  margin-left: 10px; /* Spacing from left border */
+  margin-top: 4px; /* Spacing from top border */
+  margin-bottom: 4px; /* Spacing from bottom border */
+}
+
+.actionBtns {
+  display: flex;
+  gap: 8px;
+}
+
+.editBtn, .deleteBtn {
+  background: none;
+  border: none;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editBtn {
+  color: #4f46e5;
+}
+
+.deleteBtn {
+  color: #ee5d50;
+}
+
+/* Detail View Styles */
+.detailViewContainer {
+  padding: 0px;
+  background: #fff;
+}
+
+.detailRow {
+  padding: 12px 0;
+  border-bottom: 1px solid #f4f7fe;
+}
+
+.inlineRowWrapper {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.fieldLabel {
+  width: 150px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #707eae;
+}
+
+.fieldValueWrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.fieldValue {
+  font-size: 14px;
+  color: #1b2559;
+  font-weight: 400;
+}
+
+.editIcon {
+  color: #707eae;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+.editIcon:hover {
+  background: #f4f7fe;
+  color: #0F88CA;
+}
+
+.editInputGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.inlineInput, .inlineSelect {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  background: white;
+}
+
+.inlineInput:focus, .inlineSelect:focus {
+  border-color: #0F88CA;
+}
+
+.saveIcon {
+  color: #05cd99;
+  cursor: pointer;
+}
+
+.cancelIcon {
+  color: #ee5d50;
+  cursor: pointer;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.cursorPointer {
+  cursor: pointer;
+}
+
+.locationNameLink {
+  font-size: 14px;
+  font-weight: 400;
+  color: #000;
+  cursor: pointer;
+}
+
+.locationNameLink:hover {
+  color: #0F88CA;
+  text-decoration: underline;
+}
+
+.colDropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  background: white;
+  min-width: 220px;
+  border-radius: 12px;
+  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.15);
+  z-index: 9999; 
+  padding: 15px;
+  border: 1px solid #f1f1f1;
+}
+
+.dropdownHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-weight: 700;
+  color: #1b2559;
+  font-size: 14px;
+}
+
+.optionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.colOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #2b3674;
+  cursor: pointer;
+}
+
+/* --- StateForm Styles (Inside Modal) --- */
+.formContainer {
+  padding: 10px 0;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.inputsColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b3674;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field input, .field textarea, .field select {
+  padding: 10px 14px;
+  border: 1px solid #e0e5f2;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  color: #1b2559;
+  background: white;
+}
+
+.field input:focus, .field textarea:focus, .field select:focus {
+  border-color: #0F88CA;
+}
+
+.field textarea {
+  height: 110px;
+  resize: none;
+}
+
+.imageDropzone {
+  width: 100%;
+  height: 200px;
+  border: 2px dashed #e0e5f2;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: #f8f9ff;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.imageDropzone:hover {
+  border-color: #0F88CA;
+  background: #f0f4ff;
+}
+
+.previewContainer {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.previewImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.reuploadOverlay {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  backdrop-filter: blur(4px);
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #a3aed0;
+}
+
+.placeholder span {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.removeImageBtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #ee5d50;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+  z-index: 10;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #f4f7fe;
+}
+
+.cancelBtn {
+  padding: 10px 24px;
+  border-radius: 10px;
+  border: 1px solid #e0e5f2;
+  background: white;
+  color: #707eae;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submitBtn {
+  padding: 10px 24px;
+  border-radius: 10px;
+  border: none;
+  background: #0F88CA;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submitBtn:disabled {
+  background: #a3aed0;
+  cursor: not-allowed;
+}

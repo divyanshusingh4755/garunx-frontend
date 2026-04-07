@@ -1,0 +1,1352 @@
+/* --- Base Container --- */
+.container {
+  padding: 20px;
+  background-color: #fff;
+  min-height: 100vh;
+  position: relative;
+}
+
+.tableCard {
+  background: transparent;
+  padding: 0;
+}
+
+.tableTitle {
+  color: #1b2559;
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 15px 0;
+}
+
+.tabNav {
+  display: flex;
+  gap: 25px;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 10px;
+  margin-bottom: 25px;
+  border-bottom: 1px solid #00000014;
+}
+
+.tabNav span {
+  cursor: pointer;
+  padding-bottom: 10px;
+  color: #707eae;
+  transition: all 0.2s;
+}
+
+.tabNav span:hover {
+  color: #1b2559;
+}
+
+.activeTab {
+  color: #000 !important;
+  border-bottom: 1px solid #000;
+  font-weight: 400;
+}
+
+/* Detail Grid */
+.detailsMainGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.topInfoRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+}
+
+.descSection {
+  display: flex;
+  flex-direction: column;
+}
+
+.detailRow {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  padding: 8px 0;
+  transition: all 0.2s ease;
+}
+
+/* Header actions */
+.headerActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.backBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: #707eae;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+}
+
+.backBtn:hover {
+  color: #1b2559;
+}
+
+/* Align Label Left & Value Right */
+.inlineRowWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.fieldLabel {
+  font-size: 14px;
+  color: #707eae;
+  font-weight: 500;
+  min-width: 150px;
+}
+
+.fieldValueWrapper {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  flex: 1;
+  max-width: calc(100% - 160px);
+}
+
+.fieldValue {
+  font-size: 14px;
+  color: #1b2559;
+  font-weight: 600;
+  margin-right: 10px;
+  word-break: break-word;
+  flex: 1;
+}
+
+/* Inline Editing */
+.editInputGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.inlineInput,
+.inlineSelect {
+  padding: 8px 12px;
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  color: #1b2559;
+  background: #fff;
+  flex: 1;
+}
+
+.descriptionValue {
+  font-size: 14.5px;
+  color: #1b2559;
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  flex: 1;
+}
+
+.actionButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+}
+
+.saveBtn {
+  background: #05cd99;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(5, 205, 153, 0.2);
+}
+
+.saveBtn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 15px rgba(5, 205, 153, 0.3);
+}
+
+.cancelBtn {
+  background: #ee5d50;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(238, 93, 80, 0.2);
+}
+
+.cancelBtn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 15px rgba(238, 93, 80, 0.3);
+}
+
+.editIconSmall {
+  color: #a3aed0;
+  cursor: pointer;
+  transition: 0.2s;
+  flex-shrink: 0;
+}
+
+.editIconSmall:hover {
+  color: #1089cb;
+}
+
+.valueWithIcon {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  width: 100%;
+}
+
+.editBtnGhost {
+  background: transparent;
+  border: none;
+  color: #1089cb;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+}
+
+.editBtnGhost:hover {
+  background: #f4f7fe;
+  transform: scale(1.1);
+}
+
+.mediaGallerySection {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  padding-top: 30px;
+  border-top: 1px dashed rgba(0, 0, 0, 0.1);
+}
+
+.mediaItem label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #707eae;
+  margin-bottom: 12px;
+}
+
+.mediaFrame {
+  width: 100%;
+  height: 240px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+}
+
+.mediaFrame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Image Section */
+.imageSections {
+  display: flex;
+  flex-direction: row;
+  gap: 40px;
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.imageBox label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #707eae;
+  margin-bottom: 10px;
+}
+
+.imagePreview {
+  width: 240px;
+  height: 240px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.imagePreview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.serviceMainImage {
+  width: 100%;
+  max-width: 300px;
+  height: 200px;
+  border-radius: 16px;
+  object-fit: cover;
+  margin-bottom: 25px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+/* Subservices Section */
+.subservicesContainer {
+  margin-top: 10px;
+}
+
+.subservicesStack {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.subserviceCard {
+  background: transparent;
+  padding-bottom: 30px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.04);
+}
+
+.subDetailsGrid {
+  display: flex;
+  flex-direction: column;
+  max-width: 800px;
+}
+
+.headerAddBtn {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #1089cb;
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(16, 137, 203, 0.2);
+}
+
+.headerAddBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(16, 137, 203, 0.3);
+}
+
+/* Advanced Creation Form (Inline in Detail) */
+.advancedCreationForm {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 25px;
+  border-radius: 20px;
+  margin-bottom: 30px;
+  animation: slideDown 0.3s ease-out;
+}
+
+.pageContainer {
+  padding: 20px;
+  max-width: 1300px;
+  margin: 0 auto;
+  animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.formTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  color: #1b2559;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.productPickerSection {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.pSearchInline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  padding: 10px 15px;
+  border-radius: 10px;
+  margin: 15px 0;
+}
+
+.pSearchInline input {
+  border: none !important;
+  outline: none !important;
+  width: 100%;
+  font-size: 13px;
+  color: #1b2559;
+  background: transparent;
+}
+
+.miniProductGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  max-height: 350px;
+  overflow-y: auto;
+  padding: 10px;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #f0f2f8;
+}
+
+.createSubFullBtn {
+  width: 100%;
+  margin-top: 25px;
+  padding: 12px;
+  background: #1089cb;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+/* Mapping Trigger & UI in Card */
+.subTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+  /* Fixed width for better alignment in row */
+  flex-shrink: 0;
+}
+
+.subDescRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  color: #707eae;
+}
+
+.subDesc {
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0;
+  color: inherit;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  /* Standard property */
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mappingTrigger {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  cursor: pointer;
+}
+
+.mapBtnIcon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #eef8ff;
+  color: #1089cb;
+  border: 1px solid #d0e8ff;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mapBtnIcon:hover {
+  background: #1089cb;
+  color: #fff;
+}
+
+.mappingArea {
+  margin-top: 20px;
+  padding: 20px;
+  background: #f8fafc;
+  border-radius: 15px;
+  border: 1px solid #e2e8f0;
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.saveMapBtn {
+  width: 100%;
+  margin-top: 15px;
+  padding: 10px;
+  background: #fff;
+  color: #1089cb;
+  border: 1px solid #1089cb;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.saveMapBtn:hover {
+  background: #1089cb;
+  color: #fff;
+}
+
+/* --- Subservice Edit UI --- */
+.subCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  background: #fff;
+  transition: background 0.2s;
+}
+
+.subMainContent {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex: 1;
+}
+
+.subThumbnail {
+  width: 100px;
+  height: 100px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: #f4f7fe;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.subTextInfo {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  flex: 1;
+}
+
+.subTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 140px;
+  flex-shrink: 0;
+}
+
+.subDescRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  color: #707eae;
+}
+
+.subTitle {
+  color: #1b2559;
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.subDesc {
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 0;
+  color: inherit;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.subEditBtnMini {
+  background: #fff;
+  border: 1px solid #e0e5f2;
+  color: #a3aed0;
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.subEditBtnMini:hover {
+  background: #f4f7fe;
+  border-color: #4318ff;
+  color: #4318ff;
+}
+
+/* Mini Product Card (Reusable) */
+.miniProdCard {
+  background: #fff;
+  border: 1px solid #f1f4f9;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+}
+
+.miniProdCard:hover {
+  border-color: #1089cb;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.miniProdCard.picked {
+  border-color: #1089cb;
+  background: #fcfdfe;
+}
+
+.pCardImg {
+  width: 100%;
+  height: 100px;
+  background: #f4f7fe;
+  position: relative;
+  overflow: hidden;
+}
+
+.pCardImg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.selectionIcon {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  background: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a3aed0;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  z-index: 5;
+}
+
+.selectionIcon.isPicked {
+  background: #1089cb;
+  color: #fff;
+}
+
+.viewDetailHint {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.miniProdCard:hover .viewDetailHint {
+  opacity: 1;
+}
+
+.pCardInfo {
+  padding: 8px;
+}
+
+.mName {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1b2559;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mCat {
+  font-size: 10px;
+  color: #a3aed0;
+  font-weight: 600;
+}
+
+/* Modal Styling Overlay */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(27, 37, 89, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modalContent {
+  background: #fff;
+  width: 100%;
+  max-width: 600px;
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.2);
+}
+
+.closeModal {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f4f7fe;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.modalBody {
+  display: flex;
+  padding: 30px;
+  gap: 25px;
+}
+
+.modalImg {
+  flex: 0 0 150px;
+  height: 200px;
+  background: #f4f7fe;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.modalImg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.modalInfo {
+  flex: 1;
+}
+
+.mCategory {
+  font-size: 11px;
+  color: #1089cb;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+  display: block;
+}
+
+.modalInfo h2 {
+  font-size: 18px;
+  color: #1b2559;
+  margin: 0 0 10px;
+}
+
+.mDesc {
+  font-size: 13px;
+  color: #707eae;
+  line-height: 1.5;
+}
+
+/* --- New Inline Editing Styles --- */
+.editInputGroup,
+.subEditInputGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  /* Take up available space in row */
+}
+
+.inlineInputFull {
+  flex: 1;
+  max-width: 300px;
+  padding: 8px 12px;
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1b2559;
+  outline: none;
+}
+
+.subTitleRow,
+.subDescRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+
+.subEditIcon {
+  color: #1089cb;
+  cursor: pointer;
+  opacity: 1;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.subTitleRow:hover .subEditIcon,
+.subDescRow:hover .subEditIcon {
+  opacity: 1;
+}
+
+.subInlineInput,
+.subInlineTextarea {
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 14px;
+  color: #1b2559;
+  outline: none;
+  background: #fff;
+  flex: 1;
+}
+
+.subInlineInput {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.subSaveBtn {
+  background: #05cd99;
+  color: #fff;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.subCancelBtn {
+  background: #ee5d50;
+  color: #fff;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.subSaveBtn:hover,
+.subCancelBtn:hover {
+  transform: scale(1.1);
+}
+
+.subTitle {
+  color: #1b2559;
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.subTitle:hover .inlineEditHint {
+  opacity: 1;
+}
+
+.inlineEditHint {
+  color: #a3aed0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.isMappingActive {
+  border-left: 4px solid #1089cb;
+  background: #fcfdfe;
+}
+
+.activeMapBtn {
+  background: #1089cb !important;
+  color: #fff !important;
+}
+
+/* Mapping UI Enhancements */
+.mappingHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  padding: 10px 15px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+.mappingHeader input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 13px;
+  color: #1b2559;
+}
+
+.mappingActions {
+  margin-top: 20px;
+  display: flex;
+  gap: 15px;
+}
+
+.noDataHint {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 40px;
+  color: #a3aed0;
+  font-size: 13px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+/* Mapping Summary (Always Visible) */
+.mappingAreaAlways {
+  margin-top: 25px;
+  padding: 15px 20px;
+  background: #f4f7fe;
+  border-radius: 12px;
+  border: 1px solid #e0e5f2;
+}
+
+.mappingHeaderSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 12px;
+}
+
+.mappedLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1b2559;
+  white-space: nowrap;
+}
+
+.mappedProductsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+  margin-top: 15px;
+}
+
+.productStackCard {
+  background: #fff;
+  border: 1px solid #eef2f8;
+  border-radius: 15px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.productMiniCardMain {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.productMiniCardMain img {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.miniVariantList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #f8fafc;
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.miniVariantItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.vTierBadge {
+  background: #eef8ff;
+  color: #1089cb;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.vLocInfo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #707eae;
+}
+
+.pInfo {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pName {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1b2559;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pPrice {
+  font-size: 10px;
+  color: #05cd99;
+  font-weight: 700;
+}
+
+.noneText {
+  color: #a3aed0;
+  font-size: 13px;
+  font-style: italic;
+}
+
+.mappingGridExpanded {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px dashed #d1d9e6;
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+/* Variant Selection Modal */
+.variantSelectionBody {
+  padding: 10px;
+}
+
+.variantProductInfo {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 15px;
+  background: #f8fafc;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.variantProdImg {
+  width: 60px;
+  height: 60px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+
+.variantTextInfo h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #2b3674;
+}
+
+.variantCat {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #a3aed0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.variantListHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+  color: #2b3674;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.variantGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 15px;
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 5px;
+}
+
+.variantCardPremium {
+  background: white;
+  border: 1.5px solid #1089CB;
+  /* Always blue as requested */
+  border-radius: 15px;
+  padding: 15px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+
+.variantCardPremium:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(16, 137, 203, 0.12);
+}
+
+.vSelected {
+  border-color: #1089CB;
+  background: #f0f7ff;
+  box-shadow: 0 10px 20px rgba(16, 137, 203, 0.1);
+}
+
+.vCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vLocation {
+  font-weight: 700;
+  color: #1089CB;
+  font-size: 0.85rem;
+  background: #eef7ff;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+
+.vPriceInfo,
+.vSaleInfo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vLabel {
+  font-size: 0.75rem;
+  color: #a3aed0;
+}
+
+.vPrice {
+  font-weight: 700;
+  color: #2b3674;
+  font-size: 1.1rem;
+}
+
+.vSalePrice {
+  font-weight: 700;
+  color: #05cd99;
+  font-size: 1.1rem;
+}
+
+.vPriceInfo.hasSale .vPrice {
+  text-decoration: line-through;
+  font-size: 0.9rem;
+  color: #a3aed0;
+}
+
+.vSelectBtn {
+  margin-top: 5px;
+  width: 100%;
+  padding: 8px;
+  background: #f4f7fe;
+  border: none;
+  border-radius: 8px;
+  color: #2b3674;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: all 0.2s;
+}
+
+.vSelectBtn:hover {
+  background: #1089CB;
+  color: white;
+}
+
+.vRemoveBtn {
+  margin-top: 5px;
+  width: 100%;
+  padding: 8px;
+  background: #fff5f5;
+  border: none;
+  border-radius: 8px;
+  color: #e53e3e;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: all 0.2s;
+}
+
+.noVariantsBox {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: #f8fafc;
+  border-radius: 15px;
+  color: #a3aed0;
+  gap: 10px;
+  text-align: center;
+}
+
+.cardLoader {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  backdrop-filter: blur(2px);
+}
+
+/* Product Vertical Stack Card with Variants */
+.productStackCard {
+  background: #fff;
+  border: 1.5px solid #1089CB;
+  /* Always blue as requested */
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: 0.2s;
+  margin-bottom: 5px;
+}
+
+.productStackCard:hover {
+  box-shadow: 0 4px 12px rgba(16, 137, 203, 0.15);
+}
+
+.productMiniCardMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.productMiniCardMain img {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.miniVariantList {
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.miniVariantItem {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.miniVariantItem .vLabel {
+  color: #707eae;
+  font-weight: 700;
+}
+
+.vLocGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vTierName {
+  font-size: 0.75rem;
+  color: #707eae;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.vLocationMatch {
+  border-color: #05cd99 !important;
+  background: #f0fff4 !important;
+  box-shadow: 0 10px 20px rgba(5, 205, 153, 0.1) !important;
+}
+
+.vLocationMatch .vLocation {
+  background: #05cd99 !important;
+  color: #fff !important;
+}
+
+.miniVariantItem .vVal {
+  color: #2b3674;
+  font-weight: 700;
+}

@@ -1,0 +1,319 @@
+import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Plus,
+  Search,
+  Trash2,
+  Pencil,
+  Filter,
+  Download,
+  Settings2,
+  UserCheck,
+  X
+} from "lucide-react";
+import { fetchPackages as fetchPkgs, createPackage as createPkg, updatePackage as updatePkg, updatePackageStatus } from "../../services/packageServices";
+import Table from "../../components/UI/Table/Table";
+import Modal from "../../components/UI/Modal/Modal";
+import AddPackageModal from "./AddPackageModal";
+import Loader from "../../components/UI/Loader/Loader";
+import { exportToCSV } from "../../utils/exportUtils";
+import { toast } from "react-hot-toast";
+import styles from "./packageList.module.css";
+
+const MASTER_COLUMN_CONFIGS = {
+  name: { header: "Package Name", key: "name", sortable: true },
+  pricing: { header: "Pricing", key: "pricing" },
+  services: { header: "Services", key: "services" },
+  isActive: { header: "Status", key: "isActive" },
+};
+
+const ManagePackage = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  // UI States
+  const [selectedPkg, setSelectedPkg] = useState(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [showColManager, setShowColManager] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState(""); // "", "true", "false"
+  const [visibleKeys, setVisibleKeys] = useState(["name", "services", "isActive"]);
+
+  // --- Debounce Search ---
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const { data: packagesRes, isLoading } = useQuery({
+    queryKey: ["packages", debouncedSearch, activeFilter],
+    queryFn: () => fetchPkgs({
+      search: debouncedSearch,
+      isActive: activeFilter === "" ? undefined : activeFilter
+    })
+  });
+
+  const packages = useMemo(() => {
+    return Array.isArray(packagesRes?.data) ? packagesRes.data : (Array.isArray(packagesRes) ? packagesRes : []);
+  }, [packagesRes]);
+
+  // --- Mutations ---
+
+  const createMutation = useMutation({
+    mutationFn: (data) => createPkg(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["packages"]);
+      setIsAddModalOpen(false);
+    }
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data) => updatePkg(selectedPkg?._id || selectedPkg?.id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["packages"]);
+      setIsAddModalOpen(false);
+      setSelectedPkg(null);
+    }
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, isActive }) => updatePackageStatus(id, isActive),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["packages"]);
+    }
+  });
+
+  const handleDelete = (pkg) => {
+    if (window.confirm(`Are you sure you want to delete ${pkg.name}?`)) {
+      deleteMutation.mutate(pkg._id || pkg.id);
+    }
+  };
+
+  const handleExport = () => {
+    exportToCSV(packages, "Packages_Report", visibleKeys);
+  };
+
+  // Dynamic Columns Configuration
+  const dynamicColumns = useMemo(() => {
+    const cols = [];
+
+    Object.keys(MASTER_COLUMN_CONFIGS).forEach((key) => {
+      if (!visibleKeys.includes(key)) return;
+
+      const config = { ...MASTER_COLUMN_CONFIGS[key] };
+
+      if (key === "pricing") {
+        config.render = (row) => <span>{row.pricing?.type || "N/A"}</span>;
+      } else if (key === "services") {
+        config.render = (row) => <span>{row.services?.length || 0} Services</span>;
+      } else if (key === "isActive") {
+        config.render = (row) => (
+          <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
+            {row.isActive ? "Active" : "Inactive"}
+          </span>
+        );
+      } else if (key === "name") {
+        config.render = (row) => (
+          <span
+            className={styles.clickableName}
+            onClick={() => navigate(`/packages/${row._id || row.id}`)}
+          >
+            {row.name}
+          </span>
+        );
+      }
+      cols.push(config);
+    });
+
+    // Actions Column
+    cols.push({
+      header: "ACTIONS",
+      key: "actions",
+      render: (row) => (
+        <div className={styles.actionGroup}>
+          <button
+            className={styles.iconBtn}
+            onClick={() => navigate(`/packages/${row._id || row.id}`)}
+          >
+            <Pencil size={18} color="#1089CB" />
+          </button>
+          <button
+            className={styles.iconBtn}
+            onClick={() => statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive })}
+          >
+            {row.isActive ? (
+              <Trash2 size={20} color="#EE5D50" />
+            ) : (
+              <UserCheck size={20} color="#1089CB" />
+            )}
+          </button>
+        </div>
+      )
+    });
+
+    return cols;
+  }, [visibleKeys, navigate]);
+
+  const filteredData = packages; // Search handled by API query
+
+  return (
+    <div className={styles.container}>
+      {isLoading && <Loader fullPage={true} text="Loading Packages..." />}
+
+      <div className={styles.tableCard}>
+        <div className={styles.tableHeaderSection}>
+          <h2 className={styles.tableTitle}>Package Listings</h2>
+
+          <div className={styles.rightActions}>
+            <div className={styles.searchContainer}>
+              <Search
+                size={16}
+                color="#707EAE"
+                style={{ position: "absolute", left: "10px", zIndex: 1 }}
+              />
+              <input
+                type="text"
+                placeholder="Search packages..."
+                className={styles.searchInput}
+                style={{ paddingLeft: "35px" }}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            {/* Filter */}
+            <div className={styles.relative}>
+              <button className={styles.ghostBtn} onClick={() => setShowFilters(!showFilters)}>
+                <Filter size={16} /> Filter
+                {searchTerm && <span className={styles.activeFilterDot}></span>}
+              </button>
+              {showFilters && (
+                <>
+                  <div className={styles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                  <div className={styles.filterPopup}>
+                    <div className={styles.popupHeader}>
+                      <span>Filter Options</span>
+                      <X size={14} className={styles.cursorPointer} onClick={() => setShowFilters(false)} />
+                    </div>
+                    <div className={styles.popupBody}>
+                      <div className={styles.filterGroup}>
+                        <label className={styles.filterLabel}>Status</label>
+                        <select
+                          className={styles.filterSelect}
+                          value={activeFilter}
+                          onChange={(e) => setActiveFilter(e.target.value)}
+                        >
+                          <option value="">All Packages</option>
+                          <option value="true">Active Only</option>
+                          <option value="false">Inactive Only</option>
+                        </select>
+                      </div>
+                      <button
+                        className={styles.resetFilterBtn}
+                        onClick={() => {
+                          setActiveFilter("");
+                          setSearchTerm("");
+                        }}
+                      >
+                        Reset All
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Export */}
+            <button className={styles.ghostBtn} onClick={handleExport}>
+              <Download size={16} /> Export
+            </button>
+
+            {/* Settings / Column Manager */}
+            <div className={styles.columnManagerWrapper}>
+              <button className={styles.ghostBtn} onClick={() => setShowColManager(!showColManager)}>
+                <Settings2 size={16} /> Settings
+              </button>
+              {showColManager && (
+                <>
+                  <div className={styles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                  <div className={styles.colDropdown}>
+                    <div className={styles.dropdownHeader}>
+                      <span>Manage Columns</span>
+                      <X size={14} className={styles.cursorPointer} onClick={() => setShowColManager(false)} />
+                    </div>
+                    <div className={styles.optionsList}>
+                      {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                        <label key={key} className={styles.colOption}>
+                          <input
+                            type="checkbox"
+                            checked={visibleKeys.includes(key)}
+                            onChange={() =>
+                              setVisibleKeys((prev) =>
+                                prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+                              )
+                            }
+                          />
+                          {MASTER_COLUMN_CONFIGS[key].header}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Add New Button */}
+            <button className={styles.primaryBtn} onClick={() => setIsAddModalOpen(true)}>
+              + Add Package
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.tabNav}>
+          <span className={styles.activeTab}>All Packages</span>
+        </div>
+
+        <div className={styles.globalTableContainer}>
+          <Table
+            columns={dynamicColumns}
+            data={filteredData}
+            isLoading={isLoading}
+          />
+        </div>
+      </div>
+
+      {isAddModalOpen && (
+        <Modal
+          isOpen={isAddModalOpen}
+          onClose={() => {
+            setIsAddModalOpen(false);
+            setSelectedPkg(null);
+          }}
+          title={selectedPkg ? "Update Package" : "Create New Package"}
+        >
+          <AddPackageModal
+            onClose={() => {
+              setIsAddModalOpen(false);
+              setSelectedPkg(null);
+            }}
+            initialData={selectedPkg}
+            onSubmit={(data) => {
+              if (selectedPkg) {
+                updateMutation.mutate(data);
+              } else {
+                createMutation.mutate(data);
+              }
+            }}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+export default ManagePackage;

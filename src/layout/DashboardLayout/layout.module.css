@@ -29,14 +29,16 @@
 /* --- Content Area Fix --- */
 .content {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   /* Ye padding ensure karti hai ki content header ke niche na dabe */
   /* Agar header height 80px hai, toh ye 80px hi rakho */
   padding-top: 80px; 
   background-color: #fff;
-  padding-left: 25px;
+  padding-left: 10px;
   padding-right: 25px;
-  padding-bottom: 25px;
+  padding-bottom: 0;
   box-sizing: border-box;
 }
 

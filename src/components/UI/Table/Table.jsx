@@ -4,7 +4,6 @@ import styles from "./table.module.css";
 
 const Table = ({ columns, data = [], sortConfig, onSort }) => {
   return (
-    // Is wrapper par overflow-x: auto hoga jo scroll chalayega
     <div className={styles.tableWrapper}>
       <table className={styles.customTable}>
         <thead>

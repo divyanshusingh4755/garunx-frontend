@@ -1,62 +1,110 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
-  SquarePen,
   Trash2,
   UserCheck,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   Filter,
   Download,
-  Plus,
   Settings2,
   X,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { fetchUsers, deactivateUser } from "../../services/userServices";
+import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
+import Loader from "../../components/UI/Loader/Loader";
 import styles from "./users.module.css";
+import { useEffect } from "react";
 
-// Saare possible columns jo response se aa sakte hain
 const MASTER_USER_COLUMNS = {
-  fullName: { header: "User Name", key: "fullName", sortable: true },
-  email: { header: "Email", key: "email", sortable: true },
-  phoneNumber: { header: "Phone", key: "phoneNumber" },
-  createdAt: { header: "Created On", key: "createdAt", sortable: true },
-  role: { header: "Role", key: "role" },
-  isAdmin: { header: "Admin", key: "isAdmin" }, // Admin column added
+  fullName: {
+    header: "User Name",
+    key: "fullName",
+    sortable: true,
+    width: "180px",
+  },
+  email: {
+    header: "Email",
+    key: "email",
+    sortable: true,
+    width: "220px",
+  },
+  phoneNumber: {
+    header: "Phone",
+    key: "phoneNumber",
+    width: "140px",
+  },
+  createdAt: {
+    header: "Created On",
+    key: "createdAt",
+    sortable: true,
+    width: "140px",
+  },
+  role: {
+    header: "Role",
+    key: "role",
+    width: "110px",
+  },
 };
 
 const Users = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
   const [showColManager, setShowColManager] = useState(false);
-  const [sortConfig, setSortConfig] = useState({
-    key: "createdAt",
-    direction: "desc",
-  });
+  const [showFilters, setShowFilters] = useState(false);
 
-  // Default visible columns
   const [visibleKeys, setVisibleKeys] = useState([
     "fullName",
     "email",
     "phoneNumber",
     "createdAt",
-    "isAdmin",
   ]);
+  const [sortConfig, setSortConfig] = useState({
+    key: "createdAt",
+    direction: "desc",
+  });
 
-  const {
-    data: apiResponse,
-    isLoading,
-    isFetching,
-  } = useQuery({
-    queryKey: ["users", page, activeStatus],
+  // Quick Search state
+  const [quickSearch, setQuickSearch] = useState("");
+
+  // tempFilters sirf filter popup ke liye hai
+  const [tempFilters, setTempFilters] = useState({
+    search: "",
+    phoneNumber: "",
+  });
+
+  // appliedFilters wo hai jo API mein jayega
+  const [appliedFilters, setAppliedFilters] = useState({
+    search: "",
+    phoneNumber: "",
+  });
+
+  // --- API Fetch ---
+  const { data: apiResponse, isLoading } = useQuery({
+    queryKey: ["users", page, activeStatus, appliedFilters, sortConfig],
     queryFn: () =>
-      fetchUsers({ page, limit: 10, role: "USER", isComplete: true }),
-    placeholderData: (previousData) => previousData,
+      fetchUsers({
+        page,
+        limit: 10,
+        role: "USER",
+        isComplete: true,
+        search: appliedFilters.search || undefined, // Sirf applied val jayegi
+        phoneNumber: appliedFilters.phoneNumber || undefined,
+        sortBy: sortConfig.key,
+        sortOrder: sortConfig.direction,
+        isActive:
+          activeStatus === "Active"
+            ? true
+            : activeStatus === "Inactive"
+              ? false
+              : undefined,
+      }),
+    keepPreviousData: true,
   });
 
   const mutation = useMutation({
@@ -64,55 +112,87 @@ const Users = () => {
     onSuccess: () => queryClient.invalidateQueries(["users"]),
   });
 
-  const formatDate = (dateStr) => {
+  // --- Optimized Helpers ---
+  const formatDate = useCallback((dateStr) => {
     if (!dateStr) return "—";
     const d = new Date(dateStr?.$date || dateStr);
     return isNaN(d)
       ? "—"
       : d.toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        });
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+  }, []);
+
+  const handleUserClick = useCallback(
+    (id) => {
+      navigate(`/users/${id}`);
+    },
+    [navigate],
+  );
+
+  const handleApplyFilters = () => {
+    setAppliedFilters(tempFilters);
+    if (quickSearch !== tempFilters.search) {
+      setQuickSearch(tempFilters.search);
+    }
+    setPage(1);
+    setShowFilters(false);
   };
 
-  // Dynamic Column Logic
+  const handleResetFilters = () => {
+    const reset = { search: "", phoneNumber: "" };
+    setTempFilters(reset);
+    setAppliedFilters(reset);
+    setQuickSearch("");
+    setPage(1);
+    setShowFilters(false);
+  };
+
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      setAppliedFilters((prev) => {
+        if (prev.search === quickSearch) return prev;
+        return { ...prev, search: quickSearch };
+      });
+      setTempFilters((prev) => {
+        if (prev.search === quickSearch) return prev;
+        return { ...prev, search: quickSearch };
+      });
+      setPage(1); // Search badalne par page 1 par reset karein
+    }, 800); // 800ms wait after typing stops
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [quickSearch]);
   const columns = useMemo(() => {
     const cols = [
       {
-        header: "Select",
+        // header: "Select",
         render: () => <input type="checkbox" className={styles.tableCheck} />,
         width: "40px",
       },
     ];
 
-    visibleKeys.forEach((key) => {
-      const config = { ...MASTER_USER_COLUMNS[key] };
+    Object.keys(MASTER_USER_COLUMNS).forEach((key) => {
+      if (!visibleKeys.includes(key)) return; // Skip if not visible
 
+      const config = { ...MASTER_USER_COLUMNS[key] };
       if (key === "fullName") {
         config.render = (row) => (
-          <div className={styles.userCell}>
-            <span
-              className={styles.clickableName}
-              onClick={() => navigate(`/users/${row._id?.$oid || row._id}`)}
-            >
-              {row.fullName || "Guest User"}
-            </span>
-          </div>
+          <span
+            className={styles.clickableName}
+            onClick={() => handleUserClick(row._id?.$oid || row._id)}
+          >
+            {row.fullName || "Guest User"}
+          </span>
         );
       } else if (key === "createdAt") {
         config.render = (row) => formatDate(row.createdAt);
-      } else if (key === "isAdmin") {
-        config.render = (row) => (
-          <span className={row.isAdmin ? styles.adminBadge : styles.userBadge}>
-            {row.isAdmin ? "Yes" : "No"}
-          </span>
-        );
       }
       cols.push(config);
     });
 
-    // Static Status & Actions Columns
     cols.push(
       {
         header: "Status",
@@ -130,9 +210,6 @@ const Users = () => {
         header: "Actions",
         render: (row) => (
           <div className={styles.actionGroup}>
-            {/* <button className={styles.editBtn} style={{ cursor: "default" }}>
-              <SquarePen size={20} />
-            </button> */}
             <button
               className={styles.deleteBtn}
               onClick={() =>
@@ -153,50 +230,124 @@ const Users = () => {
       },
     );
     return cols;
-  }, [visibleKeys, navigate, mutation]);
+  }, [visibleKeys, mutation, handleUserClick, formatDate]);
 
   const rawData = apiResponse?.data || [];
-  const sortedUsers = useMemo(() => {
-    return [...rawData].sort((a, b) => {
-      let aV =
-        sortConfig.key === "createdAt"
-          ? a.createdAt?.$date || a.createdAt
-          : a[sortConfig.key];
-      let bV =
-        sortConfig.key === "createdAt"
-          ? b.createdAt?.$date || b.createdAt
-          : b[sortConfig.key];
-      if (!aV) return 1;
-      if (!bV) return -1;
-      return sortConfig.direction === "asc"
-        ? aV > bV
-          ? 1
-          : -1
-        : aV < bV
-          ? 1
-          : -1;
-    });
-  }, [rawData, sortConfig]);
 
   return (
     <div className={styles.pageContainer}>
-      {(isLoading || isFetching) && (
-        <div className={styles.fullLoader}>
-          <Loader2 className={styles.spin} size={40} />
-        </div>
-      )}
+      {isLoading && <Loader fullPage={true} text="Loading Users..." />}
 
       <div className={styles.header}>
         <h1 className={styles.title}>Users</h1>
+
         <div className={styles.actions}>
-          <button className={styles.secondaryBtn}>
-            <Filter size={12} /> Filter
-          </button>
-          <button className={styles.secondaryBtn}>
+          {/* QUICK SEARCH */}
+          <div className={styles.searchWrapper}>
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={styles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  setPage(1);
+                }
+              }}
+            />
+          </div>
+
+          {/* FILTER POPUP */}
+          <div className={styles.columnManagerContainer}>
+            <button
+              className={styles.secondaryBtn}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <Filter size={12} /> Filter
+              {(appliedFilters.search || appliedFilters.phoneNumber) && (
+                <div className={styles.activeFilterDot} />
+              )}
+            </button>
+
+            {showFilters && (
+              <>
+                <div
+                  style={{
+                    position: "fixed",
+                    inset: 0,
+                    zIndex: 9998,
+                    background: "transparent",
+                  }}
+                  onClick={() => setShowFilters(false)}
+                />
+                <div className={styles.filterPopup}>
+                  <div className={styles.popupHeader}>
+                    <span>Filter Users</span>
+                    <X
+                      size={14}
+                      className={styles.cursorPointer}
+                      onClick={() => setShowFilters(false)}
+                    />
+                  </div>
+
+                  <div className={styles.popupBody}>
+                    <div className={styles.inputBox}>
+                      <label>Search (Name/Email)</label>
+                      <input
+                        placeholder="e.g. Abhay"
+                        value={tempFilters.search}
+                        onChange={(e) =>
+                          setTempFilters({
+                            ...tempFilters,
+                            search: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className={styles.inputBox}>
+                      <label>Phone Number</label>
+                      <input
+                        placeholder="e.g. 9595xxxxxx"
+                        value={tempFilters.phoneNumber}
+                        onChange={(e) =>
+                          setTempFilters({
+                            ...tempFilters,
+                            phoneNumber: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.popupFooter}>
+                    <button
+                      onClick={handleResetFilters}
+                      className={styles.resetBtn}
+                    >
+                      Reset
+                    </button>
+                    <button
+                      onClick={handleApplyFilters}
+                      className={styles.applyBtn}
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button
+            className={styles.secondaryBtn}
+            onClick={() => exportToCSV(rawData, "Coordinators", visibleKeys)} // 👈 visibleKeys yahan pass kar di
+          >
             <Download size={12} /> Export
           </button>
 
-          {/* Settings / Column Manager */}
           <div className={styles.columnManagerContainer}>
             <button
               className={styles.secondaryBtn}
@@ -204,41 +355,51 @@ const Users = () => {
             >
               <Settings2 size={12} /> Settings
             </button>
+
             {showColManager && (
-              <div className={styles.colDropdown}>
-                <div className={styles.dropdownHeader}>
-                  <span>Manage Columns</span>
-                  <X
-                    size={14}
-                    className={styles.closeIcon}
-                    onClick={() => setShowColManager(false)}
-                  />
+              <>
+                {/* Invisible Overlay for Outside Click */}
+                <div
+                  style={{
+                    position: "fixed",
+                    inset: 0,
+                    zIndex: 9998,
+                    background: "transparent",
+                  }}
+                  onClick={() => setShowColManager(false)}
+                />
+
+                <div className={styles.colDropdown}>
+                  <div className={styles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={14}
+                      className={styles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={styles.optionsList}>
+                    {Object.keys(MASTER_USER_COLUMNS).map((key) => (
+                      <label key={key} className={styles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key],
+                            )
+                          }
+                        />
+                        {MASTER_USER_COLUMNS[key].header}
+                      </label>
+                    ))}
+                  </div>
                 </div>
-                <div className={styles.optionsList}>
-                  {Object.keys(MASTER_USER_COLUMNS).map((key) => (
-                    <label key={key} className={styles.colOption}>
-                      <input
-                        type="checkbox"
-                        checked={visibleKeys.includes(key)}
-                        onChange={() =>
-                          setVisibleKeys((prev) =>
-                            prev.includes(key)
-                              ? prev.filter((k) => k !== key)
-                              : [...prev, key],
-                          )
-                        }
-                      />
-                      {MASTER_USER_COLUMNS[key].header}
-                    </label>
-                  ))}
-                </div>
-              </div>
+              </>
             )}
           </div>
-
-          {/* <button className={styles.primaryBtn}>
-            <Plus size={12} /> Add New User
-          </button> */}
         </div>
       </div>
 
@@ -261,37 +422,43 @@ const Users = () => {
         <div className={styles.responsiveTable}>
           <Table
             columns={columns}
-            data={sortedUsers}
+            data={rawData}
             sortConfig={sortConfig}
             onSort={(key) =>
-              setSortConfig((prev) => ({
+              setSortConfig((p) => ({
                 key,
                 direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                  p.key === key && p.direction === "asc" ? "desc" : "asc",
               }))
             }
           />
         </div>
-
-        <div className={styles.footer}>
-          <span className={styles.entryText}>
-            Showing <b>{sortedUsers.length}</b> users
-          </span>
-          <div className={styles.pagination}>
-            <button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft size={24} />
-            </button>
-            <span className={styles.pageInfo}>
-              Page {page} of {apiResponse?.pagination?.pages || 1}
+        {/* 👇 Sirf tabhi dikhega jab 10 se zyada users honge */}
+        {(apiResponse?.pagination?.totalResults > 10) && (
+          <div className={styles.footer}>
+            <span className={styles.entryText}>
+              Showing <b>{rawData.length}</b> users
             </span>
-            <button
-              disabled={page >= (apiResponse?.pagination?.pages || 1)}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              <ChevronRight size={24} />
-            </button>
+            <div className={styles.pagination}>
+              <button
+                disabled={page === 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <span className={styles.pageInfo}>
+                Page <b>{page}</b> of{" "}
+                <b>{apiResponse?.pagination?.pages || 1}</b>
+              </span>
+              <button
+                disabled={page >= (apiResponse?.pagination?.pages || 1)}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                <ChevronRight size={20} />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -68,3 +68,27 @@ export const resetPassword = async (payload) => {
     throw error.response?.data || { message: "Failed to reset password" };
   }
 };
+// 5. Upload Multiple Images
+export const uploadMultipleImages = async (files) => {
+  const tid = toast.loading("Uploading multiple images...");
+  const formData = new FormData();
+  // If 'files' is an array-like object (e.g., from an input) or an array
+  Array.from(files).forEach((file) => {
+    formData.append("images", file);
+  });
+
+  try {
+    const response = await axiosInstance.post(
+      AUTH_ENDPOINTS.UPLOAD_MULTIPLE,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+    toast.success("Images uploaded successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Multiple image upload failed"), { id: tid });
+    throw error;
+  }
+};

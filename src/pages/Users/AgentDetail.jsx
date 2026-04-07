@@ -7,10 +7,8 @@ import {
   verifyUserDocuments,
 } from "../../services/userServices";
 import {
-  Pencil,
   ChevronUp,
   ChevronDown,
-  Loader2,
   UserCheck,
   Eye,
   Landmark,
@@ -20,6 +18,7 @@ import {
   AlertCircle,
   X,
 } from "lucide-react";
+import Loader from "../../components/UI/Loader/Loader";
 import styles from "./agentDetail.module.css";
 
 const AgentDetail = () => {
@@ -73,7 +72,14 @@ const AgentDetail = () => {
 
   // --- Handlers ---
   const handleApproveKYC = () => {
-    // Single point for KYC approval
+    // Check if documents exist before approving
+    const hasAadhar = userData?.documentVerification?.aadharCard;
+    const hasPan = userData?.documentVerification?.panCard;
+
+    if (!hasAadhar || !hasPan) {
+      return alert("Cannot approve! Documents are missing.");
+    }
+
     verifyMutation.mutate({ userId: id, type: "document", status: "APPROVED" });
   };
 
@@ -87,12 +93,7 @@ const AgentDetail = () => {
     });
   };
 
-  if (isLoading)
-    return (
-      <div className={styles.centerBox}>
-        <Loader2 className={styles.spin} size={40} />
-      </div>
-    );
+  if (isLoading) return <Loader fullPage={true} text="Loading Agent Details..." />;
   if (isError)
     return (
       <div className={styles.centerBox}>
@@ -102,6 +103,34 @@ const AgentDetail = () => {
     );
 
   const labelType = isCoordinatorPath ? "Coordinator" : "Agent";
+
+  const renderDocument = (url, label) => {
+    const isValidUrl =
+      url && (url.startsWith("http") || url.startsWith("data:image"));
+
+    if (isValidUrl) {
+      return (
+        <div className={styles.imageBox}>
+          <img src={url} alt={label} />
+          <div
+            className={styles.imageOverlay}
+            onClick={() => window.open(url, "_blank")}
+          >
+            <Eye size={20} />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className={styles.noDocPlaceholder}>
+        <div className={styles.placeholderIcon}>
+          <FileCheck size={32} strokeWidth={1.5} />
+        </div>
+        <span>{label} Not Uploaded</span>
+      </div>
+    );
+  };
 
   return (
     <div className={styles.container}>
@@ -132,8 +161,15 @@ const AgentDetail = () => {
             {/* Header Approve/Reject for KYC */}
             <button
               className={styles.approveBtn}
-              style={{ background: "#fff" }}
+              style={{
+                background: "#fff",
+                opacity: !userData?.documentVerification?.aadharCard ? 0.5 : 1,
+                cursor: !userData?.documentVerification?.aadharCard
+                  ? "not-allowed"
+                  : "pointer",
+              }}
               onClick={handleApproveKYC}
+              disabled={!userData?.documentVerification?.aadharCard} // Agar Aadhar nahi hai toh disable
             >
               <CheckCircle size={14} /> Approve KYC
             </button>
@@ -157,10 +193,10 @@ const AgentDetail = () => {
           )}
         </div>
         <div className={styles.summaryInfo}>
-          <h2>{userData?.fullName || "N/A"}</h2>
-          <p>
+          <h3>{userData?.fullName || "N/A"}</h3>
+          {/* <p>
             {labelType} ID: <strong>{userData?._id}</strong>
-          </p>
+          </p> */}
           <p>
             Status:{" "}
             <span
@@ -201,21 +237,18 @@ const AgentDetail = () => {
                     <label>Full Name</label>
                     <div className={styles.editableField}>
                       <span>{userData?.fullName}</span>
-                      <Pencil size={14} />
                     </div>
                   </div>
                   <div className={styles.field}>
                     <label>Email</label>
                     <div className={styles.editableField}>
                       <span>{userData?.email}</span>
-                      <Pencil size={14} />
                     </div>
                   </div>
                   <div className={styles.field}>
                     <label>Phone</label>
                     <div className={styles.editableField}>
                       <span>{userData?.phoneNumber}</span>
-                      <Pencil size={14} />
                     </div>
                   </div>
                 </div>
@@ -242,7 +275,7 @@ const AgentDetail = () => {
               </div>
             </div>
 
-            {/* 2. KYC Section */}
+            {/* 2. KYC Section - Updated */}
             <div className={styles.sectionCard}>
               <div
                 className={styles.sectionHeader}
@@ -257,49 +290,29 @@ const AgentDetail = () => {
                   <ChevronDown size={20} />
                 )}
               </div>
+
               {openSections.kyc && (
                 <div className={styles.kycGrid}>
                   <div className={styles.docCard}>
                     <p>Aadhar Card</p>
-                    <div className={styles.imageBox}>
-                      <img
-                        src={userData?.documentVerification?.aadharCard}
-                        alt="Aadhar"
-                      />
-                      <div
-                        className={styles.imageOverlay}
-                        onClick={() =>
-                          window.open(
-                            userData?.documentVerification?.aadharCard,
-                          )
-                        }
-                      >
-                        <Eye size={20} />
-                      </div>
-                    </div>
+                    {renderDocument(
+                      userData?.documentVerification?.aadharCard,
+                      "Aadhar",
+                    )}
                   </div>
                   <div className={styles.docCard}>
                     <p>PAN Card</p>
-                    <div className={styles.imageBox}>
-                      <img
-                        src={userData?.documentVerification?.panCard}
-                        alt="PAN"
-                      />
-                      <div
-                        className={styles.imageOverlay}
-                        onClick={() =>
-                          window.open(userData?.documentVerification?.panCard)
-                        }
-                      >
-                        <Eye size={20} />
-                      </div>
-                    </div>
+                    {renderDocument(
+                      userData?.documentVerification?.panCard,
+                      "PAN",
+                    )}
                   </div>
                 </div>
               )}
             </div>
 
             {/* 3. Bank Section */}
+            {/* 3. Bank Account Details Section */}
             <div className={styles.sectionCard}>
               <div
                 className={styles.sectionHeader}
@@ -316,20 +329,24 @@ const AgentDetail = () => {
                   <ChevronDown size={20} />
                 )}
               </div>
+
               {openSections.bank && (
                 <div className={styles.sectionBody}>
+                  {/* Bank Info Grid */}
                   <div className={styles.detailsGrid}>
                     <div className={styles.column}>
                       <div className={styles.field}>
                         <label>Bank Name</label>
                         <strong>
-                          {userData?.bankDocumentVerification?.bankName}
+                          {userData?.bankDocumentVerification?.bankName ||
+                            "N/A"}
                         </strong>
                       </div>
                       <div className={styles.field}>
                         <label>Account Number</label>
                         <strong>
-                          {userData?.bankDocumentVerification?.accountNumber}
+                          {userData?.bankDocumentVerification?.accountNumber ||
+                            "N/A"}
                         </strong>
                       </div>
                     </div>
@@ -337,34 +354,33 @@ const AgentDetail = () => {
                       <div className={styles.field}>
                         <label>IFSC Code</label>
                         <strong>
-                          {userData?.bankDocumentVerification?.ifscCode}
+                          {userData?.bankDocumentVerification?.ifscCode ||
+                            "N/A"}
                         </strong>
                       </div>
                       <div className={styles.field}>
                         <label>Account Holder</label>
                         <strong>
-                          {userData?.bankDocumentVerification?.accountName}
+                          {userData?.bankDocumentVerification?.accountName ||
+                            "N/A"}
                         </strong>
                       </div>
                     </div>
                   </div>
+
+                  {/* Passbook Image / Placeholder */}
                   <div
-                    className={styles.imageBox}
-                    style={{ maxWidth: "400px", marginTop: "15px" }}
+                    className={styles.bankDocWrapper}
+                    style={{ marginTop: "20px" }}
                   >
-                    <img
-                      src={userData?.bankDocumentVerification?.bankPassbook}
-                      alt="Passbook"
-                    />
-                    <div
-                      className={styles.imageOverlay}
-                      onClick={() =>
-                        window.open(
-                          userData?.bankDocumentVerification?.bankPassbook,
-                        )
-                      }
-                    >
-                      <Eye size={20} />
+                    <p className={styles.subLabel}>
+                      Passbook / Cancelled Cheque
+                    </p>
+                    <div style={{ maxWidth: "450px" }}>
+                      {renderDocument(
+                        userData?.bankDocumentVerification?.bankPassbook,
+                        "Bank Document",
+                      )}
                     </div>
                   </div>
                 </div>

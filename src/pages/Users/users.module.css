@@ -1,51 +1,86 @@
 /* --- Base Container & Header --- */
-.pageContainer { 
-  padding: 0.5rem 0.5rem; 
-  min-height: 100vh; 
-  position: relative; 
+.pageContainer {
+  display: flex;
+  padding: 20px;
+  flex-direction: column;
+  flex: 1;
+  min-height: 100%;
+  overflow: visible;
+  position: relative;
 }
 
-.header { 
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
+.card {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  flex: 1;
+  /* Pushes to bottom */
+  min-height: 500px;
+  /* Base height for small lists */
+  padding-bottom: 60px;
+  /* Footer (Pagination) ke liye space */
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  margin-top: 20px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   padding: 0px 10px;
-  margin-bottom: 0.5rem; 
-  flex-wrap: wrap; /* Mobile responsive fix */
+  flex-wrap: wrap;
   gap: 15px;
 }
 
-.title { font-size: 26px; font-weight: 600; color: #1b2559; margin: 0; }
+.title {
+  font-size: 26px;
+  font-weight: 600;
+  color: #1b2559;
+  margin: 0;
+}
 
-.actions { 
-  display: flex; 
-  gap: 12px; 
-  flex-wrap: wrap; /* Buttons wrap honge mobile par */
+.actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 /* --- Buttons --- */
-.primaryBtn, .secondaryBtn { 
-  background: #fff; 
-  border: 1px solid #e0e5f2; 
-  padding: 8px 12px; 
-  border-radius: 8px; 
-  font-weight: 400; 
-  cursor: pointer; 
-  display: flex; 
-  align-items: center; 
-  gap: 8px; 
+.primaryBtn,
+.secondaryBtn {
+  background: #fff;
+  border: 1px solid #e0e5f2;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   white-space: nowrap;
 }
 
-.primaryBtn { color: #2b3674; }
-.secondaryBtn { color: #6a6e87; }
+.primaryBtn {
+  color: #2b3674;
+}
 
-/* --- NAYA: Column Manager / Settings Dropdown --- */
-.columnManagerContainer {
+.secondaryBtn {
+  color: #6a6e87;
   position: relative;
 }
 
+/* --- Popups (Filter & Settings) --- */
+.columnManagerContainer {
+  position: relative;
+  display: inline-block;
+}
+
+.filterPopup,
 .colDropdown {
   position: absolute;
   top: 45px;
@@ -54,19 +89,80 @@
   border: 1px solid #e0e5f2;
   border-radius: 12px;
   padding: 15px;
-  z-index: 1000;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+  z-index: 9999;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  width: 280px;
+}
+
+.colDropdown {
   width: 180px;
 }
 
+.popupHeader,
 .dropdownHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  font-size: 12px;
   font-weight: 700;
   color: #1b2559;
+  margin-bottom: 15px;
+  font-size: 14px;
+}
+
+.popupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inputBox label {
+  display: block;
+  font-size: 12px;
+  color: #707eae;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.inputBox input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #d1d9e6;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.inputBox input:focus {
+  border-color: #4318ff;
+}
+
+.popupFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 15px;
+  border-top: 1px solid #f4f7fe;
+  padding-top: 10px;
+}
+
+.resetBtn {
+  border: none;
+  background: none;
+  color: #ee5d50;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.applyBtn {
+  background: #0E87C9;
+  color: white;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
 }
 
 .optionsList {
@@ -84,80 +180,251 @@
   color: #2b3674;
 }
 
-/* --- Tabs (Added Scroll for Mobile) --- */
-.tabs { 
-  display: flex; 
-  gap: 25px; 
-  padding: 15px 15px; 
-  border-bottom: 1px solid #f4f7fe; 
-  overflow-x: auto; /* Mobile scroll */
+.activeFilterDot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  background: #4318ff;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+
+/* --- Tabs --- */
+.tabs {
+  display: flex;
+  gap: 25px;
+  padding: 8px 15px;
+  border-bottom: 1px solid #f4f7fe;
+  overflow-x: auto;
   white-space: nowrap;
 }
 
-.tab, .tabActive { background: none; border: none; font-weight: 400; font-size: 14px; cursor: pointer; padding-bottom: 10px; }
-.tab { color: #000000; }
-.tabActive { color: #4318ff; border-bottom: 3px solid #4318ff; }
+.tab,
+.tabActive {
+  background: none;
+  border: none;
+  font-weight: 400;
+  font-size: 14px;
+  cursor: pointer;
+  padding-bottom: 5px;
+}
 
-/* --- Table Slide Logic --- */
+.tab {
+  color: #000000;
+}
+
+.tabActive {
+  color: #000;
+  border-bottom: 3px solid #000;
+}
+
+/* --- Table & Cells --- */
 .responsiveTable {
   width: 100%;
+  flex: 1;
+  /* Table bachi hui space legi */
   overflow-x: auto;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-/* --- Table Elements --- */
-.userCell { display: flex; align-items: center; gap: 12px; }
-.clickableName { font-size: 14px; font-weight: 400; color: #000; cursor: pointer; }
-.clickableName:hover { color: #4318ff; text-decoration: underline; }
-
-.statusActive, .statusInactive { color: #000; padding: 6px 15px; font-size: 14px; font-weight: 400; }
-
-.actionGroup { display: flex; gap: 10px; }
-.editBtn, .deleteBtn { background: #fff; color:#015F9D; border: none; padding: 8px; border-radius: 10px; display: flex; align-items: center; cursor: pointer; }
-
-/* --- Footer & Pagination --- */
-.footer { 
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
-  padding: 20px 25px; 
-  border-top: 1px solid #f4f7fe; 
-  flex-wrap: wrap;
-  gap: 15px;
+.clickableName {
+  font-size: 14px;
+  font-weight: 400;
+  color: #000;
+  cursor: pointer;
 }
 
-.entryText { color: #000; font-size: 14px; font-weight: 400; }
-.pagination { display: flex; align-items: center; gap: 10px; }
-.pageInfo { font-size: 12px; font-weight: 400; color: #2b3674; min-width: 100px; text-align: center; }
+.clickableName:hover {
+  color: #4318ff;
+  text-decoration: underline;
+}
+
+.statusActive,
+.statusInactive {
+  color: #000;
+  padding: 6px 1px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.actionGroup {
+  display: flex;
+  gap: 10px;
+}
+
+.deleteBtn {
+  background: #fff;
+  border: none;
+  padding: 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+/* --- Search --- */
+.searchWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchInput {
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 14px;
+  width: 200px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.searchInput:focus {
+  border-color: #015F9D;
+  width: 200px;
+  box-shadow: 0 0 0 2px rgba(1, 95, 157, 0.1);
+}
+
+/* --- Footer & Pagination (Fixed to Bottom) --- */
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  height: 60px;
+  border-top: 1px solid #f4f7fe;
+  background: #ffffff;
+  position: absolute;
+  /* Card ke bottom par lock */
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.entryText {
+  font-size: 14px;
+  color: #707eae;
+}
+
+.entryText b {
+  color: #2b3674;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pageInfo {
+  font-size: 13px;
+  color: #2b3674;
+  font-weight: 600;
+  text-align: center;
+  min-width: 100px;
+}
+
+.pageInfo b {
+  color: #4318ff;
+}
+
+.pagination button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #64748b;
+  padding: 0;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #4318ff;
+  color: #4318ff;
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
 /* --- Loader --- */
-.fullLoader { position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; justify-content: center; align-items: center; z-index: 100; }
-.spin { animation: spin 1s linear infinite; color: #4318ff; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.fullLoader {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10000;
+}
 
-/* --- NAYA: Mobile Specific Adjustments --- */
+.spin {
+  animation: spin 1s linear infinite;
+  color: #4318ff;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Mobile Responsive --- */
 @media (max-width: 600px) {
   .header {
     flex-direction: column;
     align-items: flex-start;
-  }
-  
-  .actions {
-    width: 100%;
-    justify-content: space-between;
+    padding: 10px;
   }
 
-  .primaryBtn, .secondaryBtn {
-    flex: 1; /* Buttons screen width share karenge */
+  .actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px 8px;
+  }
+
+  .primaryBtn,
+  .secondaryBtn {
+    flex: 1 1 auto;
+    min-width: calc(45% - 5px);
     justify-content: center;
-    padding: 8px 5px;
     font-size: 12px;
   }
-  
-  .title { font-size: 22px; }
-  
+
+  .filterPopup {
+    width: 90vw;
+    right: -5px;
+  }
+
+  .card {
+    padding-bottom: 100px;
+  }
+
   .footer {
+    height: auto;
+    padding: 15px 10px;
     flex-direction: column;
-    text-align: center;
+    gap: 10px;
+  }
+
+  .pagination {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .entryText {
+    order: 2;
+    font-size: 12px;
   }
 }

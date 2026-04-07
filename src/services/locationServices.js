@@ -47,10 +47,12 @@ export const createLocation = async (locationData) => {
 };
 
 // 3. Get All Locations (No toast loading here because it's usually called on page load)
-export const fetchLocations = async () => {
-  console.group("📡 [API Call]: Fetch All Locations");
+export const fetchLocations = async (filters = {}) => {
+  console.group("📡 [API Call]: Fetch Filtered Locations");
   try {
-    const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_LOCATIONS);
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_LOCATIONS, {
+      params: filters, // axios auto-converts this to ?searchTerm=abc&cityFilter=xyz
+    });
     console.log("✅ [Fetch Success]:", response.data);
     return response.data;
   } catch (error) {
@@ -110,5 +112,135 @@ export const removeLocation = async (id) => {
     throw error;
   } finally {
     console.groupEnd();
+  }
+};
+
+// 6. Create City/State (As per your requirement)
+export const createCity = async (cityData) => {
+  const tid = toast.loading("Creating new city/state...");
+  try {
+    const response = await axiosInstance.post(
+      API_ENDPOINTS.CREATE_CITY,
+      cityData,
+    );
+    toast.success("City/State created successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to create city"), { id: tid });
+    throw error;
+  }
+};
+
+// 7. Get All Cities (Agar aapko locations se alag city ki list chahiye)
+export const fetchAllCities = async (params = {}) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_CITY, {
+      params,
+    });
+    // Backend response format ke hisab se adjust karein (e.g., response.data.data ya response.data)
+    const result = response.data?.data || response.data;
+    return Array.isArray(result) ? result : (result?.data || []);
+  } catch (error) {
+    console.error("Fetch Cities Error:", error);
+    toast.error("Failed to fetch cities list");
+    throw error;
+  }
+};
+
+// Update City
+export const updateCity = async (id, data) => {
+  const tid = toast.loading("Updating city details...");
+  try {
+    const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_CITY(id),
+      restOfData,
+    );
+    toast.success("City updated successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Update failed"), { id: tid });
+    throw error;
+  }
+};
+
+// Delete City
+export const removeCity = async (id) => {
+  const tid = toast.loading("Removing city...");
+  try {
+    // ⚠️ PATCH method for deletion as per state logic
+    const response = await axiosInstance.patch(API_ENDPOINTS.DELETE_CITY(id), {
+      status: false,
+    });
+    toast.success("City removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to delete city");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+// locationServices.js
+export const createState = async (stateData) => {
+  const tid = toast.loading("Creating new state...");
+  try {
+    const response = await axiosInstance.post(
+      API_ENDPOINTS.CREATE_STATE,
+      stateData,
+    );
+    toast.success("State created successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to create state"), { id: tid });
+    console.error("State Creation Error:", error.response?.data);
+    throw error;
+  }
+};
+// 4. Get All States
+export const fetchAllStates = async (params = {}) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_STATE, {
+      params,
+    });
+    const result = response.data?.data || response.data;
+    return Array.isArray(result) ? result : (result?.data || []);
+  } catch (error) {
+    console.error("Fetch States Error:", error);
+    toast.error("Failed to fetch states list");
+    throw error;
+  }
+};
+
+// Update State
+export const updateState = async (id, data) => {
+  const tid = toast.loading("Updating state details...");
+  try {
+    const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_STATE(id),
+      restOfData,
+    );
+    toast.success("State updated successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Update failed"), { id: tid });
+    throw error;
+  }
+};
+
+// Delete State
+export const removeState = async (id) => {
+  const tid = toast.loading("Removing state...");
+  try {
+    // ⚠️ User requested PATCH method for deletion
+    const response = await axiosInstance.patch(API_ENDPOINTS.DELETE_STATE(id), {
+      status: false,
+    });
+    toast.success("State removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to delete state");
+    toast.error(msg, { id: tid });
+    throw error;
   }
 };

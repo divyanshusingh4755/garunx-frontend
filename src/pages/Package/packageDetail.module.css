@@ -1,0 +1,296 @@
+.container {
+  padding: 20px;
+  background-color: #fff;
+  min-height: 100vh;
+}
+
+.backBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: #707EAE;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: 25px;
+  transition: 0.2s;
+}
+
+.backBtn:hover {
+  color: #1B2559;
+}
+
+.tableCard {
+  background: #FFFFFF;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.05);
+  border: 1px solid #E2E8F0;
+  position: relative;
+}
+
+.tableTitle {
+  color: #1B2559;
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+/* Status Badges */
+.statusBadgeActive, .statusBadgeInactive {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 30px;
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.statusBadgeActive {
+  background: #E6FFF1;
+  color: #05CD99;
+  border: 1px solid #05CD99;
+}
+
+.statusBadgeInactive {
+  background: #FFF5F5;
+  color: #EE5D50;
+  border: 1px solid #EE5D50;
+}
+
+/* Grid Layout */
+.detailsGridContainer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 60px;
+  background: #ffffff;
+  padding: 10px 25px;
+  border-radius: 15px;
+  border: 1px solid #e0e5f2;
+}
+
+.detailRow {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important;
+  padding: 6px 0;
+  transition: all 0.2s ease;
+}
+
+.fieldLabel {
+  font-size: 14px;
+  font-weight: 500;
+  color: #707EAE;
+  min-width: 120px;
+}
+
+.fieldValueContainer {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+.displayValueGroup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.fieldDisplayValue {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1b2559;
+  flex: 1;
+}
+
+.inlineEditBtn {
+  background: transparent;
+  border: none;
+  color: #A3AED0;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 6px;
+  transition: 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inlineEditBtn:hover {
+  background: #F4F7FE;
+  color: #1089CB;
+}
+
+/* Edit Controls */
+.editInputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.inlineInput, .inlineSelect, .inlineTextarea {
+  width: 100%;
+  padding: 10px 15px;
+  border: 1px solid #1089CB;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1B2559;
+  outline: none;
+  background: #FFF;
+  box-shadow: 0 0 0 4px rgba(16, 137, 203, 0.05);
+}
+
+.inlineTextarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.editActions {
+  display: flex;
+  gap: 8px;
+}
+
+.saveBtn, .cancelBtn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: 0.2s;
+}
+
+.saveBtn { background: #05CD99; color: white; }
+.saveBtn:hover { background: #04b386; }
+
+.cancelBtn { background: #EE5D50; color: white; }
+.cancelBtn:hover { background: #d65044; }
+
+/* Inclusion Sections */
+.inclusionSection {
+  display: flex;
+  gap: 30px;
+  margin-top: 20px;
+  border-top: 2px dashed #E2E8F0;
+  padding-top: 30px;
+}
+
+.managementBox {
+  flex: 1;
+  background: #F8FAFC;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid #E2E8F0;
+}
+
+.boxHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.boxHeader label {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1B2559;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tabNav {
+  display: flex;
+  gap: 25px;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 10px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #f4f7fe;
+}
+
+.activeTab {
+  color: #000;
+  border-bottom: 1px solid #000;
+  padding-bottom: 10px;
+  font-weight: 400;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.miniSelect {
+  padding: 6px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #FFF;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1089CB;
+  cursor: pointer;
+  outline: none;
+}
+
+.chipGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.detailChip {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  padding: 8px 14px;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1B2559;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+}
+
+.orderBadge {
+  background: #1089CB;
+  color: white;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.removeIcon {
+  color: #A3AED0;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.removeIcon:hover {
+  color: #EE5D50;
+}
+
+.emptyText {
+  font-size: 13px;
+  color: #A3AED0;
+  font-style: italic;
+}
+
+/* Loader */
+.loaderWrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 50vh;
+  color: #1089CB;
+}

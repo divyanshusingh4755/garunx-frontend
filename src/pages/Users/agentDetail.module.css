@@ -7,17 +7,44 @@
 .header { margin-bottom: 20px; }
 .breadcrumb { font-size: 13px; color: #666; margin-bottom: 10px; }
 .backLink { color: #0176d3; cursor: pointer; }
-.headerActions { display: flex; justify-content: space-between; align-items: center; }
+.headerActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px; /* Text aur buttons ke beech safety gap */
+  flex-wrap: wrap; /* 👈 Bahut zaroori: takey buttons niche shift ho sakein */
+  margin-bottom: 20px;
+}
 .pageTitle { font-size: 24px; font-weight: 600; color: #000; margin: 0; }
 
 /* Admin Buttons */
 .adminActionBtns { display: flex; gap: 10px; }
-.approveBtn { background-color:#006B3D !important;color:#fff; border: 1px solid #fff; padding: 8px 16px; border-radius: 4px; font-weight: 400; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-.rejectBtn { background-color:#E03C32;color:#fff; border: 1px solid #fff; padding: 8px 16px; border-radius: 4px; font-weight: 400; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.approveBtn { background: #fff; 
+  border: 1px solid #e0e5f2; 
+  padding: 8px 12px; 
+  border-radius: 8px; 
+  font-weight: 400; 
+  cursor: pointer; 
+  display: flex; 
+  align-items: center; 
+  gap: 8px; 
+  font-size: 14px;
+  white-space: nowrap;}
+.rejectBtn { background: #fff; 
+  border: 1px solid #e0e5f2; 
+  padding: 8px 12px; 
+  border-radius: 8px; 
+  font-weight: 400; 
+  cursor: pointer; 
+  display: flex; 
+  align-items: center; 
+  gap: 8px; 
+  font-size: 14px;
+  white-space: nowrap; }
 
 /* Summary Card */
-.summaryCard { background: #fff; padding: 20px; border-radius: 8px; border: 1px solid #d8dde6; display: flex; align-items: center; gap: 20px; margin-bottom: 20px; }
-.profileCircle { width: 70px; height: 70px; background: #0176d3; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.summaryCard { background: #fff; padding: 5px; border-radius: 8px; border: 1px solid #d8dde6; display: flex; align-items: center; gap: 20px; margin-bottom: 2px; }
+.profileCircle { width: 50px; height: 50px; background: #0176d3; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .profileCircle img { width: 100%; height: 100%; object-fit: cover; }
 .summaryInfo p { margin: 2px 0; font-size: 14px; }
 
@@ -61,3 +88,33 @@
 .statusActive { color: #05cd99; font-weight: 700; }
 .statusInactive { color: #ee5d50; font-weight: 700; }
 .noData { padding: 40px; text-align: center; color: #666; }
+
+@media (max-width: 768px) {
+  .headerActions {
+    flex-direction: column; /* Title upar, buttons niche */
+    align-items: flex-start; /* Sab kuch left se shuru ho */
+    gap: 12px;
+  }
+
+  /* Buttons wala container (rightActions) mobile par poori width le */
+  .headerActions > div:last-child { 
+    width: 100%;
+    display: flex;
+    gap: 10px 8px; /* Row gap 10px, column gap 8px */
+  }
+}
+
+/* Bahut choti screen (480px se niche) */
+@media (max-width: 480px) {
+  .headerActions h1, 
+  .headerActions h2 {
+    font-size: 18px; /* Title thoda chota */
+  }
+
+  .headerActions button {
+    flex: 1 1 calc(50% - 10px); /* Ek line mein 2-2 buttons aayenge */
+    justify-content: center;
+    font-size: 12px;
+    padding: 8px 5px;
+  }
+}

@@ -181,6 +181,16 @@
   background: white;
 }
 
+.inputBox select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
 .inputBox input:focus,
 .inputBox select:focus {
   border-color: #0f88ca;
@@ -467,6 +477,28 @@
   letter-spacing: 0.02em;
 }
 
+.variantDeleteBtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: #ee5d50;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.variantDeleteBtn:hover {
+  background: #fff5f5;
+  transform: scale(1.1);
+}
+
 /* Edit Inputs within variants */
 .variantInput,
 .variantSelect {
@@ -481,6 +513,16 @@
   color: #1b2559;
   outline: none;
   background: #fff;
+}
+
+.variantSelect {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 14px;
+  padding-right: 28px;
+  cursor: pointer;
 }
 
 .variantEditActions {
@@ -517,6 +559,66 @@
   margin-bottom: 4px;
 }
 
+.detailImageContainer {
+  cursor: pointer;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 10px;
+}
+
+.detailImageWrapper {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  background: #f8f9ff;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.detailPreviewImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px;
+}
+
+.detailImageFallback {
+  width: 100%;
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f8f9ff;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  gap: 12px;
+  color: #a3aed0;
+  font-weight: 600;
+}
+
+.imageEditOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.2s ease;
+  font-size: 14px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.detailImageWrapper:hover .imageEditOverlay {
+  opacity: 1;
+}
+
 .productFallbackIcon {
   width: 30px;
   height: 30px;
@@ -530,4 +632,59 @@
   margin-left: 8px;
   margin-top: 4px;
   margin-bottom: 4px;
+}
+
+.addVariantHeaderBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f4f7fe;
+  border: 1px solid #e0e5f2;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1089CB;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.addVariantHeaderBtn:hover {
+  background: #1089CB;
+  color: white;
+  border-color: #1089CB;
+}
+
+.newVariantCard {
+  border: 1px dashed #1089CB !important;
+  background: #f0f7ff !important;
+  grid-column: 1 / -1;
+  margin-bottom: 20px;
+}
+
+.variantFormActions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 15px;
+}
+
+.saveVariantBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #1089CB;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.saveVariantBtn:hover {
+  background: #0d7bb3;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 137, 203, 0.2);
 }

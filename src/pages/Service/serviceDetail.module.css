@@ -146,6 +146,16 @@
   flex: 1;
 }
 
+.inlineSelect {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
 .descriptionValue {
   font-size: 14.5px;
   color: #1b2559;
@@ -313,13 +323,125 @@
 .subservicesStack {
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 20px;
+}
+
+.subSectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding: 0 5px;
+}
+
+.subSectionTitle {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1b2559;
+  margin: 0;
+}
+
+.addNewServiceBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #1089cb;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(16, 137, 203, 0.2);
+}
+
+.addNewServiceBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(16, 137, 203, 0.3);
+  background: #0d7bb8;
+}
+
+.addNewServiceBtn:active {
+  transform: translateY(0);
 }
 
 .subserviceCard {
-  background: transparent;
-  padding-bottom: 30px;
-  border-bottom: 2px solid rgba(0, 0, 0, 0.04);
+  background: #fff;
+  padding: 0; /* Changed from 24px */
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+  margin-bottom: 30px;
+  overflow: hidden;
+}
+
+.subserviceCard:hover {
+  border-color: #1089cb;
+}
+
+.subDetailRowsList {
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px;
+}
+
+.mediaFrameMini {
+  width: 120px;
+  height: 120px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.mediaFrameMini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageEditContainer,
+.imageEditContainerMini {
+  cursor: pointer;
+  display: block;
+}
+
+.imageEditContainer {
+  width: 100%;
+}
+
+.imageOverlayAction,
+.imageOverlayActionMini {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  transition: all 0.2s ease;
+  border-radius: inherit;
+}
+
+.imageOverlayActionMini {
+  font-size: 11px;
+  gap: 4px;
+}
+
+.mediaFrame,
+.mediaFrameMini {
+  position: relative;
+}
+
+.mediaFrame:hover .imageOverlayAction,
+.mediaFrameMini:hover .imageOverlayActionMini {
+  opacity: 1;
 }
 
 .subDetailsGrid {
@@ -499,6 +621,28 @@
 .mapBtnIcon:hover {
   background: #1089cb;
   color: #fff;
+  transform: translateY(-1px);
+}
+
+.mapBtnIconActive {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ee5d50;
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 10px rgba(238, 93, 80, 0.2);
+}
+
+.mapBtnIconActive:hover {
+  background: #d44d42;
+  transform: translateY(-1px);
 }
 
 .mappingArea {
@@ -718,7 +862,7 @@
 }
 
 .mCat {
-  font-size: 10px;
+  font-size: 11px;
   color: #a3aed0;
   font-weight: 600;
 }
@@ -728,7 +872,6 @@
   position: fixed;
   inset: 0;
   background: rgba(27, 37, 89, 0.6);
-  backdrop-filter: blur(4px);
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -1012,6 +1155,7 @@
   display: flex;
   gap: 12px;
   align-items: center;
+  padding: 5px 0;
 }
 
 .productMiniCardMain img {
@@ -1058,10 +1202,12 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  gap: 2px;
+  padding: 2px 0;
 }
 
 .pName {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #1b2559;
   white-space: nowrap;
@@ -1079,6 +1225,82 @@
   color: #a3aed0;
   font-size: 13px;
   font-style: italic;
+  padding: 20px;
+  text-align: center;
+  background: #f8fafc;
+  border-radius: 10px;
+  width: 100%;
+}
+
+.mappedProductsWrapper {
+  margin-top: 24px;
+  padding: 0 20px 20px 20px; /* Added padding to align with subDetailRowsList */
+  border-top: 1px dashed #e0e5f2;
+}
+
+.mappedProductsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #1089cb;
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.mappedHeaderTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mapBtnInline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f4f7fe;
+  color: #1089cb;
+  border: 1px solid #e0e5f2;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.mapBtnInline:hover {
+  background: #eef2ff;
+  border-color: #1089cb;
+  transform: translateY(-1px);
+}
+
+.mapBtnInlineActive {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ee5d50;
+  color: #fff;
+  border: none;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: 0 4px 10px rgba(238, 93, 80, 0.2);
+}
+
+.mapBtnInlineActive:hover {
+  background: #d44d42;
+  transform: translateY(-1px);
 }
 
 .mappingGridExpanded {
@@ -1267,7 +1489,6 @@
   align-items: center;
   justify-content: center;
   z-index: 10;
-  backdrop-filter: blur(2px);
 }
 
 /* Product Vertical Stack Card with Variants */
@@ -1349,4 +1570,95 @@
 .miniVariantItem .vVal {
   color: #2b3674;
   font-weight: 700;
+}
+.inlineCreationForm {
+  background: #fcfdfe;
+  border: 2px dashed #1089cb;
+  padding: 30px;
+  border-radius: 20px;
+  margin-bottom: 30px;
+  animation: fadeInForm 0.3s ease-out;
+}
+
+@keyframes fadeInForm {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.creationHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 25px;
+  color: #1089cb;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.creationHeader h4 {
+  margin: 0;
+}
+
+.pickerTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 30px 0 15px;
+  font-weight: 700;
+  font-size: 13px;
+  color: #1b2559;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.inlineSearch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  padding: 12px 18px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  transition: all 0.2s;
+}
+
+.inlineSearch:focus-within {
+  border-color: #1089cb;
+  box-shadow: 0 0 0 4px rgba(16, 137, 203, 0.1);
+}
+
+.inlineSearch input {
+  border: none !important;
+  outline: none !important;
+  flex: 1;
+  font-size: 14px;
+  background: transparent;
+  color: #1b2559;
+}
+
+.inlineSearch svg {
+  color: #a3aed0;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 15px;
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid #f4f7fe;
+}
+
+.gx-input-read {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #e0e5f2;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #f4f7fe;
+  color: #707eae;
+  cursor: not-allowed;
 }

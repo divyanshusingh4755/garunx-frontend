@@ -115,10 +115,10 @@ const ManageService = () => {
 
   const { data: services, isLoading, isFetching } = useQuery({
     queryKey: ["services", page, appliedFilters],
-    queryFn: () => fetchServices({ 
-      page, 
-      limit: 10, 
-      category: appliedFilters.category || undefined 
+    queryFn: () => fetchServices({
+      page,
+      limit: 10,
+      category: appliedFilters.category || undefined
     }),
     placeholderData: (previousData) => previousData,
   });
@@ -272,7 +272,7 @@ const ManageService = () => {
           <div className={usersStyles.searchWrapper}>
             <input
               type="text"
-              placeholder="Search services..."
+              placeholder="Quick Search..."
               className={usersStyles.searchInput}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

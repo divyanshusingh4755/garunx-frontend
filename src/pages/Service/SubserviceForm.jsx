@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layout, FileText, Hash, Check, X, ArrowRight, Package, ChevronRight } from "lucide-react";
-import { updateSubservice, addSubserviceProducts } from "../../services/serviceServices";
+import { createSubservice, updateSubservice, addSubserviceProducts } from "../../services/serviceServices";
 import { fetchProducts } from "../../services/productServices";
 import styles from "./serviceForm.module.css";
 import { toast } from "react-hot-toast";
@@ -38,19 +38,45 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
 
   const mutation = useMutation({
     mutationFn: async (data) => {
-      const subId = subservice?._id?.$oid || subservice?._id;
-      // Step 1: Update text details
-      await updateSubservice(serviceId, subId, data);
+      let subId = subservice?._id?.$oid || subservice?._id;
+      const isEdit = !!subservice;
       
-      // Step 2: Update product mappings
-      await addSubserviceProducts(serviceId, subId, data.productIds);
+      if (isEdit) {
+        // Step 1: Update text details
+        await updateSubservice(serviceId, subId, data);
+        // Step 2: Update product mappings
+        await addSubserviceProducts(serviceId, subId, data.productIds);
+      } else {
+        // Step 1: Create new subservice
+        const res = await createSubservice(serviceId, {
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          displayOrder: data.displayOrder
+        });
+        
+        // Extract new subId (handle nested response)
+        const newSubRes = res.data?.data || res.data || res;
+        // The API returns the whole service with subservices, typically the new one is at the end
+        if (newSubRes.subServices && Array.isArray(newSubRes.subServices)) {
+           const lastSub = newSubRes.subServices[newSubRes.subServices.length - 1];
+           subId = lastSub?._id?.$oid || lastSub?._id;
+        } else {
+           subId = newSubRes?._id?.$oid || newSubRes?._id;
+        }
+
+        if (subId && data.productIds?.length > 0) {
+          // Step 2: Map products
+          await addSubserviceProducts(serviceId, subId, data.productIds);
+        }
+      }
       
       return true;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["services"]);
       queryClient.invalidateQueries(["serviceDetail", serviceId]);
-      toast.success("Sub-service updated successfully");
+      toast.success(subservice ? "Sub-service updated successfully" : "Sub-service added successfully");
       onClose();
     }
   });
@@ -107,6 +133,8 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
               onChange={handleChange} 
               placeholder="e.g. cctv-installation"
               required
+              disabled={!!subservice}
+              style={subservice ? { background: '#f8fafc', cursor: 'not-allowed' } : {}}
             />
           </div>
 
@@ -163,9 +191,9 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
             Cancel
           </button>
           <button type="submit" className={styles.submitBtn} disabled={mutation.isPending}>
-            {mutation.isPending ? "Updating..." : (
+            {mutation.isPending ? (subservice ? "Updating..." : "Adding...") : (
               <>
-                <Check size={18} /> Update Sub-service
+                <Check size={18} /> {subservice ? "Update Sub-service" : "Add Sub-service"}
               </>
             )}
           </button>

@@ -6,6 +6,13 @@ const handleError = (error, defaultMessage) => {
   return error.response?.data?.message || defaultMessage;
 };
 
+const findId = (obj) => {
+  if (!obj) return null;
+  if (typeof obj === "string") return obj;
+  if (typeof obj === "object" && obj.$oid) return obj.$oid;
+  return obj._id || obj.id;
+};
+
 // 1. Fetch All Packages (with Query Params)
 export const fetchPackages = async (params = {}) => {
   try {
@@ -64,7 +71,10 @@ export const fetchPackageDetail = async (id) => {
     // If there's no single fetch, we get all and find
     const res = await fetchPackages();
     const all = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-    const found = all.find(p => (p._id === id || p.id === id));
+    const found = all.find(p => {
+      const pId = findId(p._id) || findId(p.id) || findId(p);
+      return pId === id;
+    });
     return found;
   } catch (error) {
     console.error("Fetch Package Detail Error:", error);

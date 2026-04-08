@@ -89,8 +89,19 @@
   color: #1b2559;
 }
 
+.selectInput {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  padding-right: 40px;
+  cursor: pointer;
+}
+
 .inputGroup input:focus,
-.inputGroup textarea:focus {
+.inputGroup textarea:focus,
+.selectInput:focus {
   border-color: #0C85C8;
 }
 
@@ -129,6 +140,49 @@
   height: 100%;
   object-fit: contain;
   border-radius: 12px;
+}
+
+.imageEditOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.2s ease;
+  font-size: 14px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.imageDropzone:hover .imageEditOverlay {
+  opacity: 1;
+}
+
+.removeImageOverlay {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(238, 93, 80, 0.9);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  transition: scale 0.2s;
+}
+
+.removeImageOverlay:hover {
+  transform: scale(1.1);
 }
 
 .reuploadOverlay {
@@ -189,7 +243,7 @@
 
 .variantRow {
   display: flex;
-  align-items: flex-end;
+  align-items: center; /* Changed from flex-end for better vertical alignment */
   gap: 10px;
   background: #f8f9ff;
   padding: 12px;
@@ -200,8 +254,13 @@
 .variantInputs {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 0.8fr 0.8fr 1.5fr;
-  gap: 10px;
+  grid-template-columns: 1fr 1fr 1fr; /* 3 Equal columns */
+  gap: 15px;
+}
+
+/* New class for description to span full width */
+.variantDescriptionFull {
+  grid-column: 1 / -1; /* Spans all columns */
 }
 
 .variantInputs .inputGroup input,
@@ -209,6 +268,14 @@
   padding: 12px 16px;
   font-size: 15px;
   min-height: 48px;
+  
+  /* Select specific override inside variants */
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  padding-right: 40px;
 }
 
 .variantInputs .inputGroup label {

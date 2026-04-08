@@ -276,7 +276,6 @@
   position: fixed;
   inset: 0;
   background: rgba(27, 37, 89, 0.7);
-  backdrop-filter: blur(8px);
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -760,14 +759,12 @@
   align-items: center;
   justify-content: center;
   z-index: 10;
-  backdrop-filter: blur(2px);
 }
 
 .modalOverlay {
   position: fixed;
   inset: 0;
   background: rgba(27, 37, 89, 0.6);
-  backdrop-filter: blur(4px);
   z-index: 9999;
   display: flex;
   align-items: center;

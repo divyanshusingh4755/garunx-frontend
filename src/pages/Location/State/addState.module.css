@@ -44,7 +44,7 @@
   border-radius: 10px;
   outline: none;
   font-size: 14px;
-  width: 220px;
+  width: 200px;
   transition: all 0.3s ease;
   background: #f8fafc;
 }
@@ -52,7 +52,7 @@
 .searchInput:focus {
   border-color: #0F88CA;
   background: #fff;
-  width: 220px;
+  width: 200px;
   box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.1);
 }
 
@@ -74,7 +74,8 @@
 }
 
 /* Button Styles - matching LocationList */
-.ghostBtn, .primaryBtn {
+.ghostBtn,
+.primaryBtn {
   background: #fff;
   border: 1px solid #e0e5f2;
   padding: 8px 12px;
@@ -98,7 +99,8 @@
   color: #6a6e87;
 }
 
-.ghostBtn:hover, .primaryBtn:hover {
+.ghostBtn:hover,
+.primaryBtn:hover {
   background: #f4f7fe;
   border-color: #d1d9e8;
 }
@@ -125,7 +127,7 @@
   min-width: 250px;
   border-radius: 12px;
   box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.1);
-  z-index: 9999; 
+  z-index: 9999;
   padding: 16px;
   border: 1px solid #eef2f6;
 }
@@ -243,7 +245,8 @@
   gap: 8px;
 }
 
-.editBtn, .deleteBtn {
+.editBtn,
+.deleteBtn {
   background: none;
   border: none;
   padding: 4px;
@@ -347,8 +350,13 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .cursorPointer {
@@ -375,7 +383,7 @@
   min-width: 220px;
   border-radius: 12px;
   box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.15);
-  z-index: 9999; 
+  z-index: 9999;
   padding: 15px;
   border: 1px solid #f1f1f1;
 }
@@ -446,7 +454,8 @@
   gap: 6px;
 }
 
-.field input, .field textarea {
+.field input,
+.field textarea {
   padding: 10px 14px;
   border: 1px solid #e0e5f2;
   border-radius: 10px;
@@ -455,7 +464,8 @@
   color: #1b2559;
 }
 
-.field input:focus, .field textarea:focus {
+.field input:focus,
+.field textarea:focus {
   border-color: #0F88CA;
 }
 
@@ -510,7 +520,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  backdrop-filter: blur(4px);
 }
 
 .placeholder {
@@ -573,4 +582,3 @@
   background: #a3aed0;
   cursor: not-allowed;
 }
-

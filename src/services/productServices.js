@@ -89,3 +89,34 @@ export const removeProduct = async (id) => {
     throw error;
   }
 };
+
+// 5. Delete Product Variant
+export const removeProductVariant = async (productId, variantId) => {
+  const tid = toast.loading("Removing variant...");
+  try {
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.DELETE_VARIANT(productId, variantId),
+    );
+    toast.success("Variant removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove variant"), { id: tid });
+    throw error;
+  }
+};
+
+// 6. Add Product Variant
+export const addProductVariant = async (productId, variantData) => {
+  const tid = toast.loading("Adding variant...");
+  try {
+    const response = await axiosInstance.post(
+      API_ENDPOINTS.ADD_VARIANT(productId),
+      variantData,
+    );
+    toast.success("Variant added successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to add variant"), { id: tid });
+    throw error;
+  }
+};

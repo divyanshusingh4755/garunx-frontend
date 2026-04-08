@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./locationList.module.css";
 
 const LocationDetail = () => {
@@ -40,7 +41,6 @@ const LocationDetail = () => {
       const res = await axios.get(
         "https://garunx-backend.onrender.com/api/state/get-all-state",
       );
-      console.log("States API Raw:", res.data); // 🔍 DEBUG LOG
       return res.data?.data || [];
     },
   });
@@ -52,7 +52,6 @@ const LocationDetail = () => {
       const res = await axios.get(
         "https://garunx-backend.onrender.com/api/city/get-all-city",
       );
-      console.log("Cities API Raw:", res.data); // 🔍 DEBUG LOG
       return res.data?.data || [];
     },
   });
@@ -61,8 +60,6 @@ const LocationDetail = () => {
   const filteredCities = useMemo(() => {
     const currentState = editingField === "state" ? editValue : data?.state;
     if (!currentState || currentState === "N/A") return [];
-
-    console.log("Filtering cities for state:", currentState); // 🔍 DEBUG LOG
 
     return allCities.filter(
       (city) => city.state === currentState || city.stateName === currentState,
@@ -96,7 +93,6 @@ const LocationDetail = () => {
       description: key === "description" ? editValue : data?.description || "",
       image: data?.image || "",
     };
-    console.log("Sending Payload:", payload); // 🔍 DEBUG LOG
     mutation.mutate(payload);
   };
 
@@ -138,6 +134,7 @@ const LocationDetail = () => {
                 label: "Description",
                 key: "description",
                 value: data?.description,
+                type: 'html'
               },
             ].map((field) => (
               <div key={field.key} className={styles.detailRow}>
@@ -155,7 +152,6 @@ const LocationDetail = () => {
                             <option value="">Select State</option>
                             {states?.map((s) => (
                               <option key={s._id} value={s.state || s.name}>
-                                {/* Agar API mein 'state' key hai toh wo dikhao, warna 'name' */}
                                 {s.state || s.name}
                               </option>
                             ))}
@@ -170,7 +166,6 @@ const LocationDetail = () => {
                             {filteredCities?.length > 0 ? (
                               filteredCities.map((c) => (
                                 <option key={c._id} value={c.city || c.name}>
-                                  {/* 🔍 FIX: Yahan 'c.city' use karna hai kyunki console mein 'city' aa raha hai */}
                                   {c.city || c.name}
                                 </option>
                               ))
@@ -178,6 +173,12 @@ const LocationDetail = () => {
                               <option disabled>No Cities Available</option>
                             )}
                           </select>
+                        ) : field.type === 'html' ? (
+                          <RichTextEditor
+                            value={editValue}
+                            onChange={(html) => setEditValue(html)}
+                            placeholder="Enter location description..."
+                          />
                         ) : (
                           <input
                             className={styles.inlineInput}
@@ -199,9 +200,16 @@ const LocationDetail = () => {
                       </div>
                     ) : (
                       <div className={styles.valueWithIcon}>
-                        <span className={styles.fieldValue}>
-                          {field.value || "N/A"}
-                        </span>
+                        {field.type === 'html' ? (
+                          <div
+                            className={styles.fieldValue}
+                            dangerouslySetInnerHTML={{ __html: field.value || "N/A" }}
+                          />
+                        ) : (
+                          <span className={styles.fieldValue}>
+                            {field.value || "N/A"}
+                          </span>
+                        )}
                         <Pencil
                           size={14}
                           className={styles.editIconSmall}

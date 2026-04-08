@@ -11,11 +11,12 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { uploadLocationImage } from "../../services/locationServices";
-import { createProduct, updateProduct } from "../../services/productServices";
+import { createProduct, updateProduct, removeProductVariant } from "../../services/productServices";
 import { fetchLocations } from "../../services/locationServices";
 import { fetchCategories } from "../../services/categoryServices";
 import styles from "./productForm.module.css";
 import { toast } from "react-hot-toast";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 
 const ProductForm = ({ editData, onClose, onSuccess }) => {
   const [loading, setLoading] = useState(false);
@@ -79,6 +80,27 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
     newVariants[index][field] =
       field === "price" ? (value === "" ? "" : Number(value)) : value;
     setFormData({ ...formData, variants: newVariants });
+  };
+
+  const handleRemoveVariant = async (index, variant) => {
+    const variantId = variant._id?.$oid || variant._id;
+    const productId = editData?._id?.$oid || editData?._id;
+
+    if (variantId && productId) {
+      if (!window.confirm("Are you sure you want to permanently delete this variant?")) {
+        return;
+      }
+      try {
+        await removeProductVariant(productId, variantId);
+        const newVariants = formData.variants.filter((_, i) => i !== index);
+        setFormData({ ...formData, variants: newVariants });
+      } catch (err) {
+        console.error("Failed to delete variant:", err);
+      }
+    } else {
+      const newVariants = formData.variants.filter((_, i) => i !== index);
+      setFormData({ ...formData, variants: newVariants });
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -163,14 +185,10 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
 
             <div className="gx-input-group">
               <label className="gx-label">DESCRIPTION</label>
-              <textarea
-                className="gx-textarea"
-                rows="3"
-                required
+              <RichTextEditor
                 value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
+                onChange={(html) => setFormData({ ...formData, description: html })}
+                placeholder="Product detailed description..."
               />
             </div>
           </div>
@@ -180,20 +198,40 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
             <div className="gx-section-header">
               <Info size={18} /> <span>MEDIA</span>
             </div>
-            <label className={styles.imageDropzone}>
+            <div className={styles.imageDropzone} onClick={() => !imageUrl && document.getElementById("prodImageInput").click()}>
               {uploading ? (
                 <Loader2 className="gx-spin" />
               ) : imageUrl ? (
-                <img
-                  src={imageUrl}
-                  className={styles.previewImage}
-                  alt="product"
-                />
+                <div style={{ position: "relative", width: "100%", height: "100%" }}>
+                  <img
+                    src={imageUrl}
+                    className={styles.previewImage}
+                    alt="product"
+                  />
+                  <div className={styles.imageEditOverlay}>
+                    <Upload size={20} />
+                    <span>Change Image</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.removeImageOverlay}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setImageUrl("");
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                  <input id="prodImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />
+                </div>
               ) : (
-                <Upload />
+                <>
+                  <Upload />
+                  <span>Upload Image</span>
+                </>
               )}
-              <input type="file" hidden onChange={handleImageUpload} />
-            </label>
+              {!imageUrl && <input id="prodImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />}
+            </div>
           </div>
         </div>
 
@@ -210,14 +248,14 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
                   ...formData,
                   variants: [
                     ...formData.variants,
-                    { location: "", tier: "", price: "" },
+                    { location: "", tier: "", price: "", description: "" },
                   ],
                 })
               }
               className="gx-btn-neutral"
               style={{ padding: '8px 14px', fontSize: '12px' }}
             >
-              <Plus size={16} /> Add Variant
+              Add Variant
             </button>
           </div>
 
@@ -279,18 +317,23 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
                       required
                     />
                   </div>
+                  <div className={`gx-input-group ${styles.variantDescriptionFull}`}>
+                    <label className="gx-label">DESCRIPTION</label>
+                    <input
+                      className="gx-input"
+                      type="text"
+                      placeholder="Variant description..."
+                      value={variant.description || ""}
+                      onChange={(e) =>
+                        handleVariantChange(index, "description", e.target.value)
+                      }
+                    />
+                  </div>
                 </div>
                 {formData.variants.length > 1 && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setFormData({
-                        ...formData,
-                        variants: formData.variants.filter(
-                          (_, i) => i !== index,
-                        ),
-                      })
-                    }
+                    onClick={() => handleRemoveVariant(index, variant)}
                     className={styles.removeBtn}
                   >
                     <Trash2 size={18} />

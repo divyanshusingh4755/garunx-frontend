@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
@@ -11,13 +11,26 @@ import {
   MapPin, 
   Layers,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Bold,
+  Type,
+  List,
+  ListOrdered
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { fetchPackageDetail, updatePackage, updatePackageStatus } from "../../services/packageServices";
 import { fetchServices } from "../../services/serviceServices";
 import { fetchLocations } from "../../services/locationServices";
 import styles from "./packageDetail.module.css";
+
+// Robust ID normalization
+const findId = (obj) => {
+  if (!obj) return null;
+  if (typeof obj === "string") return obj;
+  if (typeof obj === "object" && obj.$oid) return obj.$oid;
+  if (typeof obj === "object" && obj._id) return findId(obj._id);
+  return obj.id || obj._id || obj;
+};
 
 const PackageDetail = () => {
   const { id } = useParams();
@@ -82,34 +95,53 @@ const PackageDetail = () => {
   const handleSave = () => {
     // Spread existing package data to satisfy backend validation
     const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
-    let payload = { ...rest, pricing: { ...pkg.pricing } };
+    
+    // Ensure pricing has a valid structure to avoid "Invalid price type"
+    const basePricing = pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 };
+    let updatedPricing = { ...basePricing };
 
     if (editingField === "pricing.type") {
-      payload.pricing.type = editValue;
+      updatedPricing.type = editValue;
     } else if (editingField === "pricing.fixedPrice") {
-      payload.pricing.fixedPrice = editValue;
-    } else {
-      payload[editingField] = editValue;
+      updatedPricing.fixedPrice = parseInt(editValue) || 0;
+    } else if (editingField === "pricing.discountPercentage") {
+      updatedPricing.discountPercentage = parseInt(editValue) || 0;
+    }
+
+    // Construct final payload
+    const payload = { ...rest };
+    
+    // Always provide pricing
+    payload.pricing = updatedPricing;
+
+    // Handle non-pricing fields
+    if (!editingField.startsWith("pricing.")) {
+        payload[editingField] = editValue;
     }
     
     updateMutation.mutate(payload);
   };
 
   const toggleService = (serviceId) => {
+    const targetId = findId(serviceId);
     const current = pkg.services || [];
-    const exists = current.find(s => s.serviceId === serviceId);
+    const exists = current.find(s => findId(s.serviceId) === targetId);
     
     const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
     let updatedServices;
 
     if (exists) {
-      updatedServices = current.filter(s => s.serviceId !== serviceId);
+      updatedServices = current.filter(s => findId(s.serviceId) !== targetId);
     } else {
-      const nextOrder = current.length + 1;
-      updatedServices = [...current, { serviceId, displayOrder: nextOrder }];
+      const nextOrder = current.length; // 0-indexed order
+      updatedServices = [...current, { serviceId: targetId, displayOrder: nextOrder }];
     }
 
-    updateMutation.mutate({ ...rest, services: updatedServices, pricing: pkg.pricing || { type: "FIXED" } });
+    updateMutation.mutate({ 
+        ...rest, 
+        services: updatedServices, 
+        pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 } 
+    });
   };
 
   const toggleLocation = (locName) => {
@@ -120,7 +152,11 @@ const PackageDetail = () => {
       : [...current, locName];
     
     const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
-    updateMutation.mutate({ ...rest, locations: updatedLocs, pricing: pkg.pricing || { type: "FIXED" } });
+    updateMutation.mutate({ 
+        ...rest, 
+        locations: updatedLocs, 
+        pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 } 
+    });
   };
 
   if (isLoading) return <div className={styles.loaderWrapper}><Loader2 className="gx-spin" size={40} /></div>;
@@ -179,12 +215,8 @@ const PackageDetail = () => {
                 label="Slug" 
                 field="slug" 
                 value={pkg.slug} 
-                isEditing={editingField === "slug"}
-                editValue={editValue}
-                setEditValue={setEditValue}
-                onStart={() => startEditing("slug", pkg.slug)}
-                onSave={handleSave}
-                onCancel={() => setEditingField(null)}
+                isEditing={false}
+                canEdit={false}
              />
           </div>
 
@@ -204,19 +236,31 @@ const PackageDetail = () => {
                 options={["FIXED", "DERIVED"]}
              />
              {pkg.pricing?.type === "FIXED" && (
-               <EditableRow 
-                  label="Fixed Price (₹)" 
-                  field="pricing.fixedPrice" 
-                  value={pkg.pricing?.fixedPrice} 
-                  isEditing={editingField === "pricing.fixedPrice"}
-                  editValue={editValue}
-                  setEditValue={setEditValue}
-                  onStart={() => startEditing("pricing.fixedPrice", pkg.pricing?.fixedPrice)}
-                  onSave={handleSave}
-                  onCancel={() => setEditingField(null)}
-                  type="number"
-               />
+                <EditableRow 
+                   label="Fixed Price (₹)" 
+                   field="pricing.fixedPrice" 
+                   value={pkg.pricing?.fixedPrice} 
+                   isEditing={editingField === "pricing.fixedPrice"}
+                   editValue={editValue}
+                   setEditValue={setEditValue}
+                   onStart={() => startEditing("pricing.fixedPrice", pkg.pricing?.fixedPrice)}
+                   onSave={handleSave}
+                   onCancel={() => setEditingField(null)}
+                   type="number"
+                />
              )}
+             <EditableRow 
+                label="Discount (%)" 
+                field="pricing.discountPercentage" 
+                value={pkg.pricing?.discountPercentage || 0} 
+                isEditing={editingField === "pricing.discountPercentage"}
+                editValue={editValue}
+                setEditValue={setEditValue}
+                onStart={() => startEditing("pricing.discountPercentage", pkg.pricing?.discountPercentage || 0)}
+                onSave={handleSave}
+                onCancel={() => setEditingField(null)}
+                type="number"
+             />
           </div>
 
           {/* Right Column */}
@@ -231,7 +275,7 @@ const PackageDetail = () => {
                 onStart={() => startEditing("description", pkg.description)}
                 onSave={handleSave}
                 onCancel={() => setEditingField(null)}
-                type="textarea"
+                type="html"
              />
           </div>
         </div>
@@ -250,23 +294,25 @@ const PackageDetail = () => {
                     value=""
                   >
                     <option value="">+ Add Service</option>
-                    {allServices.filter(s => 
-                      s.locations?.includes(pkg.locations[0]) && 
-                      !pkg.services?.some(curr => curr.serviceId === s._id)
-                    ).map(s => (
-                      <option key={s._id} value={s._id}>{s.name}</option>
+                    {allServices.filter(s => {
+                      const sId = findId(s);
+                      return s.locations?.includes(pkg.locations[0]) && 
+                             !pkg.services?.some(curr => findId(curr.serviceId) === sId);
+                    }).map(s => (
+                      <option key={findId(s)} value={findId(s)}>{s.name}</option>
                     ))}
                   </select>
                 )}
               </div>
               <div className={styles.chipGrid}>
                  {pkg.services?.map((sel) => {
-                   const sObj = allServices.find(s => s._id === sel.serviceId);
+                   const selServiceId = findId(sel.serviceId);
+                   const sObj = allServices.find(s => findId(s) === selServiceId);
                    return (
-                     <div key={sel.serviceId} className={styles.detailChip}>
+                     <div key={selServiceId} className={styles.detailChip}>
                        <span className={styles.orderBadge}>#{sel.displayOrder}</span>
-                       {sObj?.name || sel.serviceId}
-                       <X size={14} className={styles.removeIcon} onClick={() => toggleService(sel.serviceId)} />
+                       {sObj?.name || selServiceId || "Unknown Service"}
+                       <X size={14} className={styles.removeIcon} onClick={() => toggleService(selServiceId)} />
                      </div>
                    );
                  })}
@@ -287,7 +333,7 @@ const PackageDetail = () => {
                  >
                    <option value="">+ Add Location</option>
                    {allLocations.filter(l => !pkg.locations?.includes(l.name)).map(l => (
-                     <option key={l._id} value={l.name}>{l.name}</option>
+                     <option key={findId(l)} value={l.name}>{l.name}</option>
                    ))}
                  </select>
               </div>
@@ -310,14 +356,39 @@ const PackageDetail = () => {
 };
 
 // --- Sub-component for Editable Row ---
-const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart, onSave, onCancel, type = "text", options = [] }) => {
+const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart, onSave, onCancel, type = "text", options = [], canEdit = true }) => {
+  const editorialRef = useRef(null);
+
+  useEffect(() => {
+    if (isEditing && type === "html" && editorialRef.current) {
+        // Only set the initial HTML when editing starts
+        // We use editValue which was initialized in onStart
+        editorialRef.current.innerHTML = editValue || "";
+    }
+  }, [isEditing, type]); // Only run when editing state toggles
+
   return (
     <div className={styles.detailRow}>
       <label className={styles.fieldLabel}>{label}</label>
       <div className={styles.fieldValueContainer}>
          {isEditing ? (
            <div className={styles.editInputGroup}>
-              {type === "textarea" ? (
+              {type === "html" ? (
+                <div className={styles.rteContainer}>
+                  <div className={styles.rteToolbar}>
+                    <button type="button" onClick={() => document.execCommand('formatBlock', false, 'h3')} title="Heading"><Type size={16} /></button>
+                    <button type="button" onClick={() => document.execCommand('bold', false, null)} title="Bold"><Bold size={16} /></button>
+                    <button type="button" onClick={() => document.execCommand('insertUnorderedList', false, null)} title="Bullet List"><List size={16} /></button>
+                    <button type="button" onClick={() => document.execCommand('insertOrderedList', false, null)} title="Numbered List"><ListOrdered size={16} /></button>
+                  </div>
+                  <div 
+                    ref={editorialRef}
+                    className={styles.rteEditor}
+                    contentEditable
+                    onInput={(e) => setEditValue(e.currentTarget.innerHTML)}
+                  />
+                </div>
+              ) : type === "textarea" ? (
                 <textarea 
                    className={styles.inlineTextarea}
                    value={editValue}
@@ -335,24 +406,31 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
                 </select>
               ) : (
                 <input 
-                  type="text"
+                  type={type}
                   className={styles.inlineInput}
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
                   autoFocus
                 />
-              )}
+              )
+            }
               <div className={styles.editActions}>
-                <button className={styles.saveBtn} onClick={onSave}><Check size={16} /></button>
-                <button className={styles.cancelBtn} onClick={onCancel}><X size={16} /></button>
+                 <button className={styles.saveBtn} onClick={onSave}><Check size={16} /></button>
+                 <button className={styles.cancelBtn} onClick={onCancel}><X size={16} /></button>
               </div>
            </div>
          ) : (
            <div className={styles.displayValueGroup}>
-              <span className={styles.fieldDisplayValue}>{value || "Not Set"}</span>
-              <button className={styles.inlineEditBtn} onClick={onStart}>
-                <Pencil size={14} />
-              </button>
+              {type === "html" ? (
+                <div className={styles.htmlContentDisplay} dangerouslySetInnerHTML={{ __html: value || "Not Set" }} />
+              ) : (
+                <span className={styles.fieldDisplayValue}>{value || "Not Set"}</span>
+              )}
+              {canEdit && (
+                <button className={styles.inlineEditBtn} onClick={onStart}>
+                  <Pencil size={14} />
+                </button>
+              )}
            </div>
          )}
       </div>

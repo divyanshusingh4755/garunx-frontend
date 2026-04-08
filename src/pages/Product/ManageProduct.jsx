@@ -22,9 +22,11 @@ import {
 import {
   fetchProducts,
   removeProduct,
+  removeProductVariant,
   updateProduct,
+  addProductVariant,
 } from "../../services/productServices";
-import { fetchLocations } from "../../services/locationServices";
+import { fetchLocations, uploadLocationImage } from "../../services/locationServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
@@ -66,6 +68,13 @@ const ManageProduct = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [isAddingVariant, setIsAddingVariant] = useState(false);
+  const [newVariantData, setNewVariantData] = useState({
+    location: "",
+    tier: "basic",
+    price: "",
+    description: "",
+  });
 
   // Search & Filter States
   const [quickSearch, setQuickSearch] = useState("");
@@ -213,6 +222,21 @@ const ManageProduct = () => {
     };
     updateMutation.mutate(payload);
   };
+  const handleImageUpdate = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const tid = toast.loading("Uploading image...");
+    try {
+      const res = await uploadLocationImage(file);
+      const url = res.url || res.data?.url || res.imageUrl;
+      if (url) {
+        updateMutation.mutate({ imageUrl: url });
+        toast.success("Image updated!", { id: tid });
+      }
+    } catch (err) {
+      toast.error("Upload failed", { id: tid });
+    }
+  };
 
   const handleVariantInlineUpdate = (idx, field, value) => {
     if (!selectedProduct) return;
@@ -227,6 +251,51 @@ const ManageProduct = () => {
       ...rest
     } = selectedProduct;
     updateMutation.mutate({ ...rest, variants: updatedVariants });
+  };
+
+  const handleRemoveVariant = async (variantId) => {
+    if (!selectedProduct?._id) return;
+    const productId = selectedProduct._id?.$oid || selectedProduct._id;
+
+    if (!window.confirm("Are you sure you want to permanently delete this variant?")) {
+      return;
+    }
+
+    try {
+      await removeProductVariant(productId, variantId);
+      queryClient.invalidateQueries(["products"]);
+      const updatedVariants = selectedProduct.variants.filter(
+        v => (v._id?.$oid || v._id) !== variantId
+      );
+      setSelectedProduct({ ...selectedProduct, variants: updatedVariants });
+    } catch (err) {
+      console.error("Variant deletion failed:", err);
+    }
+  };
+  const handleCreateVariant = async () => {
+    if (!newVariantData.location || !newVariantData.price) {
+      return toast.error("Location and Price are required!");
+    }
+    const productId = selectedProduct._id?.$oid || selectedProduct._id;
+    try {
+      const res = await addProductVariant(productId, {
+        ...newVariantData,
+        price: Number(newVariantData.price),
+      });
+      queryClient.invalidateQueries(["products"]);
+      
+      // Update local state by adding the new variant
+      const newVariant = res.data || res.variant || res;
+      setSelectedProduct(prev => ({
+        ...prev,
+        variants: [...(prev.variants || []), newVariant]
+      }));
+      
+      setIsAddingVariant(false);
+      setNewVariantData({ location: "", tier: "basic", price: "", description: "" });
+    } catch (err) {
+      console.error("Variant creation failed:", err);
+    }
   };
 
   // --- 4. Columns Definition ---
@@ -444,24 +513,104 @@ const ManageProduct = () => {
                 marginTop: 0,
               }}
             >
-              <h3
-                className={locationStyles.fieldLabel}
-                style={{
-                  gridColumn: "1 / -1",
+              <div 
+                style={{ 
+                  gridColumn: "1 / -1", 
+                  display: "flex", 
+                  justifyContent: "space-between", 
+                  alignItems: "center",
                   borderBottom: "1px solid rgba(0, 0, 0, 0.16)",
                   paddingBottom: "10px",
                   margin: "20px 0 10px 0",
-                  fontWeight: 700,
-                  color: "#1b2559",
                 }}
               >
-                Variants & Location Pricing
-              </h3>
+                <h3
+                  className={locationStyles.fieldLabel}
+                  style={{
+                    margin: 0,
+                    fontWeight: 700,
+                    color: "#1b2559",
+                  }}
+                >
+                  Variants & Location Pricing
+                </h3>
+                <button 
+                  className={styles.addVariantHeaderBtn}
+                  onClick={() => setIsAddingVariant(!isAddingVariant)}
+                >
+                  <Plus size={16} /> {isAddingVariant ? "Cancel" : "Add Variant"}
+                </button>
+              </div>
 
               <div className={styles.variantsColumn}>
+                {isAddingVariant && (
+                  <div className={`${styles.variantCard} ${styles.newVariantCard}`}>
+                    <div className={styles.variantBadge}>New Variant</div>
+                    <div className={styles.variantGrid}>
+                      <div className={styles.variantField}>
+                        <label className={styles.variantLabel}>Location</label>
+                        <select
+                          className={styles.variantSelect}
+                          value={newVariantData.location}
+                          onChange={(e) => setNewVariantData({...newVariantData, location: e.target.value})}
+                        >
+                          <option value="">Select Location</option>
+                          {locationsList.map((loc, i) => {
+                            const locName = typeof loc === "object" ? (loc.name || loc.cityName || loc.location) : loc;
+                            return <option key={i} value={locName}>{locName}</option>;
+                          })}
+                        </select>
+                      </div>
+                      <div className={styles.variantField}>
+                        <label className={styles.variantLabel}>Pricing Tier</label>
+                        <select
+                          className={styles.variantSelect}
+                          value={newVariantData.tier}
+                          onChange={(e) => setNewVariantData({...newVariantData, tier: e.target.value})}
+                        >
+                          <option value="basic">Basic</option>
+                          <option value="medium">Medium</option>
+                          <option value="advance">Advance</option>
+                        </select>
+                      </div>
+                      <div className={styles.variantField}>
+                        <label className={styles.variantLabel}>Price (₹)</label>
+                        <input
+                          type="number"
+                          className={styles.variantInput}
+                          placeholder="0"
+                          value={newVariantData.price}
+                          onChange={(e) => setNewVariantData({...newVariantData, price: e.target.value})}
+                        />
+                      </div>
+                      <div className={styles.variantField} style={{ gridColumn: "span 3" }}>
+                        <label className={styles.variantLabel}>Description</label>
+                        <textarea
+                          className={styles.variantInput}
+                          placeholder="Variant specific description..."
+                          value={newVariantData.description}
+                          onChange={(e) => setNewVariantData({...newVariantData, description: e.target.value})}
+                          rows={2}
+                        />
+                      </div>
+                      <div className={styles.variantFormActions}>
+                        <button className={styles.saveVariantBtn} onClick={handleCreateVariant}>
+                          <Check size={16} /> Save Variant
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {selectedProduct?.variants?.map((v, idx) => (
                   <div key={idx} className={styles.variantCard}>
                     <div className={styles.variantBadge}>Variant #{idx + 1}</div>
+                    <button
+                      className={styles.variantDeleteBtn}
+                      onClick={() => handleRemoveVariant(v._id?.$oid || v._id)}
+                      title="Delete Variant"
+                    >
+                      <Trash2 size={16} />
+                    </button>
                     <div className={styles.variantGrid}>
 
                       {/* Location Column */}
@@ -554,23 +703,38 @@ const ManageProduct = () => {
               </div>
             </div>
 
-            {selectedProduct?.imageUrl && (
-              <div
-                className={locationStyles.imageSectionBottom}
-                style={{ padding: "0 25px" }}
+            <div
+              className={locationStyles.imageSectionBottom}
+              style={{ padding: "0 25px" }}
+            >
+              <label className={locationStyles.fieldLabel}>
+                Product Image
+              </label>
+              <div 
+                className={styles.detailImageContainer}
+                onClick={() => document.getElementById("prodDetailImageInput").click()}
               >
-                <label className={locationStyles.fieldLabel}>
-                  Product Image
-                </label>
-                <div className={locationStyles.imagePreviewSmall}>
-                  <img
-                    src={selectedProduct.imageUrl}
-                    alt="Product"
-                    className={locationStyles.locationImg}
-                  />
-                </div>
+                {selectedProduct?.imageUrl ? (
+                  <div className={styles.detailImageWrapper}>
+                    <img
+                      src={selectedProduct.imageUrl}
+                      alt="Product"
+                      className={styles.detailPreviewImg}
+                    />
+                    <div className={styles.imageEditOverlay}>
+                      <Upload size={20} />
+                      <span>Change Image</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.detailImageFallback}>
+                    <Package size={48} color="#a3aed0" />
+                    <span>Upload Image</span>
+                  </div>
+                )}
+                <input id="prodDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
               </div>
-            )}
+            </div>
           </div>
         </div>
       </div>

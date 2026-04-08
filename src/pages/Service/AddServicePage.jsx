@@ -27,6 +27,7 @@ import { fetchLocations } from "../../services/locationServices";
 import { fetchProducts, fetchSingleProduct } from "../../services/productServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import { uploadMultipleImages } from "../../services/authServices";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 
 import styles from "./addServicePage.module.css";
 
@@ -286,6 +287,7 @@ const AddServicePage = () => {
 
   const handleSelectVariant = (variantId) => {
     toggleProductSelection(activeSubIdForMapping, variantId, isMappingForNewSub);
+    setIsVariantModalOpen(false);
   };
 
   const toggleProductSelection = (subId, variantId, isForNew = false) => {
@@ -420,7 +422,11 @@ const AddServicePage = () => {
 
             <div className="gx-input-group">
               <label className="gx-label">FULL DESCRIPTION</label>
-              <textarea className="gx-textarea" rows="4" placeholder="Detailed service explanation..." value={serviceData.fullDescription} onChange={(e) => setServiceData({ ...serviceData, fullDescription: e.target.value })} />
+              <RichTextEditor 
+                value={serviceData.fullDescription} 
+                onChange={(html) => setServiceData({ ...serviceData, fullDescription: html })}
+                placeholder="Detailed service explanation..."
+              />
             </div>
 
             <div className="gx-input-grid">
@@ -529,7 +535,11 @@ const AddServicePage = () => {
               <div className="gx-input-grid">
                 <div className="gx-input-group">
                   <label className="gx-label">DESCRIPTION</label>
-                  <input type="text" className="gx-input" placeholder="Brief workflow description..." value={currentSubservice.description} onChange={(e) => setCurrentSubservice({ ...currentSubservice, description: e.target.value })} />
+                  <RichTextEditor 
+                    value={currentSubservice.description} 
+                    onChange={(html) => setCurrentSubservice({ ...currentSubservice, description: html })}
+                    placeholder="Brief workflow description..."
+                  />
                 </div>
                 <div className="gx-input-group">
                   <label className="gx-label">DISPLAY ORDER</label>

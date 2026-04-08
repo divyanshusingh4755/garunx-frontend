@@ -1,9 +1,19 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X, Layers, MapPin, Plus } from "lucide-react";
+import { X, Layers, MapPin, Plus, Bold, Type, List, ListOrdered } from "lucide-react";
 import { fetchServices } from "../../services/serviceServices";
 import { fetchLocations } from "../../services/locationServices";
 import localStyles from "./package.module.css"; 
+import { toast } from "react-hot-toast";
+
+// Robust ID normalization
+const findId = (obj) => {
+  if (!obj) return null;
+  if (typeof obj === "string") return obj;
+  if (typeof obj === "object" && obj.$oid) return obj.$oid;
+  if (typeof obj === "object" && obj._id) return findId(obj._id);
+  return obj.id || obj._id || obj;
+};
 
 const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
   const isEdit = !!initialData;
@@ -13,8 +23,17 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
     description: initialData?.description || "",
     services: initialData?.services || [],
     locations: initialData?.locations || [],
-    pricing: initialData?.pricing || { type: "FIXED" }
+    pricing: initialData?.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 }
   });
+
+  const editorRef = useRef(null);
+
+  // Initialize editor content once on mount
+  useEffect(() => {
+    if (editorRef.current) {
+        editorRef.current.innerHTML = initialData?.description || "";
+    }
+  }, []); // Only run once
 
   // --- Auto-generate slug from name ---
   useEffect(() => {
@@ -52,37 +71,43 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
   }, [locationsRaw]);
 
   const toggleService = (id) => {
+    const targetId = findId(id);
     setFormData(prev => {
       const current = prev.services || [];
-      const exists = current.some(s => s.serviceId === id);
+      const exists = current.some(s => findId(s.serviceId) === targetId);
       if (exists) {
-        return { ...prev, services: current.filter(s => s.serviceId !== id) };
+        return { ...prev, services: current.filter(s => findId(s.serviceId) !== targetId) };
       } else {
-        return { ...prev, services: [...current, { serviceId: id, displayOrder: current.length + 1 }] };
+        return { ...prev, services: [...current, { serviceId: targetId, displayOrder: current.length + 1 }] };
       }
     });
   };
 
   const toggleLocation = (locName) => {
-    setFormData(prev => {
-      // If location actually changes, clear services to maintain consistency
-      const isChanging = prev.locations[0] !== locName;
-      if (isChanging && prev.services.length > 0) {
-        toast.info("Services cleared because location changed.");
-      }
+    const isChanging = (formData.locations?.[0] || "") !== locName;
+    
+    if (isChanging && formData.services?.length > 0) {
+      toast.info("Services cleared because location changed.");
+    }
 
-      return {
-        ...prev,
-        locations: locName ? [locName] : [],
-        services: isChanging ? [] : prev.services
-      };
-    });
+    setFormData(prev => ({
+      ...prev,
+      locations: locName ? [locName] : [],
+      services: isChanging ? [] : (prev.services || [])
+    }));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.name || !formData.slug) return;
-    onSubmit(formData);
+    
+    // Final data sanitization
+    const submissionData = { ...formData };
+    if (submissionData.pricing?.type === "FIXED") {
+        submissionData.pricing.fixedPrice = parseInt(submissionData.pricing.fixedPrice) || 0;
+    }
+    
+    onSubmit(submissionData);
   };
 
   return (
@@ -142,15 +167,33 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
             </div>
           )}
 
-          <div className="gx-input-group" style={{ gridColumn: formData.pricing?.type === "FIXED" ? "span 1" : "span 2" }}>
-            <label className="gx-label">DESCRIPTION</label>
-            <textarea 
-              className="gx-textarea"
-              placeholder="e.g. All inclusive funeral services"
-              value={formData.description}
-              onChange={(e) => setFormData({...formData, description: e.target.value})}
-              rows={1}
+          <div className="gx-input-group">
+            <label className="gx-label">DISCOUNT (%)</label>
+            <input 
+              type="number" 
+              className="gx-input"
+              placeholder="0"
+              value={formData.pricing?.discountPercentage || 0}
+              onChange={(e) => setFormData({...formData, pricing: { ...formData.pricing, discountPercentage: parseInt(e.target.value) || 0 }})}
             />
+          </div>
+
+          <div className="gx-input-group" style={{ gridColumn: "span 2" }}>
+            <label className="gx-label">DESCRIPTION</label>
+            <div className={localStyles.rteContainer}>
+              <div className={localStyles.rteToolbar}>
+                <button type="button" onClick={() => document.execCommand('formatBlock', false, 'h3')} title="Heading"><Type size={16} /></button>
+                <button type="button" onClick={() => document.execCommand('bold', false, null)} title="Bold"><Bold size={16} /></button>
+                <button type="button" onClick={() => document.execCommand('insertUnorderedList', false, null)} title="Bullet List"><List size={16} /></button>
+                <button type="button" onClick={() => document.execCommand('insertOrderedList', false, null)} title="Numbered List"><ListOrdered size={16} /></button>
+              </div>
+              <div 
+                ref={editorRef}
+                className={localStyles.rteEditor}
+                contentEditable
+                onInput={(e) => setFormData({...formData, description: e.currentTarget.innerHTML})}
+              />
+            </div>
           </div>
         </div>
 
@@ -168,7 +211,7 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
             >
               <option value="">Select Location...</option>
               {locations.map(l => (
-                <option key={l._id} value={l.name}>{l.name}</option>
+                <option key={findId(l)} value={l.name}>{l.name}</option>
               ))}
             </select>
             
@@ -198,11 +241,14 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
                   value=""
                 >
                   <option value="">Add Services...</option>
-                  {services.filter(s => 
-                    s.locations?.includes(formData.locations[0]) && 
-                    !formData.services.some(curr => curr.serviceId === s._id)
-                  ).map(s => (
-                    <option key={s._id} value={s._id}>{s.name}</option>
+                  {services.filter(s => {
+                    const sId = findId(s);
+                    const currentLoc = formData.locations?.[0];
+                    return Array.isArray(s.locations) && 
+                           s.locations.includes(currentLoc) && 
+                           !formData.services?.some(curr => findId(curr.serviceId) === sId);
+                  }).map(s => (
+                    <option key={findId(s)} value={findId(s)}>{s.name}</option>
                   ))}
                 </select>
                 
@@ -210,17 +256,21 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
                   {formData.services.length === 0 ? (
                     <span className={localStyles.noItems}>No services added</span>
                   ) : (
-                    formData.services.map(sItem => (
-                      <div key={sItem.serviceId} className={localStyles.chip}>
-                        {services.find(s => s._id === sItem.serviceId)?.name || "Service Item"}
-                        <span 
-                          className={localStyles.removeChip} 
-                          onClick={() => toggleService(sItem.serviceId)}
-                        >
-                          <X size={14} />
-                        </span>
-                      </div>
-                    ))
+                    formData.services.map(sItem => {
+                      const sItemServiceId = findId(sItem.serviceId);
+                      const sObj = services.find(s => findId(s) === sItemServiceId);
+                      return (
+                        <div key={sItemServiceId} className={localStyles.chip}>
+                          {sObj?.name || "Service Item"}
+                          <span 
+                            className={localStyles.removeChip} 
+                            onClick={() => toggleService(sItemServiceId)}
+                          >
+                            <X size={14} />
+                          </span>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </>

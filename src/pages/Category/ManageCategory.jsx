@@ -16,13 +16,15 @@ import {
   ChevronRight,
   Tag,
   Layers,
-  LayoutGrid
+  LayoutGrid,
+  Upload
 } from "lucide-react";
 import {
   fetchCategories,
   removeCategory,
   updateCategory,
 } from "../../services/categoryServices";
+import { uploadLocationImage } from "../../services/locationServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
@@ -179,6 +181,20 @@ const ManageCategory = () => {
     };
     updateMutation.mutate(payload);
   };
+  const handleImageUpdate = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await uploadLocationImage(file);
+      const url = res.url || res.data?.url || res.imageUrl;
+      if (url && selectedCategory) {
+        const { _id, createdAt, updatedAt, __v, ...rest } = selectedCategory;
+        updateMutation.mutate({ ...rest, image: url });
+      }
+    } catch (err) {
+      console.error("Image update failed:", err);
+    }
+  };
 
   const handleExport = () => {
     if (!categories.length) return toast.error("No data to export");
@@ -306,10 +322,10 @@ const ManageCategory = () => {
               }}
             >
               {[
-                { label: "Label", key: "label", value: selectedCategory?.label },
-                { label: "Value", key: "value", value: selectedCategory?.value },
-                { label: "Type", key: "type", value: selectedCategory?.type },
-                { label: "Description", key: "description", value: selectedCategory?.description },
+                { label: "Label", key: "label", value: selectedCategory?.label, canEdit: true },
+                { label: "Value", key: "value", value: selectedCategory?.value, canEdit: false },
+                { label: "Type", key: "type", value: selectedCategory?.type, canEdit: true },
+                { label: "Description", key: "description", value: selectedCategory?.description, canEdit: true },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
                   <div className={locationStyles.inlineRowWrapper}>
@@ -358,14 +374,16 @@ const ManageCategory = () => {
                           <span className={locationStyles.fieldValue}>
                             {field.value || "---"}
                           </span>
-                          <Pencil
-                            size={14}
-                            className={locationStyles.editIconSmall}
-                            onClick={() => {
-                              setEditingField(field.key);
-                              setEditValue(selectedCategory[field.key]);
-                            }}
-                          />
+                          {field.canEdit !== false && (
+                            <Pencil
+                              size={14}
+                              className={locationStyles.editIconSmall}
+                              onClick={() => {
+                                setEditingField(field.key);
+                                setEditValue(selectedCategory[field.key]);
+                              }}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
@@ -376,26 +394,31 @@ const ManageCategory = () => {
               <div className={locationStyles.detailRow} style={{ gridColumn: "1 / span 2", borderBottom: 'none' }}>
                 <div className={locationStyles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start" }}>
                   <label className={locationStyles.fieldLabel} style={{ marginBottom: "12px" }}>Preview Image</label>
-                  <div className={locationStyles.fieldValueWrapper} style={{ width: "100%", maxWidth: "400px", display: 'flex', justifyContent: 'flex-start' }}>
-                    {selectedCategory?.image ? (
-                      <img
-                        src={selectedCategory.image}
-                        alt="Preview"
-                        style={{ 
-                          width: "100%", 
-                          height: "200px", 
-                          objectFit: "contain", 
-                          borderRadius: "12px",
-                          background: "#f8f9ff",
-                          border: "1px solid #e0e5f2",
-                          padding: "10px"
-                        }}
-                      />
-                    ) : (
-                      <div style={{ width: '100%', height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8f9ff', borderRadius: '12px', border: '1px solid #e0e5f2' }}>
-                        <Tag size={48} color="#a3aed0" />
-                      </div>
-                    )}
+                  <div className={locationStyles.fieldValueWrapper} style={{ width: "100%", maxWidth: "400px" }}>
+                    <div 
+                      className={styles.detailImageContainer} 
+                      onClick={() => document.getElementById("catDetailImageInput").click()}
+                    >
+                      {selectedCategory?.image ? (
+                        <div className={styles.detailImageWrapper}>
+                          <img
+                            src={selectedCategory.image}
+                            alt="Preview"
+                            className={styles.detailPreviewImg}
+                          />
+                          <div className={styles.imageEditOverlay}>
+                            <Upload size={20} />
+                            <span>Change Image</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className={styles.detailImageFallback}>
+                          <Tag size={48} color="#a3aed0" />
+                          <span>Upload Image</span>
+                        </div>
+                      )}
+                      <input id="catDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -411,7 +434,7 @@ const ManageCategory = () => {
       {isLoading && <Loader fullPage={true} text="Loading Categories..." />}
 
       <div className={styles.tableHeaderSection}>
-        <h1 className={styles.tableTitle}>Category Management</h1>
+        <h1 className={styles.tableTitle}>Category</h1>
 
         <div className={styles.rightActions}>
           <div className={styles.searchWrapper}>

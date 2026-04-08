@@ -57,13 +57,23 @@
 .selectInput {
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #d1d9e6; /* Cleaner border */
+  border: 1px solid #d1d9e6;
   border-radius: 10px;
   font-size: 14px;
   outline: none;
   background: #fdfdfd;
   transition: all 0.2s ease;
   color: #1b2559;
+}
+
+.selectInput {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+  padding-right: 40px;
+  cursor: pointer;
 }
 
 .inputGroup input:focus,
@@ -202,6 +212,27 @@
 
 .removeImageOverlay:hover {
   transform: scale(1.1);
+}
+
+.imageEditOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.2s ease;
+  font-size: 14px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.imageDropzone:hover .imageEditOverlay {
+  opacity: 1;
 }
 
 .spin {

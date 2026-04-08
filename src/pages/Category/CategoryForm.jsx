@@ -13,6 +13,7 @@ import { uploadLocationImage } from "../../services/locationServices";
 import { createCategory, updateCategory } from "../../services/categoryServices";
 import styles from "./categoryForm.module.css";
 import { toast } from "react-hot-toast";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 
 const CategoryForm = ({ editData, onClose, onSuccess }) => {
   const [loading, setLoading] = useState(false);
@@ -34,8 +35,8 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
       const res = await uploadLocationImage(file);
       const finalUrl = res?.data?.url || res?.url || (typeof res?.data === "string" ? res.data : "");
       if (finalUrl) setImageUrl(finalUrl);
-    } catch {
-      toast.error("Image upload failed");
+    } catch (err) {
+      console.error("Image upload failed:", err);
     } finally {
       setUploading(false);
     }
@@ -52,7 +53,7 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!imageUrl) {
       return toast.error("Please upload a category image first");
     }
@@ -64,6 +65,7 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
         label: formData.label,
         value: formData.value,
         type: formData.type,
+        displayOrder: Number(formData.displayOrder) || 1,
         description: formData.description,
         image: imageUrl || "",
       };
@@ -134,12 +136,10 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
 
             <div className="gx-input-group">
               <label className="gx-label">DESCRIPTION</label>
-              <textarea
-                className="gx-textarea"
-                rows="3"
-                placeholder="Enter brief description..."
+              <RichTextEditor
                 value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                onChange={(html) => setFormData({ ...formData, description: html })}
+                placeholder="Category description..."
               />
             </div>
           </div>
@@ -149,22 +149,27 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
             <div className="gx-section-header">
               <Info size={18} /> <span>MEDIA</span>
             </div>
-            <label className={styles.imageDropzone}>
+            <div className={styles.imageDropzone} onClick={() => !imageUrl && document.getElementById("catImageInput").click()}>
               {uploading ? (
                 <Loader2 className="gx-spin" />
               ) : imageUrl ? (
                 <div style={{ position: "relative", width: "100%", height: "100%" }}>
                   <img src={imageUrl} className={styles.previewImage} alt="category" />
+                  <div className={styles.imageEditOverlay}>
+                    <Upload size={20} />
+                    <span>Change Image</span>
+                  </div>
                   <button
                     type="button"
                     className={styles.removeImageOverlay}
                     onClick={(e) => {
-                      e.preventDefault();
+                      e.stopPropagation(); // Prevent opening file picker
                       setImageUrl("");
                     }}
                   >
                     <X size={16} />
                   </button>
+                  <input id="catImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />
                 </div>
               ) : (
                 <>
@@ -172,8 +177,8 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
                   <span>Upload Image</span>
                 </>
               )}
-              {!imageUrl && <input type="file" hidden onChange={handleImageUpload} accept="image/*" />}
-            </label>
+              {!imageUrl && <input id="catImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />}
+            </div>
           </div>
         </div>
 

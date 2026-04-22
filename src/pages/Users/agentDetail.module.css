@@ -85,8 +85,12 @@
 .singleImageContainer { margin-top: 20px; display: flex; flex-direction: column; align-items: center; border-top: 1px dashed #ddd; padding-top: 20px; }
 
 /* Status Labels */
-.statusActive { color: #05cd99; font-weight: 700; }
-.statusInactive { color: #ee5d50; font-weight: 700; }
+.statusActive,
+.statusInactive {
+  color: #000;
+  font-weight: 400;
+  font-size: 14px;
+}
 .noData { padding: 40px; text-align: center; color: #666; }
 
 @media (max-width: 768px) {

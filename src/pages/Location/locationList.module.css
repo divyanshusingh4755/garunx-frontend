@@ -5,10 +5,13 @@
   min-height: 100vh;
   position: relative;
 }
+
 /* --- Step 4: CSS Update Karein --- */
 .tableCard {
-  position: relative; /* Zaroori hai absolute pagination ke liye */
-  padding-bottom: 20px; /* Pagination bar ki jagah chhodein */
+  position: relative;
+  /* Zaroori hai absolute pagination ke liye */
+  padding-bottom: 20px;
+  /* Pagination bar ki jagah chhodein */
 }
 
 .paginationStickyBar {
@@ -51,8 +54,10 @@
 }
 
 .pageNumber b {
-  color: #4318FF; /* Dashboard ka theme color */
+  color: #4318FF;
+  /* Dashboard ka theme color */
 }
+
 /* .tableCard {
   background: white;
   border-radius: 0px;
@@ -154,13 +159,20 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
   animation: slideIn 0.3s ease-out;
 }
 
 @keyframes slideIn {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .modalHeader {
@@ -193,21 +205,29 @@
 }
 
 /* --- Action Buttons --- */
-  .ghostBtn, .primaryBtn {
-  background: #fff; 
-  border: 1px solid #e0e5f2; 
-  padding: 8px 12px; 
-  border-radius: 8px; 
-  font-weight: 400; 
-  cursor: pointer; 
-  display: flex; 
-  align-items: center; 
-  gap: 8px; 
+.ghostBtn,
+.primaryBtn {
+  background: #fff;
+  border: 1px solid #e0e5f2;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   white-space: nowrap;
-  }
-.primaryBtn { color: #2b3674; }
-.ghostBtn { color: #6a6e87; }
+}
+
+.primaryBtn {
+  color: #2b3674;
+}
+
+.ghostBtn {
+  color: #6a6e87;
+}
+
 /* .ghostBtn {
   background: #ffffff;
   border: 1px solid #e0e5f2;
@@ -239,14 +259,17 @@
 .globalTableContainer {
   width: 100%;
   overflow-x: auto;
-  margin-top: 10px; /* Space above table */
+  margin-top: 10px;
+  /* Space above table */
 }
 
 /* Rows ke beech ka padding set karne ke liye (Users jaisa look) */
 .globalTableContainer td {
-  padding: 6px 4px !important; /* Ye row ko breathing space dega */
+  padding: 6px 4px !important;
+  /* Ye row ko breathing space dega */
   vertical-align: middle;
-  height: 20px; /* Fixed height for consistency */
+  height: 20px;
+  /* Fixed height for consistency */
 }
 
 .globalTableContainer th {
@@ -262,12 +285,17 @@
 
 /* Location name link styling */
 .locationNameLink {
-  font-size: 14px; font-weight: 400; color: #000; cursor: pointer;
+  font-size: 14px;
+  font-weight: 400;
+  color: #000;
+  cursor: pointer;
 }
 
 .locationNameLink:hover {
-  color: #4318ff; text-decoration: underline;
+  color: #4318ff;
+  text-decoration: underline;
 }
+
 /* --- Table Styles --- */
 .responsiveTable {
   width: 100%;
@@ -280,10 +308,11 @@
   font-weight: 400;
   cursor: pointer;
 } */
-.deleteActionBtn{
+.deleteActionBtn {
   background-color: #fff;
   border: none;
 }
+
 .tabNav {
   display: flex;
   gap: 25px;
@@ -295,7 +324,7 @@
 }
 
 .activeTab {
-  color:#000;
+  color: #000;
   border-bottom: 1px solid #000;
   padding-bottom: 10px;
   font-weight: 400;
@@ -318,7 +347,8 @@
 }
 
 .pinIcon {
-  background: #108ACC; /* Primary Branding Color */
+  background: #108ACC;
+  /* Primary Branding Color */
   padding: 6px;
   border-radius: 8px;
   display: flex;
@@ -328,8 +358,10 @@
 
 .detailsGridContainer {
   display: grid;
-  grid-template-columns: 1fr 1fr; /* Do columns mein divide karne ke liye */
-  gap: 0 60px; /* Horizontal gap badhaya hai readability ke liye */
+  grid-template-columns: 1fr 1fr;
+  /* Do columns mein divide karne ke liye */
+  gap: 0 60px;
+  /* Horizontal gap badhaya hai readability ke liye */
   background: #ffffff;
   padding: 20px;
   border-radius: 15px;
@@ -357,7 +389,8 @@
 
 .fieldLabel {
   font-size: 14px;
-  color: #707eae; /* Muted label color */
+  color: #707eae;
+  /* Muted label color */
   font-weight: 500;
 }
 
@@ -369,7 +402,8 @@
 
 .fieldValue {
   font-size: 14px;
-  color: #1b2559; /* Dark text for values */
+  color: #1b2559;
+  /* Dark text for values */
   font-weight: 600;
   margin-right: 10px;
 }
@@ -411,7 +445,8 @@
 }
 
 .saveIcon {
-  color: #05cd99; /* Success Green */
+  color: #05cd99;
+  /* Success Green */
   cursor: pointer;
   background: #e6fcf5;
   padding: 4px;
@@ -419,18 +454,21 @@
 }
 
 .cancelIcon {
-  color: #ee5d50; /* Danger Red */
+  color: #ee5d50;
+  /* Danger Red */
   cursor: pointer;
   background: #fff5f5;
   padding: 4px;
   border-radius: 6px;
 }
+
 .detailsGridContainer {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 60px;
   background: #ffffff;
-  padding: 10px 25px; /* Padding thoda adjust kiya */
+  padding: 10px 25px;
+  /* Padding thoda adjust kiya */
   border-radius: 15px;
   border: 1px solid #e0e5f2;
   margin-top: 15px;
@@ -457,8 +495,9 @@
   color: #707eae;
   font-weight: 500;
   /* Label ke liye fixed width de sakte hain agar alignment perfect chahiye */
-  min-width: 120px; 
+  min-width: 120px;
 }
+
 /* Container ko relative rakhna zaroori hai */
 .searchContainer {
   position: relative;
@@ -472,7 +511,8 @@
   position: absolute;
   left: 12px;
   z-index: 10;
-  pointer-events: none; /* Taaki icon par click karne se bhi input focus ho */
+  pointer-events: none;
+  /* Taaki icon par click karne se bhi input focus ho */
 }
 
 .searchInput {
@@ -488,9 +528,11 @@
 
 .searchInput:focus {
   border-color: #015F9D;
-  width: 200px; /* Focus hone par smooth lamba hoga */
+  width: 200px;
+  /* Focus hone par smooth lamba hoga */
   box-shadow: 0 0 0 2px rgba(1, 95, 157, 0.1);
 }
+
 .invisibleOverlay {
   position: fixed;
   top: 0;
@@ -498,18 +540,22 @@
   width: 100vw;
   height: 100vh;
   background: transparent;
-  z-index: 999; /* Popup se niche */
+  z-index: 999;
+  /* Popup se niche */
 }
+
 /* Header actions layout adjustment */
 .actions {
   display: flex;
   gap: 12px;
   align-items: center;
 }
+
 /* --- Mobile Responsiveness --- */
 @media (max-width: 900px) {
   .detailsGridContainer {
-    grid-template-columns: 1fr; /* Single column on tablets */
+    grid-template-columns: 1fr;
+    /* Single column on tablets */
     gap: 0;
   }
 }
@@ -520,11 +566,12 @@
     align-items: flex-start;
     gap: 8px;
   }
-  
+
   .fieldValue {
     text-align: left;
   }
 }
+
 .detailsContentWrapper {
   display: flex;
   flex-direction: column;
@@ -536,7 +583,8 @@
   display: flex;
   flex-direction: column;
   align-items: left;
-  gap: 10px; /* Label aur image ke beech space */
+  gap: 10px;
+  /* Label aur image ke beech space */
   padding-top: 10px;
   border-top: 1px solid #f1f5f9;
 }
@@ -548,20 +596,25 @@
   border: 1px solid #e2e8f0;
   overflow: hidden;
   display: flex;
-  align-items: center;    /* Vertically center */
-  justify-content: center;  /* Horizontally center */
-  background: #f8fafc; /* Placeholder icon ya empty space ke liye */
-  padding: 5px; /* Thoda space boundary se taaki clean dikhe */
+  align-items: center;
+  /* Vertically center */
+  justify-content: center;
+  /* Horizontally center */
+  background: #f8fafc;
+  /* Placeholder icon ya empty space ke liye */
+  padding: 5px;
+  /* Thoda space boundary se taaki clean dikhe */
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 .locationImg {
   max-width: 100%;
   max-height: 100%;
-  object-fit: contain; 
-  
+  object-fit: contain;
+
   display: block;
 }
+
 .inlineSelect {
   padding: 8px 12px;
   border: 1px solid #015F9D;
@@ -571,7 +624,7 @@
   width: 100%;
   min-width: 200px;
   cursor: pointer;
-  
+
   /* --- Visibility & Icon Fix --- */
   background-color: #ffffff !important;
   color: #000000 !important;
@@ -596,12 +649,15 @@
   background-color: #ffffff !important;
   color: #000000 !important;
 }
+
 /* .imagePreviewSmall svg {
   width: 40px;
   height: 40px;
   color: #cbd5e0;
 } */
-.relative { position: relative; }
+.relative {
+  position: relative;
+}
 
 .filterPopup {
   position: absolute;
@@ -611,46 +667,123 @@
   background: white;
   border: 1px solid #e0e5f2;
   border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
   padding: 16px;
   z-index: 1000;
   animation: slideDown 0.2s ease-out;
 }
+
 @media (max-width: 600px) {
   .rightActions {
-    justify-content: flex-start; /* Mobile par buttons left se start honge */
-    gap: 12px 8px; /* Pehla (12px) niche wali row ke liye gap hai */
+    justify-content: flex-start;
+    /* Mobile par buttons left se start honge */
+    gap: 12px 8px;
+    /* Pehla (12px) niche wali row ke liye gap hai */
     width: 100%;
   }
 
   /* Buttons ko thoda sa flexible banane ke liye */
   .rightActions button {
-    flex: 0 1 auto; /* Buttons apni natural width lenge */
+    flex: 0 1 auto;
+    /* Buttons apni natural width lenge */
     padding: 8px 12px;
     font-size: 13px;
-    white-space: nowrap; /* Text ko ek hi line mein rakhega */
+    white-space: nowrap;
+    /* Text ko ek hi line mein rakhega */
   }
 }
 
 /* --- Extra Small Screen (Jahan 2-2 buttons aane chahiye) --- */
 @media (max-width: 400px) {
   .rightActions button {
-    flex: 1 1 45%; /* Ek row mein 2 buttons fit karne ke liye */
+    flex: 1 1 45%;
+    /* Ek row mein 2 buttons fit karne ke liye */
     justify-content: center;
   }
 }
+
 @keyframes slideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.popupHeader { display: flex; justify-content: space-between; font-weight: 700; color: #1b2559; margin-bottom: 15px; }
-.popupBody { display: flex; flex-direction: column; gap: 12px; }
-.inputBox label { display: block; font-size: 12px; color: #707eae; margin-bottom: 4px; font-weight: 600; }
-.inputBox input { width: 100%; padding: 8px; border: 1px solid #d1d9e6; border-radius: 8px; font-size: 13px; }
-.popupFooter { display: flex; justify-content: space-between; margin-top: 15px; border-top: 1px solid #f4f7fe; padding-top: 10px; }
-.resetBtn { border: none; background: none; color: #ee5d50; cursor: pointer; font-size: 12px; }
-.applyBtn { background: #0E87C9; color: white; border: none; padding: 6px 14px; border-radius: 8px; cursor: pointer; }
-.cursorPointer { cursor: pointer; }
-.loaderWrapper { position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; justify-content: center; align-items: center; z-index: 100; }
-.spin { animation: spin 1s linear infinite; color: #1b2559; }
+.popupHeader {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  color: #1b2559;
+  margin-bottom: 15px;
+}
+
+.popupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inputBox label {
+  display: block;
+  font-size: 12px;
+  color: #707eae;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.inputBox input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #d1d9e6;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.popupFooter {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 15px;
+  border-top: 1px solid #f4f7fe;
+  padding-top: 10px;
+}
+
+.resetBtn {
+  border: none;
+  background: none;
+  color: #ee5d50;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.applyBtn {
+  background: #0E87C9;
+  color: white;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cursorPointer {
+  cursor: pointer;
+}
+
+.loaderWrapper {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+  color: #1b2559;
+}

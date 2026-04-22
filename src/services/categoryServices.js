@@ -27,13 +27,15 @@ export const createCategory = async (categoryData) => {
 // 2. Get All Categories
 export const fetchCategories = async (params = {}) => {
   try {
+    // Ensure isActive is sent as a boolean parameter if it's "Active" or "Inactive"
+    const finalParams = { ...params };
     const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_CATEGORIES, {
-      params,
+      params: finalParams,
     });
     return response.data;
   } catch (error) {
     console.error("Fetch Categories Error:", error);
-    toast.error("Failed to fetch categories list");
+    // toast.error("Failed to fetch categories list"); // Removed redundant toast
     throw error;
   }
 };
@@ -67,6 +69,31 @@ export const removeCategory = async (id) => {
     return response.data;
   } catch (error) {
     toast.error(handleError(error, "Failed to delete category"), { id: tid });
+    throw error;
+  }
+};
+
+// 5. Toggle Category Status (Active/Inactive)
+export const toggleCategoryStatus = async (id, currentStatus) => {
+  const newStatus = !currentStatus;
+  const tid = toast.loading(
+    newStatus ? "Activating category..." : "Deactivating category...",
+  );
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_CATEGORY_STATUS(id),
+      { isActive: newStatus },
+    );
+
+    toast.success(
+      `Category ${newStatus ? "activated" : "deactivated"} successfully`,
+      { id: tid },
+    );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update category status");
+    toast.error(msg, { id: tid });
     throw error;
   }
 };

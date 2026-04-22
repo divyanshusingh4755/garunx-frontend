@@ -44,11 +44,12 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
 
   const handleLabelChange = (e) => {
     const label = e.target.value;
-    const updates = { label };
-    if (!editData) {
-      updates.value = label.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    }
-    setFormData(prev => ({ ...prev, ...updates }));
+    const value = label.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    setFormData(prev => ({
+      ...prev,
+      label,
+      value
+    }));
   };
 
   const handleSubmit = async (e) => {

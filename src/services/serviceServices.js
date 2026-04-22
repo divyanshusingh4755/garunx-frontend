@@ -32,22 +32,19 @@ export const fetchServices = async (params = {}) => {
     return response.data;
   } catch (error) {
     console.error("Fetch Services Error:", error);
-    toast.error("Failed to fetch services list");
-    throw error;
   }
 };
 
 // 2.5 Get Service Detail (with Mandatory Location)
 export const fetchServiceDetail = async (id, location) => {
-  if (!location) return null;
   try {
-    // Normalize location to lowercase to match variant data
-    const normalizedLoc = String(location).toLowerCase();
-    const response = await axiosInstance.get(API_ENDPOINTS.GET_SERVICE_DETAIL(id, encodeURIComponent(normalizedLoc)));
+    // Normalize location to lowercase to match variant data if provided
+    const normalizedLoc = location ? String(location).toLowerCase() : undefined;
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_SERVICE_DETAIL(id, normalizedLoc));
     return response.data?.data || response.data;
   } catch (error) {
     console.error("Fetch Service Detail Error:", error);
-    toast.error("Failed to load service detail");
+    // toast.error("Failed to load service detail"); // Removed redundant toast
     throw error;
   }
 };
@@ -97,18 +94,49 @@ export const createSubservice = async (serviceId, subserviceData) => {
   }
 };
 
-// 6. Add Products to Subservice
-export const addSubserviceProducts = async (serviceId, subserviceId, variantIds) => {
-  const tid = toast.loading("Mapping items to subservice...");
+// 6. Add Variants to Subservice (with metadata)
+export const addSubserviceProducts = async (serviceId, subserviceId, variants, showToast = true) => {
+  const tid = showToast ? toast.loading("Mapping items to subservice...") : null;
   try {
     const response = await axiosInstance.post(
-      API_ENDPOINTS.ADD_PRODUCTS_TO_SUBSERVICE(serviceId, subserviceId),
-      { variantIds },
+      API_ENDPOINTS.ADD_VARIANTS_TO_SUBSERVICE(serviceId, subserviceId),
+      { variants },
     );
-    toast.success("Successfully mapped!", { id: tid });
+    if (showToast) toast.success("Successfully mapped!", { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Failed to map items"), { id: tid });
+    if (showToast) toast.error(handleError(error, "Failed to map items"), { id: tid });
+    throw error;
+  }
+};
+
+// 6.5 Remove Variant from Subservice
+export const removeSubserviceProduct = async (serviceId, subserviceId, variantId, showToast = true) => {
+  const tid = showToast ? toast.loading("Removing mapping...") : null;
+  try {
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.REMOVE_SUB_PRODUCT(serviceId, subserviceId, variantId)
+    );
+    if (showToast) toast.success("Successfully removed!", { id: tid });
+    return response.data;
+  } catch (error) {
+    if (showToast) toast.error(handleError(error, "Failed to remove mapping"), { id: tid });
+    throw error;
+  }
+};
+
+// 6.6 Update Variant in Subservice (PATCH)
+export const updateSubserviceVariant = async (serviceId, subserviceId, variantId, metadata, showToast = true) => {
+  const tid = showToast ? toast.loading("Updating variant...") : null;
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_SUB_VARIANT(serviceId, subserviceId, variantId),
+      metadata
+    );
+    if (showToast) toast.success("Variant updated!", { id: tid });
+    return response.data;
+  } catch (error) {
+    if (showToast) toast.error(handleError(error, "Update failed"), { id: tid });
     throw error;
   }
 };
@@ -127,6 +155,31 @@ export const updateSubservice = async (serviceId, subserviceId, subserviceData) 
     return response.data;
   } catch (error) {
     toast.error(handleError(error, "Failed to update subservice"), { id: tid });
+    throw error;
+  }
+};
+
+// 8. Toggle Service Status (Active/Inactive)
+export const toggleServiceStatus = async (id, currentStatus) => {
+  const newStatus = !currentStatus;
+  const tid = toast.loading(
+    newStatus ? "Activating service..." : "Deactivating service...",
+  );
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_SERVICE_STATUS(id),
+      { isActive: newStatus },
+    );
+
+    toast.success(
+      `Service ${newStatus ? "activated" : "deactivated"} successfully`,
+      { id: tid },
+    );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update service status");
+    toast.error(msg, { id: tid });
     throw error;
   }
 };

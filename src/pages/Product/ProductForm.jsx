@@ -8,10 +8,12 @@ import {
   Info,
   MapPin,
   Layers,
+  X,
+  ChevronRight,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { uploadLocationImage } from "../../services/locationServices";
-import { createProduct, updateProduct, removeProductVariant } from "../../services/productServices";
+import { createProduct, updateProduct, removeProductVariant, addProductVariant } from "../../services/productServices";
 import { fetchLocations } from "../../services/locationServices";
 import { fetchCategories } from "../../services/categoryServices";
 import styles from "./productForm.module.css";
@@ -37,7 +39,7 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
   // --- 📡 FETCH CATEGORIES (Product Type) ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["productCategories"],
-    queryFn: () => fetchCategories({ type: "product" }),
+    queryFn: () => fetchCategories({ type: "product", isActive: true }),
   });
 
   const categoriesList = useMemo(() => {
@@ -103,6 +105,36 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
     }
   };
 
+  const handleSaveNewVariant = async (index, variant) => {
+    const productId = editData?._id?.$oid || editData?._id;
+    if (!productId) return;
+
+    if (!variant.location || !variant.price || !variant.tier) {
+      return toast.error("Location, Tier and Price are required!");
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        location: variant.location.toLowerCase(),
+        tier: variant.tier.toLowerCase(),
+        price: Number(variant.price),
+        ...(variant.description && { description: variant.description }),
+      };
+      const res = await addProductVariant(productId, payload);
+      
+      // Update the variant in the local state with the returned _id
+      const newVariant = res.data || res.variant || res;
+      const newVariants = [...formData.variants];
+      newVariants[index] = newVariant;
+      setFormData({ ...formData, variants: newVariants });
+    } catch (err) {
+      console.error("Failed to add variant:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -119,6 +151,7 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
         description: formData.description,
         isRemovable: formData.isRemovable,
         variants: formData.variants.map((v) => ({
+          ...(v._id && { _id: v._id }),
           location: v.location.toLowerCase(),
           tier: v.tier.toLowerCase(),
           price: Number(v.price),
@@ -190,6 +223,19 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
                 onChange={(html) => setFormData({ ...formData, description: html })}
                 placeholder="Product detailed description..."
               />
+            </div>
+
+            <div className="gx-input-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
+              <input
+                type="checkbox"
+                id="isRemovable"
+                checked={formData.isRemovable}
+                onChange={(e) => setFormData({ ...formData, isRemovable: e.target.checked })}
+                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+              />
+              <label htmlFor="isRemovable" className="gx-label" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                IS REMOVABLE
+              </label>
             </div>
           </div>
 
@@ -330,15 +376,29 @@ const ProductForm = ({ editData, onClose, onSuccess }) => {
                     />
                   </div>
                 </div>
-                {formData.variants.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveVariant(index, variant)}
-                    className={styles.removeBtn}
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                )}
+                <div className={styles.variantActions}>
+                  {editData?._id && !variant._id && (
+                    <button
+                      type="button"
+                      onClick={() => handleSaveNewVariant(index, variant)}
+                      className={styles.saveVariantBtn}
+                      title="Save Variant"
+                      disabled={loading}
+                    >
+                      {loading ? <Loader2 size={18} className="gx-spin" /> : <ChevronRight size={18} />}
+                    </button>
+                  )}
+                  {formData.variants.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveVariant(index, variant)}
+                      className={styles.removeBtn}
+                      title="Delete Variant"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

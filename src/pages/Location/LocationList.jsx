@@ -3,7 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchLocations,
   removeLocation,
+  toggleLocationStatus,
 } from "../../services/locationServices";
+import usersStyles from "../Users/users.module.css";
 import { exportToCSV } from "../../utils/exportUtils";
 import { useNavigate } from "react-router-dom";
 import {
@@ -16,6 +18,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  UserCheck,
 } from "lucide-react";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
@@ -29,6 +32,7 @@ const MASTER_COLUMN_CONFIGS = {
   pincode: { header: "Pincode", key: "pincode" },
   city: { header: "City", key: "city" },
   state: { header: "State", key: "state" },
+  status: { header: "Status", key: "status" },
   createdAt: { header: "Date", key: "createdAt" },
 };
 
@@ -41,6 +45,7 @@ const LocationList = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [activeStatus, setActiveStatus] = useState("All");
 
   // Table Config
   const [visibleKeys, setVisibleKeys] = useState([
@@ -49,6 +54,7 @@ const LocationList = () => {
     "pincode",
     "city",
     "state",
+    "status",
     "createdAt",
   ]);
   const [sortConfig, setSortConfig] = useState({
@@ -70,7 +76,7 @@ const LocationList = () => {
 
   // --- Step 2: useQuery Update Karein ---
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["locations", appliedFilters, sortConfig, currentPage], // currentPage yahan add karein
+    queryKey: ["locations", appliedFilters, sortConfig, currentPage, activeStatus],
     queryFn: () =>
       fetchLocations({
         searchTerm: appliedFilters.searchTerm || undefined,
@@ -78,19 +84,42 @@ const LocationList = () => {
         pincode: appliedFilters.pincodeFilter || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
-        page: currentPage, // 👈 Ye API ko page number bhejega
-        limit: 10, // 👈 Per page data limit
+        page: currentPage,
+        limit: 10,
+        status:
+          activeStatus === "Active"
+            ? true
+            : activeStatus === "Inactive"
+              ? false
+              : undefined,
       }),
     keepPreviousData: true,
   });
 
   const totalPages = data?.totalPages || 1; // API se total pages nikaalein
 
-  const locations = useMemo(() => data?.data || [], [data]);
+  const locations = useMemo(() => {
+    const list = data?.data || data || [];
+    if (!Array.isArray(list)) return [];
+    if (activeStatus === "Active") {
+      return list.filter((l) => l.status !== false && l.isActive !== false);
+    }
+    if (activeStatus === "Inactive") {
+      return list.filter((l) => l.status === false || l.isActive === false);
+    }
+    return list;
+  }, [data, activeStatus]);
 
   const deleteMutation = useMutation({
     mutationFn: (id) => removeLocation(id),
     onSuccess: () => queryClient.invalidateQueries(["locations"]),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => toggleLocationStatus(id, currentStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["locations"]);
+    },
   });
 
   useEffect(() => {
@@ -185,6 +214,21 @@ const LocationList = () => {
               : "N/A"}
           </span>
         );
+      } else if (key === "status") {
+        config.render = (row) => {
+          const isRowActive = row.status !== false && row.isActive !== false;
+          return (
+            <span
+              className={
+                isRowActive
+                  ? usersStyles.statusActive
+                  : usersStyles.statusInactive
+              }
+            >
+              {isRowActive ? "Active" : "Inactive"}
+            </span>
+          );
+        };
       }
 
       cols.push(config);
@@ -194,20 +238,37 @@ const LocationList = () => {
     cols.push({
       header: "Actions",
       render: (row) => (
-        <button
-          className={styles.deleteActionBtn}
-          onClick={() =>
-            window.confirm("Are you sure you want to delete this location?") &&
-            deleteMutation.mutate(row._id?.$oid || row._id)
-          }
-        >
-          <Trash2 size={18} color="#ee5d50" />
-        </button>
+        <div className={usersStyles.actionGroup} style={{ gap: "5px" }}>
+          <button
+            className={styles.deleteActionBtn}
+            title={row.status !== false ? "Deactivate" : "Activate"}
+            onClick={() => {
+              const locId = row._id?.$oid || row._id;
+              const isRowActive = row.status !== false && row.isActive !== false;
+              if (
+                window.confirm(
+                  `Are you sure you want to ${isRowActive ? "deactivate" : "activate"} this location?`,
+                )
+              ) {
+                statusMutation.mutate({
+                  id: locId,
+                  currentStatus: isRowActive,
+                });
+              }
+            }}
+          >
+            {row.status !== false && row.isActive !== false ? (
+              <Trash2 size={18} color="#ee5d50" />
+            ) : (
+              <UserCheck size={18} color="#1089CB" />
+            )}
+          </button>
+        </div>
       ),
     });
 
     return cols;
-  }, [visibleKeys, navigate, deleteMutation]); // 👈 visibleKeys yahan hona MUST hai
+  }, [visibleKeys, navigate, deleteMutation, statusMutation]); // 👈 visibleKeys yahan hona MUST hai
 
   return (
     <div className={styles.container}>
@@ -376,8 +437,19 @@ const LocationList = () => {
           </div>
         </div>
 
-        <div className={styles.tabNav}>
-          <span className={styles.activeTab}>All Locations</span>
+        <div className={usersStyles.tabs}>
+          {["All", "Active", "Inactive"].map((s) => (
+            <button
+              key={s}
+              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+              onClick={() => {
+                setActiveStatus(s);
+                setCurrentPage(1);
+              }}
+            >
+              {s}
+            </button>
+          ))}
         </div>
 
         <div className={styles.globalTableContainer}>

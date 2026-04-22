@@ -238,14 +238,14 @@
 }
 
 .clickableName:hover {
-  color: #4318ff;
+  color: #000;
   text-decoration: underline;
 }
 
 .statusActive,
 .statusInactive {
   color: #000;
-  padding: 6px 1px;
+  padding: 6px 0px;
   font-size: 14px;
   font-weight: 400;
 }

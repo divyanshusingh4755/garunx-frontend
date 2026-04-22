@@ -57,7 +57,7 @@ export const fetchLocations = async (filters = {}) => {
     return response.data;
   } catch (error) {
     console.error("❌ [Fetch Failed]:", error.response?.data || error.message);
-    toast.error("Failed to fetch locations list");
+    // toast.error("Failed to fetch locations list"); // Removed redundant toast
     throw error;
   } finally {
     console.groupEnd();
@@ -115,6 +115,31 @@ export const removeLocation = async (id) => {
   }
 };
 
+// 5.1 Toggle Location Status
+export const toggleLocationStatus = async (id, currentStatus) => {
+  const newStatus = !currentStatus;
+  const tid = toast.loading(
+    newStatus ? "Activating location..." : "Deactivating location...",
+  );
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_LOCATION_STATUS(id),
+      { status: newStatus, isActive: newStatus },
+    );
+
+    toast.success(
+      `Location ${newStatus ? "activated" : "deactivated"} successfully`,
+      { id: tid },
+    );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update location status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+
 // 6. Create City/State (As per your requirement)
 export const createCity = async (cityData) => {
   const tid = toast.loading("Creating new city/state...");
@@ -142,7 +167,7 @@ export const fetchAllCities = async (params = {}) => {
     return Array.isArray(result) ? result : (result?.data || []);
   } catch (error) {
     console.error("Fetch Cities Error:", error);
-    toast.error("Failed to fetch cities list");
+    // toast.error("Failed to fetch cities list"); // Removed redundant toast
     throw error;
   }
 };
@@ -180,6 +205,31 @@ export const removeCity = async (id) => {
     throw error;
   }
 };
+
+// 7.1 Toggle City Status
+export const toggleCityStatus = async (id, currentStatus) => {
+  const newStatus = !currentStatus;
+  const tid = toast.loading(
+    newStatus ? "Activating city..." : "Deactivating city...",
+  );
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_CITY_STATUS(id),
+      { status: newStatus, isActive: newStatus },
+    );
+
+    toast.success(
+      `City ${newStatus ? "activated" : "deactivated"} successfully`,
+      { id: tid },
+    );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update city status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
 // locationServices.js
 export const createState = async (stateData) => {
   const tid = toast.loading("Creating new state...");
@@ -206,7 +256,7 @@ export const fetchAllStates = async (params = {}) => {
     return Array.isArray(result) ? result : (result?.data || []);
   } catch (error) {
     console.error("Fetch States Error:", error);
-    toast.error("Failed to fetch states list");
+    // toast.error("Failed to fetch states list"); // Removed redundant toast
     throw error;
   }
 };
@@ -240,6 +290,31 @@ export const removeState = async (id) => {
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to delete state");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+
+// 7.2 Toggle State Status
+export const toggleStateStatus = async (id, currentStatus) => {
+  const newStatus = !currentStatus;
+  const tid = toast.loading(
+    newStatus ? "Activating state..." : "Deactivating state...",
+  );
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_STATE_STATUS(id),
+      { status: newStatus, isActive: newStatus },
+    );
+
+    toast.success(
+      `State ${newStatus ? "activated" : "deactivated"} successfully`,
+      { id: tid },
+    );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update state status");
     toast.error(msg, { id: tid });
     throw error;
   }

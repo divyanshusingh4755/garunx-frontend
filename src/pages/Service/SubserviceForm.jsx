@@ -44,8 +44,9 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
       if (isEdit) {
         // Step 1: Update text details
         await updateSubservice(serviceId, subId, data);
-        // Step 2: Update product mappings
-        await addSubserviceProducts(serviceId, subId, data.productIds);
+        // Step 2: Update product mappings (Convert strings to the required object structure)
+        const variantsPayload = (data.productIds || []).map(id => ({ variantId: id, isRemovable: true, isEditable: true }));
+        await addSubserviceProducts(serviceId, subId, variantsPayload);
       } else {
         // Step 1: Create new subservice
         const res = await createSubservice(serviceId, {
@@ -66,8 +67,9 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
         }
 
         if (subId && data.productIds?.length > 0) {
-          // Step 2: Map products
-          await addSubserviceProducts(serviceId, subId, data.productIds);
+          // Step 2: Map products (Convert strings to the required object structure)
+          const variantsPayload = (data.productIds || []).map(id => ({ variantId: id, isRemovable: true, isEditable: true }));
+          await addSubserviceProducts(serviceId, subId, variantsPayload);
         }
       }
       

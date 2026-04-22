@@ -14,6 +14,7 @@ import {
   updateState,
 } from "../../../services/locationServices";
 import styles from "./addState.module.css";
+import { toast } from "react-hot-toast";
 
 const StateForm = ({ editData, onClose, onSuccess }) => {
   const queryClient = useQueryClient();

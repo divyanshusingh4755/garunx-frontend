@@ -21,16 +21,19 @@ import {
   Upload
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { 
-  fetchServiceDetail, 
-  updateService, 
-  fetchServices, 
-  updateSubservice, 
-  createSubservice, 
-  addSubserviceProducts 
+import {
+  fetchServiceDetail,
+  updateService,
+  fetchServices,
+  updateSubservice,
+  createSubservice,
+  addSubserviceProducts,
+  removeSubserviceProduct,
+  updateSubserviceVariant,
+  toggleServiceStatus
 } from "../../services/serviceServices";
 import { fetchCategories } from "../../services/categoryServices";
-import { fetchProducts, fetchSingleProduct } from "../../services/productServices";
+import { fetchProducts, fetchSingleProduct, fetchProductsByLocation, fetchProductDetailsByLocation } from "../../services/productServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -45,10 +48,15 @@ const ServiceDetail = () => {
   const findId = (obj) => {
     if (!obj) return null;
     if (typeof obj === "string") return obj;
-    if (obj.$oid) return obj.$oid;
-    const possibleId = obj._id || obj.id;
-    if (possibleId && typeof possibleId === "object" && possibleId.$oid) return possibleId.$oid;
-    if (possibleId && typeof possibleId === "string") return possibleId;
+    if (obj.data) return findId(obj.data);
+    if (obj.result) return findId(obj.result);
+    // Check for nested $oid or variantId property
+    const idValue = obj.variantId || obj._id || obj.id || obj;
+    if (idValue && typeof idValue === "object") {
+      if (idValue.$oid) return idValue.$oid;
+      return null;
+    }
+    if (idValue && typeof idValue === "string") return idValue;
     return null;
   };
 
@@ -60,7 +68,8 @@ const ServiceDetail = () => {
 
   const [expandedMappingId, setExpandedMappingId] = useState(null);
   const [activeSubForMapping, setActiveSubForMapping] = useState(null);
-  const [tempMappings, setTempMappings] = useState({}); // Stores Variant IDs per subservice
+  // Mapping State: Stores { [subserviceId]: [{ variantId, isRemovable, isEditable }] }
+  const [tempMappings, setTempMappings] = useState({});
   const [productSearch, setProductSearch] = useState("");
 
   // Variant Selection State
@@ -81,7 +90,6 @@ const ServiceDetail = () => {
   const { data: service, isLoading, isError } = useQuery({
     queryKey: ["serviceDetail", id, selectedLocation],
     queryFn: () => fetchServiceDetail(id, selectedLocation),
-    enabled: !!selectedLocation,
   });
 
   useEffect(() => {
@@ -95,7 +103,7 @@ const ServiceDetail = () => {
 
   const { data: categoriesRes } = useQuery({
     queryKey: ["allCategoriesForEdit"],
-    queryFn: () => fetchCategories({ type: "service" })
+    queryFn: () => fetchCategories({ type: "service", isActive: true })
   });
   const categoriesList = useMemo(() => {
     const raw = categoriesRes?.categories || categoriesRes?.data || categoriesRes;
@@ -103,11 +111,15 @@ const ServiceDetail = () => {
   }, [categoriesRes]);
 
   const { data: allProductsRes = [] } = useQuery({
-    queryKey: ["allProductsForServiceDetail", id],
-    queryFn: () => fetchProducts({
-      limit: 1000,
-      serviceId: id
-    }),
+    queryKey: ["allProductsForServiceDetail", id, selectedLocation],
+    queryFn: () => {
+      if (selectedLocation) {
+        const normalized = String(selectedLocation).toLowerCase();
+        console.log("[FETCHING PRODUCTS BY LOCATION]", normalized);
+        return fetchProductsByLocation(normalized);
+      }
+      return fetchProducts({ limit: 1000, serviceId: id });
+    },
     enabled: !!id
   });
   const allProducts = useMemo(() => {
@@ -115,22 +127,8 @@ const ServiceDetail = () => {
   }, [allProductsRes]);
 
   const filteredProducts = useMemo(() => {
-    const list = allProducts;
-    const searchMatches = list.filter(p => !productSearch || p.name?.toLowerCase().includes(productSearch.toLowerCase()));
-
-    if (!selectedLocation) return searchMatches;
-
-    // Filter products that have variants for the selected location
-    const locationMatches = searchMatches.filter(p => {
-      return p.variants?.some(v => {
-        const vLoc = (v.location || "").toString().toLowerCase();
-        return vLoc === selectedLocation.toLowerCase();
-      });
-    });
-
-    // Fallback if no products found for this location
-    return locationMatches.length === 0 ? searchMatches : locationMatches;
-  }, [allProducts, selectedLocation, productSearch]);
+    return allProducts.filter(p => !productSearch || p.name?.toLowerCase().includes(productSearch.toLowerCase()));
+  }, [allProducts, productSearch]);
 
   // --- 🚀 MUTATIONS ---
   const updateMutation = useMutation({
@@ -158,11 +156,17 @@ const ServiceDetail = () => {
       const newTemp = {};
       subs.forEach(s => {
         const sid = findId(s);
-        // Map variants correctly from nested objects or IDs
-        const ids = (s.variants || s.variantIds || s.products || s.productIds || [])
-            .map(item => findId(item))
-            .filter(Boolean);
-        newTemp[sid] = ids;
+        const variants = (s.variants || s.variantIds || s.products || s.productIds || []);
+        newTemp[sid] = variants.map(item => {
+          const vid = findId(item);
+          return {
+            variantId: vid,
+            isRemovable: item.isRemovable ?? item.isOptional ?? false,
+            isEditable: item.isEditable ?? true,
+            quantity: item.quantity ?? 1,
+            displayOrder: item.displayOrder ?? 1
+          };
+        }).filter(v => v.variantId); // Filter out any that failed to find an ID
       });
       setTempMappings(newTemp);
     }
@@ -185,12 +189,12 @@ const ServiceDetail = () => {
 
   const handleCreateSubservice = async () => {
     if (!newSubData.name) return toast.error("Please enter subservice name");
-    
-    const tid = toast.loading("Creating subservice...");
+
     try {
       const res = await createSubservice(id, newSubData);
+      console.log("[DEBUG] Create Subservice RAW Response:", res);
       const subRes = res.data?.data || res.data || res;
-      
+
       let newSubId = null;
       if (subRes.subServices && Array.isArray(subRes.subServices)) {
         const lastSub = subRes.subServices[subRes.subServices.length - 1];
@@ -198,87 +202,211 @@ const ServiceDetail = () => {
       } else {
         newSubId = findId(subRes);
       }
+      console.log("[DEBUG] Resolved New Subservice ID for mapping:", newSubId);
 
       if (newSubId && newSubSelectedVariants.length > 0) {
-        await addSubserviceProducts(id, newSubId, newSubSelectedVariants);
+        // Deduplicate new sub variants by ID
+        const seenIds = new Set();
+        const uniqueVariants = [];
+        newSubSelectedVariants.forEach(v => {
+          const vid = findId(v.variantId);
+          if (vid && !seenIds.has(vid)) {
+            uniqueVariants.push({ ...v, variantId: vid });
+            seenIds.add(vid);
+          }
+        });
+
+        if (uniqueVariants.length > 0) {
+          console.log("[MAPPING PAYLOAD - NEW SUB]", uniqueVariants);
+          await addSubserviceProducts(id, newSubId, uniqueVariants);
+        }
       }
 
-      toast.success("Subservice added successfully!", { id: tid });
       setIsAddingSubservice(false);
       setNewSubData({ name: "", slug: "", description: "" });
       setNewSubSelectedVariants([]);
       queryClient.invalidateQueries(["serviceDetail", id]);
     } catch (err) {
-      toast.error("Failed to create subservice", { id: tid });
+      console.error("Failed to create subservice:", err);
     }
   };
 
-  const handleToggleVariant = (subId, variantId, isForNew = false) => {
-    if (isForNew) {
-      setNewSubSelectedVariants(prev => 
-        prev.includes(variantId) ? prev.filter(id => id !== variantId) : [...prev, variantId]
-      );
+  const handleToggleVariant = (variantId) => {
+    const vid = findId(variantId);
+    if (!vid) return;
+
+    setNewSubSelectedVariants(prev => {
+      const exists = prev.find(v => findId(v.variantId) === vid);
+      if (exists) {
+        return prev.filter(v => findId(v.variantId) !== vid);
+      } else {
+        const displayOrder = prev.length + 1;
+        return [...prev, { variantId: vid, isRemovable: false, isEditable: true, quantity: 1, displayOrder }];
+      }
+    });
+  };
+
+  const handleSelectVariant = (variantId) => {
+    const vid = findId(variantId);
+    if (!vid) return;
+
+    if (activeSubForMapping === null) {
+      // Toggle for New Subservice Creation
+      handleToggleVariant(vid);
     } else {
+      // Toggle for Existing Subservice Mapping
       setTempMappings(prev => {
-          const sid = String(subId);
-          const current = prev[sid] || [];
-          return {
-              ...prev,
-              [sid]: current.includes(variantId) ? current.filter(id => id !== variantId) : [...current, variantId]
-          };
+        const sid = String(activeSubForMapping);
+        const current = prev[sid] || [];
+        const exists = current.find(v => findId(v.variantId) === vid);
+
+        if (exists) {
+          return { ...prev, [sid]: current.filter(v => findId(v.variantId) !== vid) };
+        } else {
+          const displayOrder = current.length + 1;
+          return { ...prev, [sid]: [...current, { variantId: vid, isRemovable: false, isEditable: true, quantity: 1, displayOrder }] };
+        }
       });
     }
   };
 
-  const handleSelectVariant = (variantId) => {
-    handleToggleVariant(activeSubForMapping, variantId, isAddingSubservice);
-    setIsVariantModalOpen(false);
+  const handleUpdateVariantMetadata = (variantId, field, value) => {
+    const vid = findId(variantId);
+    if (!vid) return;
+
+    if (activeSubForMapping === null) {
+      setNewSubSelectedVariants(prev =>
+        prev.map(v => findId(v.variantId) === vid ? { ...v, [field]: value } : v)
+      );
+    } else {
+      setTempMappings(prev => {
+        const sid = String(activeSubForMapping);
+        const current = prev[sid] || [];
+        return {
+          ...prev,
+          [sid]: current.map(v => findId(v.variantId) === vid ? { ...v, [field]: value } : v)
+        };
+      });
+    }
   };
 
   const handleSaveProducts = async (subId) => {
-    const variantIds = tempMappings[String(subId)] || [];
-    try {
-      await addSubserviceProducts(id, subId, variantIds);
-      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
+    const rawVariants = (tempMappings[subId] || []).filter(v => v.variantId);
+    
+    // 1. Identify the current subservice from the loaded service data to find existing mappings
+    const currentSub = (service.subServices || service.subservices || []).find(s => findId(s) === subId);
+    const existingVariantIds = (currentSub?.variants || currentSub?.productIds || []).map(item => findId(item));
+    
+    // 2. Identify Newly Added vs. Removed
+    // Deduplicate current selection first
+    const seenIds = new Set();
+    const uniqueSelection = [];
+    rawVariants.forEach(v => {
+      const vid = findId(v.variantId);
+      if (vid && !seenIds.has(vid)) {
+        uniqueSelection.push({ ...v, variantId: vid });
+        seenIds.add(vid);
+      }
+    });
+
+    const newlyAdded = uniqueSelection.filter(v => !existingVariantIds.includes(v.variantId));
+    const removedIds = existingVariantIds.filter(oid => !uniqueSelection.some(v => v.variantId === oid));
+
+    // Identify which EXISTING variants have metadata changes
+    const modifiedExisting = uniqueSelection.filter(v => {
+      const existing = (currentSub?.variants || currentSub?.productIds || []).find(e => findId(e) === v.variantId);
+      if (!existing) return false; // It's new, not an existing one
+      return (
+        v.isRemovable !== (existing.isRemovable ?? existing.isOptional ?? false) ||
+        v.isEditable !== (existing.isEditable ?? true) ||
+        v.quantity !== (existing.quantity ?? 1)
+      );
+    });
+
+    if (newlyAdded.length === 0 && removedIds.length === 0 && modifiedExisting.length === 0) {
       setExpandedMappingId(null);
-    } catch (error) {
-      // API error toast is already handled in service layer
+      return toast.success("No changes detected.");
+    }
+
+    let tid;
+    try {
+      tid = toast.loading("Updating mappings...");
+
+      // A. Call ADD (POST) only for TRULY newly added variants
+      if (newlyAdded.length > 0) {
+        console.log("[MAPPING] Adding new items:", newlyAdded);
+        await addSubserviceProducts(id, subId, newlyAdded, false);
+      }
+
+      // B. Call UPDATE (PATCH) for each modified existing variant
+      if (modifiedExisting.length > 0) {
+        console.log("[MAPPING] Updating existing items:", modifiedExisting);
+        for (const v of modifiedExisting) {
+          const metadata = {
+            isOptional: v.isRemovable,
+            isEditable: v.isEditable,
+            quantity: v.quantity,
+            isActive: true
+          };
+          await updateSubserviceVariant(id, subId, v.variantId, metadata, false);
+        }
+      }
+
+      // C. Call REMOVE (DELETE) for each removed variant
+      if (removedIds.length > 0) {
+        console.log("[MAPPING] Removing variants:", removedIds);
+        for (const vid of removedIds) {
+          await removeSubserviceProduct(id, subId, vid, false);
+        }
+      }
+
+      toast.success("Mappings updated successfully!", { id: tid });
+      queryClient.invalidateQueries(["serviceDetail", id]);
+      setExpandedMappingId(null);
+      setActiveSubForMapping(null);
+      setProductSearch("");
+    } catch (err) {
+      console.error("Mapping sync failed:", err);
+      const errorMsg = err.response?.data?.message || err.message || "Failed to sync some mappings.";
+      toast.error(`${errorMsg} Please refresh and try again.`, { id: tid });
     }
   };
 
   const handleProductClick = async (product, subId) => {
     if (!selectedLocation) return toast.error("Select location first");
-    setActiveSubForMapping(subId);
     setIsLoadingVariants(true);
     try {
-        const fullProd = await fetchSingleProduct(findId(product), selectedLocation);
-        const prodData = fullProd.data || fullProd;
-        if (prodData && prodData.variants) {
-            setVariantProduct(prodData);
-            setIsVariantModalOpen(true);
-        } else {
-            toast.error("No variants found for this product.");
-        }
+      const productId = findId(product);
+      const data = await fetchProductDetailsByLocation(productId, selectedLocation);
+      const prodData = data?.data || data;
+      console.log("[BACKEND PRODUCT DETAILS]", prodData);
+
+      if (prodData) {
+        setVariantProduct(prodData);
+        setActiveSubForMapping(subId);
+        setIsVariantModalOpen(true);
+      } else {
+        toast.error(`No data found for product`);
+      }
     } catch (err) {
-        toast.error("Failed to load variants");
+      console.error("Error loading variants:", err);
+      toast.error("Failed to load variants for this location");
     } finally {
-        setIsLoadingVariants(false);
+      setIsLoadingVariants(false);
     }
   };
 
   const handleMainImageUpload = async (e, type) => {
     const file = e.target.files[0];
     if (!file) return;
-    const tid = toast.loading(`Uploading ${type}...`);
     try {
       const res = await uploadLocationImage(file);
       const url = res.url || res.data?.url || res.imageUrl;
       if (url) {
         updateMutation.mutate({ [type]: url });
-        toast.success(`${type} updated!`, { id: tid });
       }
     } catch (err) {
-      toast.error("Upload failed", { id: tid });
+      console.error("Upload failed:", err);
     }
   };
 
@@ -309,7 +437,6 @@ const ServiceDetail = () => {
                 {[
                   { label: "Service Name", key: "name", value: serviceData.name, canEdit: true },
                   { label: "Service Category", key: "category", value: serviceData.category, type: "select", canEdit: true },
-                  { label: "Service Slug", key: "slug", value: serviceData.slug, canEdit: false },
                 ].map((field) => (
                   <div key={field.key} className={styles.detailRow}>
                     <label className={styles.fieldLabel}>{field.label}</label>
@@ -352,13 +479,13 @@ const ServiceDetail = () => {
                     {editingField === field.key ? (
                       <div className={styles.editInputGroup}>
                         {field.type === "html" ? (
-                           <RichTextEditor 
-                             value={editValue} 
-                             onChange={(html) => setEditValue(html)} 
-                             placeholder={`Enter ${field.label}...`}
-                           />
+                          <RichTextEditor
+                            value={editValue}
+                            onChange={(html) => setEditValue(html)}
+                            placeholder={`Enter ${field.label}...`}
+                          />
                         ) : (
-                           <textarea className={styles.inlineInput} value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus rows={5} />
+                          <textarea className={styles.inlineInput} value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus rows={5} />
                         )}
                         <Check size={16} className={styles.saveIcon} onClick={() => handleUpdate(field.key)} />
                         <X size={16} className={styles.cancelIcon} onClick={() => setEditingField(null)} />
@@ -366,9 +493,9 @@ const ServiceDetail = () => {
                     ) : (
                       <div className={styles.valueWithIcon}>
                         {field.type === "html" ? (
-                           <div className={styles.descriptionValue} dangerouslySetInnerHTML={{ __html: field.value || "N/A" }} />
+                          <div className={styles.descriptionValue} dangerouslySetInnerHTML={{ __html: field.value || "N/A" }} />
                         ) : (
-                           <div className={styles.descriptionValue}>{field.value || "N/A"}</div>
+                          <div className={styles.descriptionValue}>{field.value || "N/A"}</div>
                         )}
                         <button className={styles.editBtnGhost} onClick={() => { setEditingField(field.key); setEditValue(field.value || ""); }}>
                           <Pencil size={14} />
@@ -412,8 +539,8 @@ const ServiceDetail = () => {
             <div className={styles.subservicesContainer}>
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Sub-services & Products</h3>
-                <button 
-                  className={styles.addNewServiceBtn} 
+                <button
+                  className={styles.addNewServiceBtn}
                   onClick={() => setIsAddingSubservice(true)}
                 >
                   <Plus size={16} /> Add New Subservice
@@ -426,7 +553,7 @@ const ServiceDetail = () => {
                       <Plus size={18} />
                       <h4>Create New Subservice</h4>
                     </div>
-                    
+
                     <div className="gx-input-grid">
                       <div className="gx-input-group">
                         <label className="gx-label">NAME</label>
@@ -442,23 +569,14 @@ const ServiceDetail = () => {
                           }}
                         />
                       </div>
-                      <div className="gx-input-group">
-                        <label className="gx-label">SLUG (URL KEY)</label>
-                        <input
-                          type="text"
-                          className="gx-input-read"
-                          value={newSubData.slug}
-                          readOnly
-                        />
-                      </div>
                     </div>
 
                     <div className="gx-input-group">
                       <label className="gx-label">DESCRIPTION</label>
-                      <RichTextEditor 
-                         value={newSubData.description}
-                         onChange={(html) => setNewSubData({ ...newSubData, description: html })}
-                         placeholder="Detailed subservice description..."
+                      <RichTextEditor
+                        value={newSubData.description}
+                        onChange={(html) => setNewSubData({ ...newSubData, description: html })}
+                        placeholder="Detailed subservice description..."
                       />
                     </div>
 
@@ -474,19 +592,21 @@ const ServiceDetail = () => {
 
                     <div className={styles.miniProductGrid}>
                       {filteredProducts.map(p => {
-                        const isAnyPicked = (p.variants || []).some(v => newSubSelectedVariants.includes(v._id || v.id));
+                        const isAnyPicked = (p.variants || []).some(v =>
+                          newSubSelectedVariants.some(m => findId(m.variantId) === findId(v))
+                        );
                         return (
                           <div key={p._id} className={`${styles.miniProdCard} ${isAnyPicked ? styles.picked : ""}`} onClick={() => handleProductClick(p, null)}>
-                            <div className={styles.pCardImg}>
-                              <img src={p.imageUrl} alt="" />
-                              {isLoadingVariants && variantProduct?._id === p._id && (
-                                  <div className={styles.cardLoader}><Loader2 size={16} className="gx-spin" /></div>
+                            <div className={styles.miniProdHeaderSimple}>
+                              <span className={styles.pName}>{p.name}</span>
+                              {isLoadingVariants && findId(variantProduct) === findId(p) && (
+                                <div className={styles.cardLoader}><Loader2 size={14} className="gx-spin" /></div>
                               )}
-                              <div className={`${styles.selectionIcon} ${isAnyPicked ? styles.isPicked : ""}`}>
+                              <div className={`${styles.selectionIconSimple} ${isAnyPicked ? styles.isPicked : ""}`}>
                                 {isAnyPicked ? <CheckCircle2 size={16} /> : <Plus size={16} />}
                               </div>
                             </div>
-                            <span className={styles.pName}>{p.name}</span>
+                            <span className={styles.mCat}>{p.categoryName || "Product"}</span>
                           </div>
                         );
                       })}
@@ -504,17 +624,30 @@ const ServiceDetail = () => {
                   return (
                     <div key={subId} className={styles.subserviceCard}>
                       <div className={styles.subDetailRowsList}>
+                        {/* Row 1: Subservice Image (Optional) */}
+                        {(ss.image || ss.thumbnailImage) && (
+                          <div className={styles.detailRow}>
+                            <label className={styles.fieldLabel}>Thumbnail Image</label>
+                            <div className={styles.mediaFrameMini} onClick={() => handleEditSubImage(ss)}>
+                              <img src={ss.image || ss.thumbnailImage} alt={ss.name} />
+                              <div className={styles.imageOverlayActionMini}>
+                                <Pencil size={14} />
+                                <span>Change</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                         {/* Row 2: Subservice Name */}
                         <div className={styles.detailRow}>
                           <label className={styles.fieldLabel}>Subservice Name</label>
                           {editingField === `subName_${subId}` ? (
                             <div className={styles.editInputGroup}>
-                              <input 
-                                className={styles.inlineInput} 
-                                value={editValue} 
-                                onChange={(e) => setEditValue(e.target.value)} 
-                                autoFocus 
+                              <input
+                                className={styles.inlineInput}
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                autoFocus
                               />
                               <Check size={16} className={styles.saveIcon} onClick={() => { handleSubUpdate(ss, "name", editValue); setEditingField(null); }} />
                               <X size={16} className={styles.cancelIcon} onClick={() => setEditingField(null)} />
@@ -534,9 +667,9 @@ const ServiceDetail = () => {
                           <label className={styles.fieldLabel}>Description</label>
                           {editingField === `subDesc_${subId}` ? (
                             <div className={styles.editInputGroup} style={{ flexWrap: 'wrap' }}>
-                              <RichTextEditor 
-                                value={editValue} 
-                                onChange={(html) => setEditValue(html)} 
+                              <RichTextEditor
+                                value={editValue}
+                                onChange={(html) => setEditValue(html)}
                                 placeholder="Enter subservice description..."
                               />
                               <div style={{ display: 'flex', gap: '10px', marginTop: '10px', width: '100%', justifyContent: 'flex-end' }}>
@@ -562,8 +695,8 @@ const ServiceDetail = () => {
                               <Package size={14} />
                               <span>Mapped Products</span>
                             </div>
-                            <button 
-                              className={isMappingExpanded ? styles.mapBtnInlineActive : styles.mapBtnInline} 
+                            <button
+                              className={isMappingExpanded ? styles.mapBtnInlineActive : styles.mapBtnInline}
                               onClick={() => setExpandedMappingId(isMappingExpanded ? null : subId)}
                             >
                               {isMappingExpanded ? <X size={14} /> : <Pencil size={14} />}
@@ -575,7 +708,7 @@ const ServiceDetail = () => {
                               <div key={prod._id} className={styles.productStackCard}>
                                 <div className={styles.productMiniCardMain}>
                                   <div className={styles.pInfo}>
-                                    <span className={styles.pName}>{prod.name}</span>
+                                    <span className={styles.pName} style={{ fontSize: '15px' }}>{prod.name}</span>
                                     <span className={styles.mCat}>{prod.categoryName || "Product"}</span>
                                   </div>
                                 </div>
@@ -609,21 +742,23 @@ const ServiceDetail = () => {
                           <div className={styles.miniProductGrid}>
                             {filteredProducts.map(p => {
                               // Check if ANY variant of this product is picked
-                              const currentMappedIds = tempMappings[subId] || [];
-                              const isAnyPicked = (p.variants || []).some(v => currentMappedIds.includes(v._id || v.id));
-                              
+                              const currentMapped = tempMappings[subId] || [];
+                              const isAnyPicked = (p.variants || []).some(v =>
+                                currentMapped.some(m => findId(m.variantId) === findId(v))
+                              );
+
                               return (
                                 <div key={p._id} className={`${styles.miniProdCard} ${isAnyPicked ? styles.picked : ""}`} onClick={() => handleProductClick(p, subId)}>
-                                  <div className={styles.pCardImg}>
-                                    <img src={p.imageUrl} alt="" />
-                                    {isLoadingVariants && variantProduct?._id === p._id && (
-                                        <div className={styles.cardLoader}><Loader2 size={16} className="gx-spin" /></div>
+                                  <div className={styles.miniProdHeaderSimple}>
+                                    <span className={styles.pName}>{p.name}</span>
+                                    {isLoadingVariants && findId(variantProduct) === findId(p) && (
+                                      <div className={styles.cardLoader}><Loader2 size={14} className="gx-spin" /></div>
                                     )}
-                                    <div className={`${styles.selectionIcon} ${isAnyPicked ? styles.isPicked : ""}`}>
+                                    <div className={`${styles.selectionIconSimple} ${isAnyPicked ? styles.isPicked : ""}`}>
                                       {isAnyPicked ? <CheckCircle2 size={16} /> : <Plus size={16} />}
                                     </div>
                                   </div>
-                                  <span className={styles.pName}>{p.name}</span>
+                                  <span className={styles.mCat}>{p.categoryName || "Product"}</span>
                                 </div>
                               );
                             })}
@@ -646,29 +781,87 @@ const ServiceDetail = () => {
         <Modal isOpen={true} onClose={() => setIsVariantModalOpen(false)} title="Select Variant">
           <div className={styles.variantSelectionBody}>
             <div className={styles.variantProductInfo}>
-              <img src={variantProduct.imageUrl} className={styles.variantProdImg} alt="" />
-              <div>
+              <div className={styles.variantTextInfo}>
                 <h3>{variantProduct.name}</h3>
-                <p>{variantProduct.categoryName || variantProduct.category}</p>
+                <p className={styles.variantCat}>{variantProduct.categoryName || variantProduct.category}</p>
               </div>
             </div>
             <div className={styles.variantGrid}>
-              {variantProduct.variants?.map((v, i) => {
-                const isSelected = (tempMappings[activeSubForMapping] || []).includes(v._id);
-                const isMatch = v.location?.toLowerCase() === selectedLocation?.toLowerCase();
-                return (
-                  <div key={v._id || i} className={`${styles.variantCardPremium} ${isSelected ? styles.vSelected : ""} ${isMatch ? styles.vLocationMatch : ""}`} onClick={() => handleSelectVariant(v._id)}>
-                    <div className={styles.vLocGroup}>
-                        <MapPin size={12} />
-                        <span className={styles.vLocation}>{v.location}</span>
-                        {isSelected && <CheckCircle2 size={16} color="#1089CB" />}
+              {(() => {
+                const currentMapped = activeSubForMapping !== null
+                  ? (tempMappings[activeSubForMapping] || [])
+                  : newSubSelectedVariants;
+                const productVariantIds = (variantProduct.variants || []).map(v => findId(v));
+                const isAnyVariantOfThisProductSelected = currentMapped.some(m => productVariantIds.includes(findId(m.variantId)));
+
+                return (variantProduct.variants || []).map((v, i) => {
+                  const vid = findId(v);
+                  const variantEntry = currentMapped.find(m => findId(m.variantId) === vid);
+                  const isSelected = !!variantEntry;
+
+                  return (
+                    <div key={vid || i} className={`${styles.variantCardPremium} ${isSelected ? styles.vSelected : ""} ${styles.vLocationMatch}`}>
+                      <div className={styles.vCardMainClick} onClick={() => handleSelectVariant(v)}>
+                        <div className={styles.vLocGroup}>
+                          <MapPin size={12} />
+                          <span className={styles.vLocation}>{v.location}</span>
+                          {isSelected && <CheckCircle2 size={16} color="#14b8a6" />}
+                        </div>
+                        <div className={styles.vTierName}>{v.tier || "Standard"}</div>
+                        <div className={styles.vPrice}>₹{v.price}</div>
+                      </div>
+
+                      {isSelected && (
+                        <div className={styles.mappingMetadata}>
+                          <div className={styles.metaCheckGroup}>
+                            <label className={styles.metaCheck}>
+                              <span>Removable</span>
+                              <div className={styles.switch}>
+                                <input
+                                  type="checkbox"
+                                  checked={variantEntry.isRemovable}
+                                  onChange={(e) => handleUpdateVariantMetadata(v, "isRemovable", e.target.checked)}
+                                />
+                                <span className={styles.slider}></span>
+                              </div>
+                            </label>
+                            <label className={styles.metaCheck}>
+                              <span>Editable</span>
+                              <div className={styles.switch}>
+                                <input
+                                  type="checkbox"
+                                  checked={variantEntry.isEditable}
+                                  onChange={(e) => handleUpdateVariantMetadata(v, "isEditable", e.target.checked)}
+                                />
+                                <span className={styles.slider}></span>
+                              </div>
+                            </label>
+                          </div>
+                          <div className={styles.metaRow}>
+                            <label className={styles.metaLabel}>Quantity:</label>
+                            <input
+                              type="number"
+                              className={styles.miniQuantityInput}
+                              value={variantEntry.quantity}
+                              min={1}
+                              onChange={(e) => handleUpdateVariantMetadata(v, "quantity", parseInt(e.target.value) || 1)}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        className={isSelected ? styles.vRemoveBtn : styles.vSelectBtn}
+                        onClick={() => handleSelectVariant(v)}
+                        disabled={!isSelected && isAnyVariantOfThisProductSelected}
+                        style={(!isSelected && isAnyVariantOfThisProductSelected) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                      >
+                        {isSelected ? "Remove" : isAnyVariantOfThisProductSelected ? "Locked" : "Select Variant"}
+                      </button>
                     </div>
-                    <div className={styles.vTierName}>{v.tier || "Standard"}</div>
-                    <div className={styles.vPrice}>₹{v.price}</div>
-                    <button className={isSelected ? styles.vRemoveBtn : styles.vSelectBtn}>{isSelected ? "Remove" : "Select Variant"}</button>
-                  </div>
-                );
-              })}
+                  );
+                });
+              })()}
             </div>
           </div>
         </Modal>

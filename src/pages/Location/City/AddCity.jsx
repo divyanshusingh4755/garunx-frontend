@@ -12,13 +12,16 @@ import {
   ArrowLeft,
   Settings2,
   Tag,
+  UserCheck,
 } from "lucide-react";
 import {
   fetchAllCities,
   fetchAllStates,
   removeCity,
   updateCity,
+  toggleCityStatus,
 } from "../../../services/locationServices";
+import usersStyles from "../../Users/users.module.css";
 import { exportToCSV } from "../../../utils/exportUtils";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
@@ -33,6 +36,7 @@ const MASTER_COLUMN_CONFIGS = {
   _id: { header: "ID", key: "_id" },
   state: { header: "State", key: "state", sortable: true },
   description: { header: "Description", key: "description" },
+  status: { header: "Status", key: "status" },
 };
 
 const AddCity = () => {
@@ -44,6 +48,8 @@ const AddCity = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [activeStatus, setActiveStatus] = useState("All");
+
   // Search & Filter States
   const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
@@ -100,6 +106,7 @@ const AddCity = () => {
     "city",
     "state",
     "description",
+    "status",
   ]);
 
   // Edit Inline States (for Detail View)
@@ -108,7 +115,7 @@ const AddCity = () => {
 
   // --- Fetch Data ---
   const { data: cities, isLoading } = useQuery({
-    queryKey: ["cities", appliedFilters, sortConfig],
+    queryKey: ["cities", appliedFilters, sortConfig, activeStatus],
     queryFn: () =>
       fetchAllCities({
         // Map city filter to search param if provided
@@ -116,6 +123,7 @@ const AddCity = () => {
         state: appliedFilters.state || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
+        status: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
       }),
   });
 
@@ -138,6 +146,25 @@ const AddCity = () => {
       const newData = updatedData.data || updatedData;
       setSelectedState(newData);
       setEditingField(null);
+    },
+  });
+
+  const filteredData = useMemo(() => {
+    const list = cities?.data || cities || [];
+    if (!Array.isArray(list)) return [];
+    if (activeStatus === "Active") {
+      return list.filter((c) => c.status !== false && c.isActive !== false);
+    }
+    if (activeStatus === "Inactive") {
+      return list.filter((c) => c.status === false || c.isActive === false);
+    }
+    return list;
+  }, [cities, activeStatus]);
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => toggleCityStatus(id, currentStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["cities"]);
     },
   });
 
@@ -176,9 +203,6 @@ const AddCity = () => {
     updateMutation.mutate(payload);
   };
 
-  const filteredData = useMemo(() => {
-    return Array.isArray(cities) ? cities : [];
-  }, [cities]);
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -223,6 +247,15 @@ const AddCity = () => {
             {row.description}
           </div>
         );
+      } else if (key === "status") {
+        config.render = (row) => {
+          const isRowActive = row.status !== false && row.isActive !== false;
+          return (
+            <span className={isRowActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {isRowActive ? "Active" : "Inactive"}
+            </span>
+          );
+        };
       }
 
       cols.push(config);
@@ -243,17 +276,22 @@ const AddCity = () => {
           </button>
           <button
             className={styles.deleteBtn}
-            title="Delete"
+            title={row.status !== false ? "Deactivate" : "Activate"}
             onClick={() => {
               const cityId = row._id?.$oid || row._id;
+              const isRowActive = row.status !== false && row.isActive !== false;
               if (
-                window.confirm("Are you sure you want to delete this city?")
+                window.confirm(`Are you sure you want to ${isRowActive ? 'deactivate' : 'activate'} this city?`)
               ) {
-                deleteMutation.mutate(cityId);
+                statusMutation.mutate({ id: cityId, currentStatus: isRowActive });
               }
             }}
           >
-            <Trash2 size={16} />
+            {row.status !== false && row.isActive !== false ? (
+              <Trash2 size={16} />
+            ) : (
+              <UserCheck size={16} color="#1089CB" />
+            )}
           </button>
         </div>
       ),
@@ -363,10 +401,10 @@ const AddCity = () => {
                 <img
                   src={selectedCity.image}
                   alt="Preview"
-                  style={{ 
-                    width: "100%", 
-                    height: "200px", 
-                    objectFit: "contain", 
+                  style={{
+                    width: "100%",
+                    height: "200px",
+                    objectFit: "contain",
                     borderRadius: "12px",
                     background: "#f8f9ff",
                     border: "1px solid #e0e5f2",
@@ -554,8 +592,18 @@ const AddCity = () => {
         </div>
       </div>
 
-      <div className={styles.tabNav}>
-        <span className={styles.activeTab}>All Cities</span>
+      <div className={usersStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+            }}
+          >
+            {s}
+          </button>
+        ))}
       </div>
 
       <div className={styles.tableCard}>

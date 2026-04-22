@@ -24,7 +24,7 @@ import { toast } from "react-hot-toast";
 import { createService, createSubservice, addSubserviceProducts } from "../../services/serviceServices";
 import { fetchCategories } from "../../services/categoryServices";
 import { fetchLocations } from "../../services/locationServices";
-import { fetchProducts, fetchSingleProduct } from "../../services/productServices";
+import { fetchProducts, fetchSingleProduct, fetchProductDetailsByLocation } from "../../services/productServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import { uploadMultipleImages } from "../../services/authServices";
 import RichTextEditor from "../../components/UI/RichTextEditor";
@@ -39,12 +39,14 @@ const STEPS = [
 const findId = (obj) => {
   if (!obj) return null;
   if (typeof obj === "string") return obj;
-  const possibleId = obj._id || obj.id;
-  if (possibleId && typeof possibleId === "object" && possibleId.$oid) return possibleId.$oid;
-  if (typeof possibleId === "string") return possibleId;
   if (obj.data) return findId(obj.data);
   if (obj.result) return findId(obj.result);
-  if (obj.$oid) return obj.$oid;
+  const idValue = obj.variantId || obj._id || obj.id || obj;
+  if (idValue && typeof idValue === "object") {
+    if (idValue.$oid) return idValue.$oid;
+    return null;
+  }
+  if (idValue && typeof idValue === "string") return idValue;
   return null;
 };
 
@@ -92,7 +94,7 @@ const AddServicePage = () => {
   // --- Data Fetching ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["allCategoriesForServiceAdd"],
-    queryFn: () => fetchCategories({ type: "service" })
+    queryFn: () => fetchCategories({ type: "service", isActive: true })
   });
 
   const categories = useMemo(() => {
@@ -171,9 +173,11 @@ const AddServicePage = () => {
     try {
       const payload = {
         ...serviceData,
+        locations: serviceData.locations.map(l => String(l).toLowerCase()),
         isActive: true,
         subServices: []
       };
+      console.log("[DEBUG] Creating service with payload:", payload);
       const res = await createService(payload);
       const id = findId(res);
       if (id) {
@@ -194,6 +198,7 @@ const AddServicePage = () => {
     setIsSubmitting(true);
     try {
       const res = await createSubservice(serviceId, currentSubservice);
+      console.log("[DEBUG] Subservice Create RAW Response:", res);
       const subRes = res.data?.data || res.data || res;
 
       let subId = null;
@@ -203,14 +208,20 @@ const AddServicePage = () => {
       } else {
         subId = findId(subRes);
       }
+      console.log("[DEBUG] Extracted SubId for mapping:", subId);
 
-      if (!subId) return;
+      if (!subId) {
+        toast.error("Failed to resolve subservice ID from server response.");
+        return;
+      }
 
       if (selectedProductsForNewSub.length > 0) {
-        await addSubserviceProducts(serviceId, subId, selectedProductsForNewSub);
+        const validVariants = selectedProductsForNewSub.filter(v => v.variantId);
+        console.log("[DEBUG] Mapping Payload:", validVariants);
+        await addSubserviceProducts(serviceId, subId, validVariants, false);
         setSelectedProductsPerSub(prev => ({
           ...prev,
-          [subId]: selectedProductsForNewSub
+          [subId]: validVariants
         }));
       }
 
@@ -265,8 +276,11 @@ const AddServicePage = () => {
     setIsLoadingVariants(true);
 
     try {
-      const pId = product._id || product;
-      const response = await fetchSingleProduct(pId, contextLoc);
+      const pId = findId(product);
+      const contextLoc = String(serviceData.locations[0] || "").toLowerCase();
+      console.log("[DEBUG] Fetching variants for location:", contextLoc);
+      
+      const response = await fetchProductDetailsByLocation(pId, contextLoc);
 
       // Match user's JSON: { success: true, data: { _id, name, variants: [...] } }
       const prodData = response?.data || response;
@@ -287,19 +301,48 @@ const AddServicePage = () => {
 
   const handleSelectVariant = (variantId) => {
     toggleProductSelection(activeSubIdForMapping, variantId, isMappingForNewSub);
-    setIsVariantModalOpen(false);
   };
 
   const toggleProductSelection = (subId, variantId, isForNew = false) => {
+    const vid = findId(variantId);
+    if (isForNew) {
+      setSelectedProductsForNewSub(prev => {
+        const exists = prev.find(v => findId(v.variantId) === vid);
+        if (exists) {
+          return prev.filter(v => findId(v.variantId) !== vid);
+        }
+        const displayOrder = prev.length + 1;
+        return [...prev, { variantId: vid, isRemovable: false, isEditable: true, quantity: 1, displayOrder }];
+      });
+    } else {
+      setSelectedProductsPerSub(prev => {
+        const currentList = prev[subId] || [];
+        const exists = currentList.find(v => findId(v.variantId) === vid);
+        if (exists) {
+          return { ...prev, [subId]: currentList.filter(v => findId(v.variantId) !== vid) };
+        }
+        const displayOrder = currentList.length + 1;
+        return {
+          ...prev,
+          [subId]: [...currentList, { variantId: vid, isRemovable: false, isEditable: true, quantity: 1, displayOrder }]
+        };
+      });
+    }
+  };
+
+  const handleUpdateVariantMetadata = (subId, variantId, field, value, isForNew = false) => {
+    const vid = findId(variantId);
     if (isForNew) {
       setSelectedProductsForNewSub(prev =>
-        prev.includes(variantId) ? prev.filter(id => id !== variantId) : [...prev, variantId]
+        prev.map(v => findId(v.variantId) === vid ? { ...v, [field]: value } : v)
       );
     } else {
-      const currentList = selectedProductsPerSub[subId] || [];
-      setSelectedProductsPerSub({
-        ...selectedProductsPerSub,
-        [subId]: currentList.includes(variantId) ? currentList.filter(id => id !== variantId) : [...currentList, variantId]
+      setSelectedProductsPerSub(prev => {
+        const currentList = prev[subId] || [];
+        return {
+          ...prev,
+          [subId]: currentList.map(v => findId(v.variantId) === vid ? { ...v, [field]: value } : v)
+        };
       });
     }
   };
@@ -307,13 +350,8 @@ const AddServicePage = () => {
   const renderProductCard = (product, isPicked, onClickToggle) => {
     const isThisCardLoading = isLoadingVariants && variantProduct?._id === product._id;
 
-    // Check if ANY variant of this product is picked for this specific context
-    const productVariants = product.variants || [];
-    const currentList = isMappingForNewSub
-      ? selectedProductsForNewSub
-      : (selectedProductsPerSub[activeSubserviceIdx] || []);
-
-    const isAnyVariantPicked = productVariants.some(v => currentList.includes(v._id || v.id));
+    const representsSelection = (v) => currentList.some(m => findId(m.variantId) === findId(v));
+    const isAnyVariantPicked = productVariants.some(v => representsSelection(v));
 
     return (
       <div
@@ -332,7 +370,7 @@ const AddServicePage = () => {
             className={`${styles.selectionIcon} ${isAnyVariantPicked ? styles.isPicked : ""}`}
             onClick={(e) => {
               e.stopPropagation();
-              handleProductClick(product, activeSubserviceIdx, false);
+              handleProductClick(product, activeSubserviceIdx, isMappingForNewSub);
             }}
           >
             {isAnyVariantPicked ? <CheckCircle2 size={16} /> : <Plus size={16} />}
@@ -519,17 +557,6 @@ const AddServicePage = () => {
                     }}
                   />
                 </div>
-                <div className="gx-input-group">
-                  <label className="gx-label">SLUG (URL KEY)</label>
-                  <input
-                    type="text"
-                    className="gx-input"
-                    placeholder="standard-ritual"
-                    value={currentSubservice.slug}
-                    readOnly
-                    style={{ backgroundColor: '#f4f7fe', cursor: 'not-allowed' }}
-                  />
-                </div>
               </div>
 
               <div className="gx-input-grid">
@@ -540,10 +567,6 @@ const AddServicePage = () => {
                     onChange={(html) => setCurrentSubservice({ ...currentSubservice, description: html })}
                     placeholder="Brief workflow description..."
                   />
-                </div>
-                <div className="gx-input-group">
-                  <label className="gx-label">DISPLAY ORDER</label>
-                  <input type="number" className="gx-input" placeholder="1" value={currentSubservice.displayOrder} onChange={(e) => setCurrentSubservice({ ...currentSubservice, displayOrder: parseInt(e.target.value) || 0 })} />
                 </div>
               </div>
 
@@ -558,7 +581,9 @@ const AddServicePage = () => {
                 <div className={styles.miniProductGrid}>
                   {filteredProducts.map(product => {
                     const productVariants = product.variants || [];
-                    const isAnyVariantPicked = productVariants.some(v => selectedProductsForNewSub.includes(v._id));
+                    const isAnyVariantPicked = productVariants.some(v => 
+                      selectedProductsForNewSub.some(m => findId(m.variantId) === findId(v))
+                    );
 
                     return (
                       <div
@@ -566,23 +591,13 @@ const AddServicePage = () => {
                         className={`${styles.miniProdCard} ${isAnyVariantPicked ? styles.picked : ""}`}
                         onClick={() => handleProductClick(product, null, true)}
                       >
-                        <div className={styles.pCardImg}>
-                          <img
-                            src={product.thumbnailImage || product.imageUrl || product.productImage || "/placeholder.png"}
-                            alt=""
-                            onError={(e) => { e.target.src = "https://via.placeholder.com/150"; }}
-                          />
-                          <div className={`${styles.selectionIcon} ${isAnyVariantPicked ? styles.isPicked : ""}`}>
+                        <div className={styles.miniProdHeaderSimple}>
+                          <span className={styles.mName}>{product.name}</span>
+                          <div className={`${styles.selectionIconSimple} ${isAnyVariantPicked ? styles.isPicked : ""}`}>
                             {isAnyVariantPicked ? <CheckCircle2 size={16} /> : <Plus size={16} />}
                           </div>
-                          <div className={styles.viewDetailHint}>
-                            <Eye size={12} /> Select Variant
-                          </div>
                         </div>
-                        <div className={styles.pCardInfo}>
-                          <span className={styles.mName}>{product.name}</span>
-                          <span className={styles.mCat}>{product.categoryName || product.category}</span>
-                        </div>
+                        <span className={styles.mCat}>{product.categoryName || product.category}</span>
                       </div>
                     );
                   })}
@@ -612,7 +627,6 @@ const AddServicePage = () => {
             </button>
             <div className={styles.variantSelectionBody}>
               <div className={styles.variantProductInfo}>
-                <img src={variantProduct.imageUrl} alt="" className={styles.variantProdImg} />
                 <div className={styles.variantTextInfo}>
                   <h3>{variantProduct.name}</h3>
                   <p className={styles.variantCat}>{variantProduct.category}</p>
@@ -624,34 +638,72 @@ const AddServicePage = () => {
               </div>
 
               <div className={styles.variantGrid}>
-                {(variantProduct.variants || []).map((v, idx) => {
-                  const currentMappedVariantIds = isMappingForNewSub
+                {(() => {
+                  const currentMapped = isMappingForNewSub
                     ? selectedProductsForNewSub
                     : (selectedProductsPerSub[activeSubIdForMapping] || []);
+                  
+                  const productVariantIds = (variantProduct.variants || []).map(v => findId(v));
+                  const isAnyVariantOfThisProductSelected = currentMapped.some(m => productVariantIds.includes(findId(m.variantId)));
 
-                  const vId = v._id || v.id;
-                  const isSelected = currentMappedVariantIds.includes(vId);
-                  const isContextLocation = v.location?.toLowerCase() === (serviceData.locations[0] || "").toLowerCase();
+                  return (variantProduct.variants || []).map((v, idx) => {
+                    const vId = findId(v);
+                    const selection = currentMapped.find(m => findId(m.variantId) === vId);
+                    const isSelected = !!selection;
+                    const isContextLocation = v.location?.toLowerCase() === (serviceData.locations[0] || "").toLowerCase();
 
-                  return (
-                    <div
-                      key={vId || idx}
-                      className={`${styles.variantCardPremium} ${isSelected ? styles.vSelected : ""} ${isContextLocation ? styles.vLocationMatch : ""}`}
-                      onClick={() => handleSelectVariant(vId)}
-                    >
-                      <div className={styles.vLocGroup}>
-                        <MapPin size={12} />
-                        <span className={styles.vLocation}>{v.location}</span>
-                        {isSelected && <CheckCircle2 size={16} color="#1089CB" />}
+                    return (
+                      <div
+                        key={vId || idx}
+                        className={`${styles.variantCardPremium} ${isSelected ? styles.vSelected : ""} ${isContextLocation ? styles.vLocationMatch : ""}`}
+                      >
+                        <div className={styles.vLocGroup} onClick={() => handleSelectVariant(vId)}>
+                          <MapPin size={12} />
+                          <span className={styles.vLocation}>{v.location}</span>
+                          {isSelected && <CheckCircle2 size={16} color="#1089CB" />}
+                        </div>
+                        <div className={styles.vTierName}>{v.tier || "Standard"}</div>
+                        <div className={styles.vPrice}>₹{v.price}</div>
+                        
+                        {isSelected && (
+                          <div className={styles.vMetadataActions}>
+                            <label className={styles.vMetaCheck}>
+                              <span>Removable</span>
+                              <div className={styles.switch}>
+                                <input
+                                  type="checkbox"
+                                  checked={selection.isRemovable}
+                                  onChange={(e) => handleUpdateVariantMetadata(activeSubIdForMapping, vId, "isRemovable", e.target.checked, isMappingForNewSub)}
+                                />
+                                <span className={styles.slider}></span>
+                              </div>
+                            </label>
+                            <label className={styles.vMetaCheck}>
+                              <span>Editable</span>
+                              <div className={styles.switch}>
+                                <input
+                                  type="checkbox"
+                                  checked={selection.isEditable}
+                                  onChange={(e) => handleUpdateVariantMetadata(activeSubIdForMapping, vId, "isEditable", e.target.checked, isMappingForNewSub)}
+                                />
+                                <span className={styles.slider}></span>
+                              </div>
+                            </label>
+                          </div>
+                        )}
+
+                        <button 
+                          className={isSelected ? styles.vRemoveBtn : styles.vSelectBtn}
+                          onClick={() => handleSelectVariant(vId)}
+                          disabled={!isSelected && isAnyVariantOfThisProductSelected}
+                          style={(!isSelected && isAnyVariantOfThisProductSelected) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                        >
+                          {isSelected ? "Remove Item" : isAnyVariantOfThisProductSelected ? "Locked" : "Select Variant"}
+                        </button>
                       </div>
-                      <div className={styles.vTierName}>{v.tier || "Standard"}</div>
-                      <div className={styles.vPrice}>₹{v.price}</div>
-                      <button className={isSelected ? styles.vRemoveBtn : styles.vSelectBtn}>
-                        {isSelected ? "Remove from mapping" : "Select Variant"}
-                      </button>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
             </div>
           </div>

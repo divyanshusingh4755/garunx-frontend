@@ -15,12 +15,13 @@ import {
   Bold,
   Type,
   List,
-  ListOrdered
+  ListOrdered,
+  Upload
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { fetchPackageDetail, updatePackage, updatePackageStatus } from "../../services/packageServices";
 import { fetchServices } from "../../services/serviceServices";
-import { fetchLocations } from "../../services/locationServices";
+import { fetchLocations, uploadLocationImage } from "../../services/locationServices";
 import styles from "./packageDetail.module.css";
 
 // Robust ID normalization
@@ -40,6 +41,9 @@ const PackageDetail = () => {
   // UI States
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
+  const [isEditingInclusions, setIsEditingInclusions] = useState(false);
+  const [tempLocations, setTempLocations] = useState([]);
+  const [tempServices, setTempServices] = useState([]);
 
   // --- Data Fetching ---
   const { data: pkg, isLoading, isError } = useQuery({
@@ -92,6 +96,12 @@ const PackageDetail = () => {
     setEditValue(value || "");
   };
 
+  const startEditingInclusions = () => {
+    setTempLocations(pkg.locations || []);
+    setTempServices(pkg.services || []);
+    setIsEditingInclusions(true);
+  };
+
   const handleSave = () => {
     // Spread existing package data to satisfy backend validation
     const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
@@ -124,39 +134,80 @@ const PackageDetail = () => {
 
   const toggleService = (serviceId) => {
     const targetId = findId(serviceId);
+    
+    if (isEditingInclusions) {
+        const exists = tempServices.find(s => findId(s.serviceId) === targetId);
+        if (exists) {
+            setTempServices(tempServices.filter(s => findId(s.serviceId) !== targetId));
+        } else {
+            setTempServices([...tempServices, { serviceId: targetId, displayOrder: tempServices.length }]);
+        }
+        return;
+    }
+
     const current = pkg.services || [];
     const exists = current.find(s => findId(s.serviceId) === targetId);
-    
     const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
     let updatedServices;
-
     if (exists) {
       updatedServices = current.filter(s => findId(s.serviceId) !== targetId);
     } else {
-      const nextOrder = current.length; // 0-indexed order
-      updatedServices = [...current, { serviceId: targetId, displayOrder: nextOrder }];
+      updatedServices = [...current, { serviceId: targetId, displayOrder: current.length }];
     }
-
-    updateMutation.mutate({ 
-        ...rest, 
-        services: updatedServices, 
-        pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 } 
-    });
+    updateMutation.mutate({ ...rest, services: updatedServices, pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 } });
   };
 
   const toggleLocation = (locName) => {
-    const current = pkg.locations || [];
-    const exists = current.includes(locName);
-    const updatedLocs = exists 
-      ? current.filter(l => l !== locName)
-      : [...current, locName];
+    if (!locName) return;
+
+    if (isEditingInclusions) {
+        if (tempLocations[0] === locName) return;
+        setTempLocations([locName]);
+        setTempServices([]); // Clear services locally for new location
+        return;
+    }
+
+    const currentLoc = pkg.locations?.[0] || "";
+    if (currentLoc === locName) return;
+    if (pkg.services?.length > 0) {
+      if (!window.confirm("Changing the location will clear current services. Proceed?")) return;
+    }
+    const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
+    updateMutation.mutate({ ...rest, locations: [locName], services: [], pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 } });
+  };
+
+  const saveInclusions = () => {
+    if (tempLocations.length === 0) return toast.error("Location is required");
+    if (tempServices.length === 0) return toast.error("At least one service is required");
     
     const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
-    updateMutation.mutate({ 
-        ...rest, 
-        locations: updatedLocs, 
-        pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 } 
+    updateMutation.mutate({
+        ...rest,
+        locations: tempLocations,
+        services: tempServices,
+        pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 }
     });
+    setIsEditingInclusions(false);
+  };
+
+  const handleImageUpdate = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await uploadLocationImage(file);
+      const url = res.url || res.data?.url || res.imageUrl;
+      if (url) {
+        // Spread existing package data
+        const { _id, __v, createdAt, updatedAt, ...rest } = pkg;
+        updateMutation.mutate({ 
+            ...rest, 
+            image: url,
+            pricing: pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 }
+        });
+      }
+    } catch (err) {
+      console.error("Image upload failed:", err);
+    }
   };
 
   if (isLoading) return <div className={styles.loaderWrapper}><Loader2 className="gx-spin" size={40} /></div>;
@@ -281,74 +332,145 @@ const PackageDetail = () => {
         </div>
 
         <div className={styles.inclusionSection}>
-           {/* Services Management */}
-           <div className={styles.managementBox}>
-              <div className={styles.boxHeader}>
-                 <label><Layers size={18} color="#1089CB" /> Included Services</label>
-                {!pkg.locations || pkg.locations.length === 0 ? (
-                  <p className={styles.emptyText} style={{ paddingLeft: '8px' }}>Add location first...</p>
-                ) : (
-                  <select 
-                    className={styles.miniSelect}
-                    onChange={(e) => e.target.value && toggleService(e.target.value)}
-                    value=""
-                  >
-                    <option value="">+ Add Service</option>
-                    {allServices.filter(s => {
-                      const sId = findId(s);
-                      return s.locations?.includes(pkg.locations[0]) && 
-                             !pkg.services?.some(curr => findId(curr.serviceId) === sId);
-                    }).map(s => (
-                      <option key={findId(s)} value={findId(s)}>{s.name}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-              <div className={styles.chipGrid}>
-                 {pkg.services?.map((sel) => {
-                   const selServiceId = findId(sel.serviceId);
-                   const sObj = allServices.find(s => findId(s) === selServiceId);
-                   return (
-                     <div key={selServiceId} className={styles.detailChip}>
-                       <span className={styles.orderBadge}>#{sel.displayOrder}</span>
-                       {sObj?.name || selServiceId || "Unknown Service"}
-                       <X size={14} className={styles.removeIcon} onClick={() => toggleService(selServiceId)} />
-                     </div>
-                   );
-                 })}
-                 {(!pkg.services || pkg.services.length === 0) && (
-                   <p className={styles.emptyText}>No services mapped.</p>
+           <div className={styles.inclusionSectionHeader}>
+              <h3 className={styles.sectionTitle}>Product Inclusions</h3>
+              <div className={styles.sectionActions}>
+                 {isEditingInclusions ? (
+                    <>
+                       <button className={styles.saveBtn} onClick={saveInclusions}>
+                          <Check size={16} /> Save Inclusions
+                       </button>
+                       <button className={styles.cancelBtn} onClick={() => setIsEditingInclusions(false)}>
+                          <X size={16} /> Cancel
+                       </button>
+                    </>
+                 ) : (
+                    <button className={styles.editInclusionBtn} onClick={startEditingInclusions}>
+                       <Pencil size={14} /> Edit Inclusions
+                    </button>
                  )}
               </div>
            </div>
 
-           {/* Locations Management */}
-           <div className={styles.managementBox}>
-              <div className={styles.boxHeader}>
-                 <label><MapPin size={18} color="#1089CB" /> Available Locations</label>
-                 <select 
-                   className={styles.miniSelect}
-                   onChange={(e) => e.target.value && toggleLocation(e.target.value)}
-                   value=""
-                 >
-                   <option value="">+ Add Location</option>
-                   {allLocations.filter(l => !pkg.locations?.includes(l.name)).map(l => (
-                     <option key={findId(l)} value={l.name}>{l.name}</option>
-                   ))}
-                 </select>
-              </div>
-              <div className={styles.chipGrid}>
-                 {pkg.locations?.map((locName) => (
-                   <div key={locName} className={styles.detailChip}>
-                     {locName}
-                     <X size={14} className={styles.removeIcon} onClick={() => toggleLocation(locName)} />
-                   </div>
-                 ))}
-                 {(!pkg.locations || pkg.locations.length === 0) && (
-                   <p className={styles.emptyText}>No locations mapped.</p>
-                 )}
-              </div>
+           <div className={styles.inclusionGrid}>
+             {/* Locations Management */}
+             <div className={`${styles.managementBox} ${isEditingInclusions ? styles.isEditing : ""}`}>
+                <div className={styles.boxHeader}>
+                   <label><MapPin size={18} color="#1089CB" /> Primary Location</label>
+                   {isEditingInclusions ? (
+                      <select 
+                        className={styles.miniSelect}
+                        onChange={(e) => e.target.value && toggleLocation(e.target.value)}
+                        value={tempLocations[0] || ""}
+                      >
+                        <option value="">Select Location...</option>
+                        {allLocations.map(l => (
+                          <option key={findId(l)} value={l.name}>{l.name}</option>
+                        ))}
+                      </select>
+                   ) : (
+                      <div className={styles.readOnlyHint}>Selected in Edit Mode</div>
+                   )}
+                </div>
+                <div className={styles.chipGrid}>
+                   {(isEditingInclusions ? tempLocations : pkg.locations)?.[0] ? (
+                      <div className={styles.primaryLocChip}>
+                        <MapPin size={14} />
+                        <span>{(isEditingInclusions ? tempLocations : pkg.locations)[0]}</span>
+                      </div>
+                   ) : (
+                      <p className={styles.emptyText}>No location selected.</p>
+                   )}
+                </div>
+             </div>
+
+             {/* Services Management */}
+             <div className={`${styles.managementBox} ${isEditingInclusions ? styles.isEditing : ""}`}>
+                <div className={styles.boxHeader}>
+                   <label><Layers size={18} color="#1089CB" /> Included Services</label>
+                  {isEditingInclusions ? (
+                    <select 
+                      className={styles.miniSelect}
+                      onChange={(e) => e.target.value && toggleService(e.target.value)}
+                      value=""
+                    >
+                      <option value="">+ Add Service</option>
+                      {allServices.filter(s => {
+                        const sId = findId(s);
+                        const activeLoc = (tempLocations[0] || "").toLowerCase().trim();
+                        if (!activeLoc) return false;
+
+                        const isAvailableInLoc = Array.isArray(s.locations) && 
+                                                 s.locations.some(l => {
+                                                    if (!l) return false;
+                                                    const lStr = typeof l === 'string' ? l : (l.name || String(l));
+                                                    return lStr.toLowerCase().trim() === activeLoc;
+                                                 });
+                        
+                        return isAvailableInLoc && 
+                               !tempServices.some(curr => findId(curr.serviceId) === sId);
+                      }).map(s => (
+                        <option key={findId(s)} value={findId(s)}>{s.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className={styles.readOnlyHint}>Selected in Edit Mode</div>
+                  )}
+                </div>
+                <div className={styles.chipGrid}>
+                   {(isEditingInclusions ? tempServices : pkg.services)?.map((sel) => {
+                     const selServiceId = findId(sel.serviceId);
+                     const sObj = allServices.find(s => findId(s) === selServiceId);
+                     return (
+                       <div key={selServiceId} className={styles.detailChip}>
+                         <span className={styles.orderBadge}>#{sel.displayOrder}</span>
+                         {sObj?.name || selServiceId || "Unknown Service"}
+                         {isEditingInclusions && (
+                            <X size={14} className={styles.removeIcon} onClick={() => toggleService(selServiceId)} />
+                         )}
+                       </div>
+                     );
+                   })}
+                   {(!(isEditingInclusions ? tempServices : pkg.services)?.length) && (
+                     <p className={styles.emptyText}>No services mapped.</p>
+                   )}
+                </div>
+             </div>
            </div>
+        </div>
+
+        <div className={styles.imageSectionBottom}>
+          <label className={styles.fieldLabel}>Package Image</label>
+          <div 
+            className={styles.detailImageContainer}
+            onClick={() => document.getElementById("pkgDetailImageInput").click()}
+          >
+            {pkg.image ? (
+              <div className={styles.detailImageWrapper}>
+                <img 
+                  src={pkg.image} 
+                  alt="Package" 
+                  className={styles.detailPreviewImg} 
+                />
+                <div className={styles.imageEditOverlay}>
+                  <Upload size={20} />
+                  <span>Change Image</span>
+                </div>
+              </div>
+            ) : (
+              <div className={styles.detailImageFallback}>
+                <PackageIcon size={48} color="#a3aed0" />
+                <span>Upload Image</span>
+              </div>
+            )}
+            <input 
+              id="pkgDetailImageInput" 
+              type="file" 
+              hidden 
+              accept="image/*" 
+              onChange={handleImageUpdate} 
+            />
+          </div>
         </div>
       </div>
     </div>

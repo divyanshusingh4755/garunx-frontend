@@ -282,7 +282,7 @@
 }
 
 .clickableName:hover {
-  color: #0f88ca;
+  color: #000;
   text-decoration: underline;
 }
 
@@ -323,14 +323,9 @@
   cursor: not-allowed;
 }
 
-.statusActive {
-  color: #000;
-  font-size: 14px;
-  font-weight: 400;
-}
-
+.statusActive,
 .statusInactive {
-  color: #ef4444;
+  color: #000;
   font-size: 14px;
   font-weight: 400;
 }

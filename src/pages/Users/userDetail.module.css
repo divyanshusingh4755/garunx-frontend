@@ -57,22 +57,12 @@
 .sectionHeader h3 { font-size: 16px; color: #000000; font-weight: 500; }
 /* UserDetail wala saara CSS yahan rahega */
 
-.statusActive {
-  color: #05CD99;
-  font-weight: 700;
-  background: #E6F9F4;
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-
+.statusActive,
 .statusInactive {
-  color: #EE5D50;
-  font-weight: 700;
-  background: #FDEEEE;
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-size: 13px;
+  color: #000;
+  font-weight: 400;
+  padding: 4px 0px;
+  font-size: 14px;
 }
 .center { display: flex; justify-content: center; align-items: center; height: 100vh; }
 .spin { animation: spin 1s linear infinite; color: #0070d2; }

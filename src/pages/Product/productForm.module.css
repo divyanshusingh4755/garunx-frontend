@@ -243,7 +243,8 @@
 
 .variantRow {
   display: flex;
-  align-items: center; /* Changed from flex-end for better vertical alignment */
+  align-items: center;
+  /* Changed from flex-end for better vertical alignment */
   gap: 10px;
   background: #f8f9ff;
   padding: 12px;
@@ -254,13 +255,15 @@
 .variantInputs {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr; /* 3 Equal columns */
+  grid-template-columns: 1fr 1fr 1fr;
+  /* 3 Equal columns */
   gap: 15px;
 }
 
 /* New class for description to span full width */
 .variantDescriptionFull {
-  grid-column: 1 / -1; /* Spans all columns */
+  grid-column: 1 / -1;
+  /* Spans all columns */
 }
 
 .variantInputs .inputGroup input,
@@ -268,7 +271,7 @@
   padding: 12px 16px;
   font-size: 15px;
   min-height: 48px;
-  
+
   /* Select specific override inside variants */
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -294,6 +297,35 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 2px;
+}
+
+.variantActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saveVariantBtn {
+  background: #f0fdf4;
+  color: #10b981;
+  border: none;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.saveVariantBtn:hover {
+  background: #dcfce7;
+  transform: scale(1.05);
+}
+
+.saveVariantBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Form Actions */

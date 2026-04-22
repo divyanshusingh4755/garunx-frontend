@@ -15,7 +15,7 @@ export const fetchUsers = async (params) => {
     });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Failed to load users list"));
+    // toast.error(handleError(error, "Failed to load users list")); // Removed redundant toast
     throw error;
   }
 };
@@ -28,7 +28,7 @@ export const getUserById = async (userId) => {
     );
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Could not fetch user details"));
+    // toast.error(handleError(error, "Could not fetch user details")); // Removed redundant toast
     throw error;
   }
 };

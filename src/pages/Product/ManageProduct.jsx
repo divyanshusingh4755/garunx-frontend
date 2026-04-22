@@ -18,6 +18,7 @@ import {
   FileText,
   Layers,
   Upload,
+  UserCheck,
 } from "lucide-react";
 import {
   fetchProducts,
@@ -25,6 +26,7 @@ import {
   removeProductVariant,
   updateProduct,
   addProductVariant,
+  toggleProductStatus
 } from "../../services/productServices";
 import { fetchLocations, uploadLocationImage } from "../../services/locationServices";
 import { exportToCSV } from "../../utils/exportUtils";
@@ -56,6 +58,7 @@ const MASTER_COLUMN_CONFIGS = {
   categoryName: { header: "CATEGORY", key: "categoryName", sortable: true },
   variants: { header: "VARIANTS", key: "variants" },
   isRemovable: { header: "REMOVABLE", key: "isRemovable" },
+  isActive: { header: "STATUS", key: "isActive" },
 };
 
 const ManageProduct = () => {
@@ -68,6 +71,7 @@ const ManageProduct = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [activeStatus, setActiveStatus] = useState("All");
   const [isAddingVariant, setIsAddingVariant] = useState(false);
   const [newVariantData, setNewVariantData] = useState({
     location: "",
@@ -130,6 +134,7 @@ const ManageProduct = () => {
     "categoryName",
     "variants",
     "isRemovable",
+    "isActive",
   ]);
 
   // --- 📡 FETCH LOCATIONS FOR VARIANTS ---
@@ -150,32 +155,57 @@ const ManageProduct = () => {
     queryKey: [
       "products",
       appliedFilters.category,
-      appliedFilters.search,
+      appliedFilters.searchTerm,
+      activeStatus,
       page,
     ],
     // ManageProduct.jsx mein line no. 125 ke aaspass
     queryFn: () =>
       fetchProducts({
         categoryName: appliedFilters.category || undefined,
-        searchTerm: appliedFilters.searchTerm || undefined, // 👈 'name' ko 'searchTerm' kar dein
+        searchTerm: appliedFilters.searchTerm || undefined,
+        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
         page,
       }),
     placeholderData: (previousData) => previousData,
+    retry: 1, // Minimize retries to avoid long failed states
+    refetchOnWindowFocus: false,
   });
 
   const products = useMemo(() => {
-    if (!apiResponse) return [];
-    if (Array.isArray(apiResponse)) return apiResponse;
-    return apiResponse.products || apiResponse.data || [];
-  }, [apiResponse]);
+    // Robust extraction: handles Array, {data: []}, {products: []}
+    let list = [];
+    if (Array.isArray(apiResponse)) {
+      list = apiResponse;
+    } else if (Array.isArray(apiResponse?.data)) {
+      list = apiResponse.data;
+    } else if (Array.isArray(apiResponse?.products)) {
+      list = apiResponse.products;
+    } else if (Array.isArray(apiResponse?.data?.products)) {
+      list = apiResponse.data.products;
+    }
 
-  // --- Pagination Logic: Only show if total products > 10 ---
-  const totalProductsCount = apiResponse?.pagination?.total || products.length;
+    // Local Filter Fallback (Ensures consistent display during tab switching)
+    if (activeStatus === "Active") {
+      return list.filter((p) => p.isActive !== false);
+    }
+    if (activeStatus === "Inactive") {
+      return list.filter((p) => p.isActive === false);
+    }
+    return list;
+  }, [apiResponse, activeStatus]);
+
+  // --- Pagination Logic (Adjusted based on standard API response structure) ---
+  const totalProductsCount = apiResponse?.total || products.length;
   const showPagination = totalProductsCount > 10;
+  const totalPagesCount = apiResponse?.totalPages || apiResponse?.pagination?.pages || 1;
 
   // --- 2. Mutations ---
   const updateMutation = useMutation({
-    mutationFn: (payload) => updateProduct(selectedProduct?._id, payload),
+    mutationFn: (payload) => {
+      const productId = selectedProduct?._id?.$oid || selectedProduct?._id;
+      return updateProduct(productId, payload);
+    },
     onSuccess: (updatedData) => {
       queryClient.invalidateQueries(["products"]);
       const newDoc =
@@ -187,6 +217,17 @@ const ManageProduct = () => {
 
   const deleteMutation = useMutation({
     mutationFn: removeProduct,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["products"]);
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => {
+      // Handle MongoDB ID object if present
+      const productId = typeof id === "object" ? (id?.$oid || id?._id || id) : id;
+      return toggleProductStatus(productId, currentStatus);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(["products"]);
     },
@@ -225,16 +266,14 @@ const ManageProduct = () => {
   const handleImageUpdate = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const tid = toast.loading("Uploading image...");
     try {
       const res = await uploadLocationImage(file);
       const url = res.url || res.data?.url || res.imageUrl;
       if (url) {
         updateMutation.mutate({ imageUrl: url });
-        toast.success("Image updated!", { id: tid });
       }
     } catch (err) {
-      toast.error("Upload failed", { id: tid });
+      console.error("Image upload failed:", err);
     }
   };
 
@@ -283,14 +322,14 @@ const ManageProduct = () => {
         price: Number(newVariantData.price),
       });
       queryClient.invalidateQueries(["products"]);
-      
+
       // Update local state by adding the new variant
       const newVariant = res.data || res.variant || res;
       setSelectedProduct(prev => ({
         ...prev,
         variants: [...(prev.variants || []), newVariant]
       }));
-      
+
       setIsAddingVariant(false);
       setNewVariantData({ location: "", tier: "basic", price: "", description: "" });
     } catch (err) {
@@ -332,6 +371,12 @@ const ManageProduct = () => {
         config.render = (row) => (
           <span>{row.variants?.length || 0} variants</span>
         );
+      } else if (key === "isActive") {
+        config.render = (row) => (
+          <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
+            {row.isActive !== false ? "Active" : "Inactive"}
+          </span>
+        );
       }
       cols.push(config);
     });
@@ -352,17 +397,23 @@ const ManageProduct = () => {
           </button>
           <button
             className={usersStyles.deleteBtn}
-            onClick={() =>
-              window.confirm("Delete?") && deleteMutation.mutate(row._id)
-            }
+            onClick={() => {
+              if (window.confirm(`Are you sure you want to ${row.isActive !== false ? 'deactivate' : 'activate'} this product?`)) {
+                statusMutation.mutate({ id: row._id, currentStatus: row.isActive !== false });
+              }
+            }}
           >
-            <Trash2 size={20} color="#ee5d50" />
+            {row.isActive !== false ? (
+              <Trash2 size={20} color="#ee5d50" />
+            ) : (
+              <UserCheck size={20} color="#1089CB" />
+            )}
           </button>
         </div>
       ),
     });
     return cols;
-  }, [visibleKeys, deleteMutation]);
+  }, [visibleKeys, deleteMutation, statusMutation, activeStatus]);
 
   // --- 5. Detail View Render ---
   if (view === "detail" && selectedProduct) {
@@ -513,11 +564,11 @@ const ManageProduct = () => {
                 marginTop: 0,
               }}
             >
-              <div 
-                style={{ 
-                  gridColumn: "1 / -1", 
-                  display: "flex", 
-                  justifyContent: "space-between", 
+              <div
+                style={{
+                  gridColumn: "1 / -1",
+                  display: "flex",
+                  justifyContent: "space-between",
                   alignItems: "center",
                   borderBottom: "1px solid rgba(0, 0, 0, 0.16)",
                   paddingBottom: "10px",
@@ -534,7 +585,7 @@ const ManageProduct = () => {
                 >
                   Variants & Location Pricing
                 </h3>
-                <button 
+                <button
                   className={styles.addVariantHeaderBtn}
                   onClick={() => setIsAddingVariant(!isAddingVariant)}
                 >
@@ -544,15 +595,15 @@ const ManageProduct = () => {
 
               <div className={styles.variantsColumn}>
                 {isAddingVariant && (
-                  <div className={`${styles.variantCard} ${styles.newVariantCard}`}>
-                    <div className={styles.variantBadge}>New Variant</div>
+                  <div className={`${styles.variantCard} ${styles.newVariantCard}`} style={{ gridColumn: "1 / -1", border: "1.5px dashed #0f88ca", background: "#fcfdfe" }}>
+                    <div className={styles.variantBadge}>Add New Variant</div>
                     <div className={styles.variantGrid}>
                       <div className={styles.variantField}>
                         <label className={styles.variantLabel}>Location</label>
                         <select
                           className={styles.variantSelect}
                           value={newVariantData.location}
-                          onChange={(e) => setNewVariantData({...newVariantData, location: e.target.value})}
+                          onChange={(e) => setNewVariantData({ ...newVariantData, location: e.target.value })}
                         >
                           <option value="">Select Location</option>
                           {locationsList.map((loc, i) => {
@@ -566,7 +617,7 @@ const ManageProduct = () => {
                         <select
                           className={styles.variantSelect}
                           value={newVariantData.tier}
-                          onChange={(e) => setNewVariantData({...newVariantData, tier: e.target.value})}
+                          onChange={(e) => setNewVariantData({ ...newVariantData, tier: e.target.value })}
                         >
                           <option value="basic">Basic</option>
                           <option value="medium">Medium</option>
@@ -580,7 +631,7 @@ const ManageProduct = () => {
                           className={styles.variantInput}
                           placeholder="0"
                           value={newVariantData.price}
-                          onChange={(e) => setNewVariantData({...newVariantData, price: e.target.value})}
+                          onChange={(e) => setNewVariantData({ ...newVariantData, price: e.target.value })}
                         />
                       </div>
                       <div className={styles.variantField} style={{ gridColumn: "span 3" }}>
@@ -589,7 +640,7 @@ const ManageProduct = () => {
                           className={styles.variantInput}
                           placeholder="Variant specific description..."
                           value={newVariantData.description}
-                          onChange={(e) => setNewVariantData({...newVariantData, description: e.target.value})}
+                          onChange={(e) => setNewVariantData({ ...newVariantData, description: e.target.value })}
                           rows={2}
                         />
                       </div>
@@ -710,7 +761,7 @@ const ManageProduct = () => {
               <label className={locationStyles.fieldLabel}>
                 Product Image
               </label>
-              <div 
+              <div
                 className={styles.detailImageContainer}
                 onClick={() => document.getElementById("prodDetailImageInput").click()}
               >
@@ -744,7 +795,9 @@ const ManageProduct = () => {
   // --- 6. List View Render ---
   return (
     <div className={usersStyles.pageContainer}>
-      {isLoading && <Loader fullPage={true} text="Loading Products..." />}
+      {(isLoading || (isFetching && products.length === 0)) && (
+        <Loader fullPage={true} text="Loading Products..." />
+      )}
 
       <div className={usersStyles.header}>
         <h1 className={usersStyles.title}>Product</h1>
@@ -881,6 +934,20 @@ const ManageProduct = () => {
       </div>
 
       <div className={usersStyles.card}>
+        <div className={usersStyles.tabs}>
+          {["All", "Active", "Inactive"].map((s) => (
+            <button
+              key={s}
+              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+              onClick={() => {
+                setActiveStatus(s);
+                setPage(1);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
         <div className={usersStyles.responsiveTable}>
           <Table columns={dynamicColumns} data={products} />
         </div>
@@ -898,11 +965,10 @@ const ManageProduct = () => {
                 <ChevronLeft size={20} />
               </button>
               <span className={usersStyles.pageInfo}>
-                Page <b>{page}</b> of{" "}
-                <b>{apiResponse?.pagination?.pages || 1}</b>
+                Page <b>{page}</b> of <b>{totalPagesCount}</b>
               </span>
               <button
-                disabled={page >= (apiResponse?.pagination?.pages || 1)}
+                disabled={page >= totalPagesCount}
                 onClick={() => setPage((p) => p + 1)}
               >
                 <ChevronRight size={20} />

@@ -17,11 +17,13 @@ import {
   MoreVertical,
   ChevronLeft,
   ChevronRight,
+  UserCheck
 } from "lucide-react";
 import {
   fetchServices,
   removeService,
   updateService,
+  toggleServiceStatus
 } from "../../services/serviceServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
@@ -66,9 +68,10 @@ const ManageService = () => {
   const [isSubModalOpen, setIsSubModalOpen] = useState(false);
   const [editingSubservice, setEditingSubservice] = useState(null);
 
-  const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [activeStatus, setActiveStatus] = useState("All");
+  const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const [appliedFilters, setAppliedFilters] = useState({
     category: "",
@@ -114,10 +117,11 @@ const ManageService = () => {
   }, [categoriesRes]);
 
   const { data: services, isLoading, isFetching } = useQuery({
-    queryKey: ["services", page, appliedFilters],
+    queryKey: ["services", page, activeStatus, appliedFilters],
     queryFn: () => fetchServices({
       page,
       limit: 10,
+      isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
       category: appliedFilters.category || undefined
     }),
     placeholderData: (previousData) => previousData,
@@ -125,19 +129,26 @@ const ManageService = () => {
 
   // Switch to full API based logic with live search
   const displayServices = useMemo(() => {
-    const list = Array.isArray(services?.data) ? services.data : [];
-    if (!searchTerm) return list;
+    let filtered = Array.isArray(services?.data) ? services.data : [];
+
+    // Local Status Filtering
+    if (activeStatus === "Active") {
+      filtered = filtered.filter(s => s.isActive !== false);
+    } else if (activeStatus === "Inactive") {
+      filtered = filtered.filter(s => s.isActive === false);
+    }
+
+    if (!searchTerm) return filtered;
 
     const lowerSearch = searchTerm.toLowerCase();
-    return list.filter(s => {
+    return filtered.filter(s => {
       const nameMatch = s.name?.toLowerCase().includes(lowerSearch);
       const categoryMatch = s.category?.toLowerCase().includes(lowerSearch);
       const locationMatch = s.locations?.some(loc => loc.toLowerCase().includes(lowerSearch));
-      // const subServiceMatch = s.subServices?.some(sub => sub.name?.toLowerCase().includes(lowerSearch));
 
       return nameMatch || categoryMatch || locationMatch;
     });
-  }, [services, searchTerm]);
+  }, [services, searchTerm, activeStatus]);
 
   // Sync selected service when data updates
   React.useEffect(() => {
@@ -161,6 +172,10 @@ const ManageService = () => {
       queryClient.invalidateQueries(["services"]);
       setEditingField(null);
     },
+  });
+  const statusMutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => toggleServiceStatus(id, currentStatus),
+    onSuccess: () => queryClient.invalidateQueries(["services"]),
   });
 
   // Inline Edit States
@@ -245,10 +260,18 @@ const ManageService = () => {
         </button>
         <button
           className={usersStyles.deleteBtn}
-          onClick={() => handleDelete(row)}
-          title="Deactivate"
+          onClick={() => {
+            if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this service?`)) {
+              statusMutation.mutate({ id: findId(row), currentStatus: row.isActive });
+            }
+          }}
+          title={row.isActive ? "Deactivate" : "Activate"}
         >
-          <Trash2 size={20} color="#ee5d50" />
+          {row.isActive ? (
+            <Trash2 size={20} color="#ee5d50" />
+          ) : (
+            <UserCheck size={20} color="#1089CB" />
+          )}
         </button>
       </div>
     ),
@@ -382,6 +405,20 @@ const ManageService = () => {
       </div>
 
       <div className={usersStyles.card}>
+        <div className={usersStyles.tabs}>
+          {["All", "Active", "Inactive"].map((s) => (
+            <button
+              key={s}
+              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+              onClick={() => {
+                setActiveStatus(s);
+                setPage(1);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
         <div className={usersStyles.responsiveTable}>
           <Table columns={columns} data={displayServices} />
         </div>

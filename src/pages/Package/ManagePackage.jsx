@@ -20,8 +20,10 @@ import Loader from "../../components/UI/Loader/Loader";
 import { exportToCSV } from "../../utils/exportUtils";
 import { toast } from "react-hot-toast";
 import styles from "./packageList.module.css";
+import usersStyles from "../Users/users.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
+  image: { header: "IMG", key: "image", width: "60px" },
   name: { header: "Package Name", key: "name", sortable: true },
   pricing: { header: "Pricing", key: "pricing" },
   services: { header: "Services", key: "services" },
@@ -40,7 +42,7 @@ const ManagePackage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState(""); // "", "true", "false"
-  const [visibleKeys, setVisibleKeys] = useState(["name", "services", "isActive"]);
+  const [visibleKeys, setVisibleKeys] = useState(["image", "name", "services", "isActive"]);
 
   // --- Debounce Search ---
   useEffect(() => {
@@ -59,8 +61,17 @@ const ManagePackage = () => {
   });
 
   const packages = useMemo(() => {
-    return Array.isArray(packagesRes?.data) ? packagesRes.data : (Array.isArray(packagesRes) ? packagesRes : []);
-  }, [packagesRes]);
+    const list = Array.isArray(packagesRes?.data) ? packagesRes.data : (Array.isArray(packagesRes) ? packagesRes : []);
+    
+    // Local Filter Fallback
+    if (activeFilter === "true") {
+      return list.filter(p => p.isActive !== false);
+    }
+    if (activeFilter === "false") {
+      return list.filter(p => p.isActive === false);
+    }
+    return list;
+  }, [packagesRes, activeFilter]);
 
   // --- Mutations ---
 
@@ -126,6 +137,14 @@ const ManagePackage = () => {
             {row.name}
           </span>
         );
+      } else if (key === "image") {
+        config.render = (row) => (
+          row.image ? (
+            <img src={row.image} alt="" className={styles.packageCircleImg} />
+          ) : (
+            <div className={styles.packageFallbackIcon}><Plus size={18} /></div>
+          )
+        );
       }
       cols.push(config);
     });
@@ -144,7 +163,11 @@ const ManagePackage = () => {
           </button>
           <button
             className={styles.iconBtn}
-            onClick={() => statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive })}
+            onClick={() => {
+              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this package?`)) {
+                statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive });
+              }
+            }}
           >
             {row.isActive ? (
               <Trash2 size={20} color="#EE5D50" />
@@ -157,7 +180,7 @@ const ManagePackage = () => {
     });
 
     return cols;
-  }, [visibleKeys, navigate]);
+  }, [visibleKeys, navigate, statusMutation]);
 
   const filteredData = packages; // Search handled by API query
 
@@ -274,8 +297,23 @@ const ManagePackage = () => {
           </div>
         </div>
 
-        <div className={styles.tabNav}>
-          <span className={styles.activeTab}>All Packages</span>
+        <div className={usersStyles.tabs}>
+          {[
+            { label: "All", value: "" },
+            { label: "Active", value: "true" },
+            { label: "Inactive", value: "false" }
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              className={activeFilter === tab.value ? usersStyles.tabActive : usersStyles.tab}
+              onClick={() => {
+                setActiveFilter(tab.value);
+                // page state nahi hai ManagePackage mein currently but existing logic debounce use karta hai
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         <div className={styles.globalTableContainer}>

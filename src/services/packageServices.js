@@ -84,9 +84,10 @@ export const fetchPackageDetail = async (id) => {
 
 // 6. Update Package Status (isActive toggle)
 export const updatePackageStatus = async (id, isActive) => {
+  const packageId = findId(id);
   const tid = toast.loading(`${isActive ? "Activating" : "Deactivating"} package...`);
   try {
-    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_STATUS(id), { isActive });
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_STATUS(packageId), { isActive });
     toast.success(`Package ${isActive ? "activated" : "deactivated"} successfully!`, { id: tid });
     return response.data;
   } catch (error) {

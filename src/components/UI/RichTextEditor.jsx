@@ -7,11 +7,16 @@ const RichTextEditor = ({ value, onChange, placeholder = "Enter description..." 
 
   // Initialize content once on mount or when value becomes available initially
   useEffect(() => {
-    if (editorRef.current && value !== undefined && editorRef.current.innerHTML !== value) {
-      // Only set innerHTML if it's currently empty OR if it's the very first load
-      // This prevents the "jumping cursor" or lost focus bug
-      if (!editorRef.current.innerHTML || editorRef.current.innerHTML === "<br>") {
-         editorRef.current.innerHTML = value || "";
+    if (editorRef.current && value !== undefined) {
+      // If parent force-clears (value is empty), clear the editor
+      if (!value) {
+        if (editorRef.current.innerHTML !== "" && editorRef.current.innerHTML !== "<br>") {
+          editorRef.current.innerHTML = "";
+        }
+      } 
+      // Initialize content only if it's currently empty to avoid jumping cursor
+      else if (!editorRef.current.innerHTML || editorRef.current.innerHTML === "<br>") {
+        editorRef.current.innerHTML = value;
       }
     }
   }, [value]);

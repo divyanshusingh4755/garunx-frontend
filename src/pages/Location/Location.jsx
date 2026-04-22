@@ -8,6 +8,7 @@ import {
   fetchAllCities,
 } from "../../services/locationServices";
 import styles from "./addLocation.module.css";
+import { toast } from "react-hot-toast";
 
 const AddLocation = () => {
   const [loading, setLoading] = useState(false);
@@ -46,7 +47,7 @@ const AddLocation = () => {
     const file = e.target.files[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      alert("Please select a valid image file!");
+      toast.error("Please select a valid image file!");
       return;
     }
 
@@ -68,7 +69,7 @@ const AddLocation = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!imageUrl) {
-      alert("Please upload a location image first!");
+      toast.error("Please upload a location image first!");
       return;
     }
 

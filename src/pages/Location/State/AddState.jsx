@@ -12,12 +12,15 @@ import {
   ArrowLeft,
   Settings2,
   Tag,
+  UserCheck,
 } from "lucide-react";
 import {
   fetchAllStates,
   removeState,
   updateState,
+  toggleStateStatus,
 } from "../../../services/locationServices";
+import usersStyles from "../../Users/users.module.css";
 import { exportToCSV } from "../../../utils/exportUtils";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
@@ -32,6 +35,7 @@ const MASTER_COLUMN_CONFIGS = {
   _id: { header: "ID", key: "_id" },
   country: { header: "Country", key: "country", sortable: true },
   description: { header: "Description", key: "description" },
+  status: { header: "Status", key: "status" },
 };
 
 const AddState = () => {
@@ -43,6 +47,8 @@ const AddState = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [activeStatus, setActiveStatus] = useState("All");
+
   // Search & Filter States
   const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
@@ -96,6 +102,7 @@ const AddState = () => {
     "state",
     "country",
     "description",
+    "status",
   ]);
 
   // Edit Inline States (for Detail View)
@@ -104,17 +111,28 @@ const AddState = () => {
 
   // --- Fetch Data ---
   const { data, isLoading } = useQuery({
-    queryKey: ["states", appliedFilters, sortConfig],
+    queryKey: ["states", appliedFilters, sortConfig, activeStatus],
     queryFn: () =>
       fetchAllStates({
         // Map state filter to search param if provided
         searchTerm: appliedFilters.state || appliedFilters.searchTerm || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
+        status: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
       }),
   });
 
-  const states = useMemo(() => data?.data || data || [], [data]);
+  const states = useMemo(() => {
+    const list = data?.data || data || [];
+    if (!Array.isArray(list)) return [];
+    if (activeStatus === "Active") {
+      return list.filter((s) => s.status !== false && s.isActive !== false);
+    }
+    if (activeStatus === "Inactive") {
+      return list.filter((s) => s.status === false || s.isActive === false);
+    }
+    return list;
+  }, [data, activeStatus]);
 
   const deleteMutation = useMutation({
     mutationFn: removeState,
@@ -133,6 +151,13 @@ const AddState = () => {
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || "Update failed");
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => toggleStateStatus(id, currentStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["states"]);
     },
   });
 
@@ -219,6 +244,15 @@ const AddState = () => {
             {row.description}
           </div>
         );
+      } else if (key === "status") {
+        config.render = (row) => {
+          const isRowActive = row.status !== false && row.isActive !== false;
+          return (
+            <span className={isRowActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {isRowActive ? "Active" : "Inactive"}
+            </span>
+          );
+        };
       }
 
       cols.push(config);
@@ -239,17 +273,22 @@ const AddState = () => {
           </button>
           <button
             className={styles.deleteBtn}
-            title="Delete"
+            title={row.status !== false && row.isActive !== false ? "Deactivate" : "Activate"}
             onClick={() => {
               const stateId = row._id?.$oid || row._id;
+              const isRowActive = row.status !== false && row.isActive !== false;
               if (
-                window.confirm("Are you sure you want to delete this state?")
+                window.confirm(`Are you sure you want to ${isRowActive ? 'deactivate' : 'activate'} this state?`)
               ) {
-                deleteMutation.mutate(stateId);
+                statusMutation.mutate({ id: stateId, currentStatus: isRowActive });
               }
             }}
           >
-            <Trash2 size={16} />
+            {row.status !== false && row.isActive !== false ? (
+              <Trash2 size={16} />
+            ) : (
+              <UserCheck size={16} color="#1089CB" />
+            )}
           </button>
         </div>
       ),
@@ -349,10 +388,10 @@ const AddState = () => {
                 <img
                   src={selectedState.image}
                   alt="Preview"
-                  style={{ 
-                    width: "100%", 
-                    height: "200px", 
-                    objectFit: "contain", 
+                  style={{
+                    width: "100%",
+                    height: "200px",
+                    objectFit: "contain",
                     borderRadius: "12px",
                     background: "#f8f9ff",
                     border: "1px solid #e0e5f2",
@@ -523,8 +562,19 @@ const AddState = () => {
         </div>
       </div>
 
-      <div className={styles.tabNav}>
-        <span className={styles.activeTab}>All States</span>
+      <div className={usersStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              // setPage(1); // AddState doesn't have pagination state yet, but good to have if added
+            }}
+          >
+            {s}
+          </button>
+        ))}
       </div>
 
       <div className={styles.tableCard}>

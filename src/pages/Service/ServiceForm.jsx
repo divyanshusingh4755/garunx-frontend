@@ -31,16 +31,6 @@ const ServiceForm = ({ initialData, onClose }) => {
     thumbnailImage: "",
     bannerImage: "",
     locations: [],
-    isActive: true,
-    subServices: [
-      {
-        name: "",
-        slug: "",
-        description: "",
-        displayOrder: 0,
-        productIds: []
-      }
-    ]
   });
 
   // --- UI State ---
@@ -57,7 +47,7 @@ const ServiceForm = ({ initialData, onClose }) => {
   // --- Fetch Categories for Dropdown ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["serviceCategories"],
-    queryFn: () => fetchCategories({ type: "service" }),
+    queryFn: () => fetchCategories({ type: "service", isActive: true }),
   });
   const categoriesList = Array.isArray(categoriesRes) ? categoriesRes : (categoriesRes?.categories || categoriesRes?.data || []);
 
@@ -159,7 +149,19 @@ const ServiceForm = ({ initialData, onClose }) => {
       toast.error("Please fill required fields (Name, Category, Thumbnail)");
       return;
     }
-    mutation.mutate(formData);
+    
+    // Construct payload as per requested structure
+    const payload = {
+      name: formData.name,
+      locations: formData.locations,
+      category: formData.category,
+      shortDescription: formData.shortDescription,
+      fullDescription: formData.fullDescription,
+      thumbnailImage: formData.thumbnailImage,
+      bannerImage: formData.bannerImage || ""
+    };
+
+    mutation.mutate(payload);
   };
 
   return (

@@ -199,22 +199,12 @@
   font-weight: 600;
 }
 
-.statusActive {
-  background: #e6fffa;
-  color: #05cd99;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
+.statusActive,
 .statusInactive {
-  background: #fff5f5;
-  color: #ee5d50;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
+  color: #000;
+  padding: 4px 0px;
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .actionCell {

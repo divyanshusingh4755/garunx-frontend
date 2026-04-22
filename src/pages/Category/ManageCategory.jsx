@@ -17,12 +17,14 @@ import {
   Tag,
   Layers,
   LayoutGrid,
-  Upload
+  Upload,
+  UserCheck
 } from "lucide-react";
 import {
   fetchCategories,
   removeCategory,
   updateCategory,
+  toggleCategoryStatus
 } from "../../services/categoryServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import { exportToCSV } from "../../utils/exportUtils";
@@ -52,6 +54,7 @@ const MASTER_COLUMN_CONFIGS = {
   type: { header: "TYPE", key: "type", sortable: true },
   // displayOrder: { header: "ORDER", key: "displayOrder", sortable: true },
   description: { header: "DESCRIPTION", key: "description" },
+  status: { header: "STATUS", key: "status" },
 };
 
 const ManageCategory = () => {
@@ -61,6 +64,7 @@ const ManageCategory = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
 
@@ -84,7 +88,7 @@ const ManageCategory = () => {
     "label",
     "value",
     "type",
-    // "displayOrder",
+    "status",
   ]);
 
   // Debounce Search Logic
@@ -128,6 +132,7 @@ const ManageCategory = () => {
       "categories",
       appliedFilters.type,
       appliedFilters.searchTerm,
+      activeStatus,
       page,
       limit
     ],
@@ -135,6 +140,7 @@ const ManageCategory = () => {
       fetchCategories({
         searchTerm: appliedFilters.searchTerm || undefined,
         type: appliedFilters.type || undefined,
+        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
         page,
         limit,
       }),
@@ -143,10 +149,16 @@ const ManageCategory = () => {
 
   // Handle various API return structures
   const categories = useMemo(() => {
-    if (!apiResponse) return [];
-    if (Array.isArray(apiResponse)) return apiResponse;
-    return apiResponse.categories || apiResponse.data || [];
-  }, [apiResponse]);
+    // Filter locally if backend doesn't filter
+    const list = Array.isArray(apiResponse) ? apiResponse : (apiResponse?.categories || apiResponse?.data || []);
+    if (activeStatus === "Active") {
+      return list.filter(c => c.isActive !== false);
+    }
+    if (activeStatus === "Inactive") {
+      return list.filter(c => c.isActive === false);
+    }
+    return list;
+  }, [apiResponse, activeStatus]);
 
   const pagination = useMemo(() => {
     return apiResponse?.pagination || { total: categories.length, page: 1, limit: 10 };
@@ -157,6 +169,13 @@ const ManageCategory = () => {
   // Mutations
   const deleteMutation = useMutation({
     mutationFn: removeCategory,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["categories"]);
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, currentStatus }) => toggleCategoryStatus(id, currentStatus),
     onSuccess: () => {
       queryClient.invalidateQueries(["categories"]);
     },
@@ -179,6 +198,15 @@ const ManageCategory = () => {
       ...rest,
       [key]: editValue,
     };
+
+    // Auto-update value if label is changed
+    if (key === "label") {
+      payload.value = editValue
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9-]/g, "");
+    }
+
     updateMutation.mutate(payload);
   };
   const handleImageUpdate = async (e) => {
@@ -240,6 +268,12 @@ const ManageCategory = () => {
             {row.type}
           </span>
         );
+      } else if (key === "status") {
+        config.render = (row) => (
+          <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
+            {row.isActive ? "Active" : "Inactive"}
+          </span>
+        );
       }
       cols.push(config);
     });
@@ -261,12 +295,16 @@ const ManageCategory = () => {
           <button
             className={usersStyles.deleteBtn}
             onClick={() => {
-              if (window.confirm("Are you sure you want to delete this category?")) {
-                deleteMutation.mutate(row._id);
+              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this category?`)) {
+                statusMutation.mutate({ id: row._id, currentStatus: row.isActive });
               }
             }}
           >
-            <Trash2 size={18} color="#ee5d50" />
+            {row.isActive ? (
+              <Trash2 size={18} color="#ee5d50" />
+            ) : (
+              <UserCheck size={18} color="#1089CB" />
+            )}
           </button>
         </div>
       ),
@@ -323,9 +361,25 @@ const ManageCategory = () => {
             >
               {[
                 { label: "Label", key: "label", value: selectedCategory?.label, canEdit: true },
-                { label: "Value", key: "value", value: selectedCategory?.value, canEdit: false },
+                {
+                  label: "Value",
+                  key: "value",
+                  value:
+                    editingField === "label"
+                      ? editValue
+                          .toLowerCase()
+                          .replace(/\s+/g, "-")
+                          .replace(/[^a-z0-9-]/g, "")
+                      : selectedCategory?.value,
+                  canEdit: false,
+                },
                 { label: "Type", key: "type", value: selectedCategory?.type, canEdit: true },
-                { label: "Description", key: "description", value: selectedCategory?.description, canEdit: true },
+                {
+                  label: "Description",
+                  key: "description",
+                  value: selectedCategory?.description,
+                  canEdit: true,
+                },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
                   <div className={locationStyles.inlineRowWrapper}>
@@ -535,6 +589,20 @@ const ManageCategory = () => {
       </div>
 
       <div className={styles.tableCard}>
+        <div className={usersStyles.tabs}>
+          {["All", "Active", "Inactive"].map((s) => (
+            <button
+              key={s}
+              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+              onClick={() => {
+                setActiveStatus(s);
+                setPage(1);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
         <Table columns={dynamicColumns} data={categories} />
 
         {totalPages > 1 && (

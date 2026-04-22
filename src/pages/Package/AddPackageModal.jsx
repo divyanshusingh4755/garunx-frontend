@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X, Layers, MapPin, Plus, Bold, Type, List, ListOrdered } from "lucide-react";
+import { X, Layers, MapPin, Plus, Bold, Type, List, ListOrdered, Upload, Loader2, Image as ImageIcon } from "lucide-react";
 import { fetchServices } from "../../services/serviceServices";
-import { fetchLocations } from "../../services/locationServices";
+import { fetchLocations, uploadLocationImage } from "../../services/locationServices";
 import localStyles from "./package.module.css"; 
 import { toast } from "react-hot-toast";
 
@@ -17,14 +17,33 @@ const findId = (obj) => {
 
 const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
   const isEdit = !!initialData;
+  const [uploading, setUploading] = useState(false);
   const [formData, setFormData] = useState({
     name: initialData?.name || "",
     slug: initialData?.slug || "",
+    image: initialData?.image || "",
     description: initialData?.description || "",
     services: initialData?.services || [],
     locations: initialData?.locations || [],
     pricing: initialData?.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 }
   });
+
+  // Robust slug generator
+  const generateSlug = (name) => {
+    return name
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, "") // Remove special chars
+      .replace(/[\s_-]+/g, "-") // Replace spaces/underscores with hyphens
+      .replace(/^-+|-+$/g, ""); // Trim hyphens from ends
+  };
+
+  // Ensure slug is always set, even if missing in initialData
+  useEffect(() => {
+    if (formData.name && !formData.slug) {
+        setFormData(prev => ({ ...prev, slug: generateSlug(prev.name) }));
+    }
+  }, [formData.name, formData.slug]);
 
   const editorRef = useRef(null);
 
@@ -35,23 +54,10 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
     }
   }, []); // Only run once
 
-  // --- Auto-generate slug from name ---
-  useEffect(() => {
-    if (!isEdit || !initialData?.slug) {
-      const generatedSlug = formData.name
-        .toLowerCase()
-        .trim()
-        .replace(/[^\w\s-]/g, "") // Remove special chars
-        .replace(/[\s_-]+/g, "-") // Replace spaces/underscores with hyphens
-        .replace(/^-+|-+$/g, ""); // Trim hyphens from ends
-      setFormData(prev => ({ ...prev, slug: generatedSlug }));
-    }
-  }, [formData.name, isEdit, initialData]);
-
   // Fetch Services & Locations for Selection
-  const { data: servicesRaw = [] } = useQuery({
-    queryKey: ["servicesForPackage"],
-    queryFn: () => fetchServices({})
+  const { data: servicesRaw = [], isLoading: isLoadingServices } = useQuery({
+    queryKey: ["allServicesForPackage"],
+    queryFn: () => fetchServices({ isActive: true }) // Fetch all active services
   });
 
   const { data: locationsRaw = [] } = useQuery({
@@ -61,8 +67,9 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
 
   // Safely extract arrays
   const services = useMemo(() => {
-    const raw = servicesRaw.packages || servicesRaw.data || servicesRaw;
-    return Array.isArray(raw) ? raw : (raw?.data || []);
+    // API response normalization
+    const raw = servicesRaw.services || servicesRaw.data?.services || servicesRaw.data || servicesRaw;
+    return Array.isArray(raw) ? raw : [];
   }, [servicesRaw]);
 
   const locations = useMemo(() => {
@@ -97,16 +104,59 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
     }));
   };
 
+  const handleImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await uploadLocationImage(file);
+      const url = res.url || res.data?.url || (typeof res.data === "string" ? res.data : "");
+      if (url) {
+        setFormData(prev => ({ ...prev, image: url }));
+        toast.success("Image uploaded!");
+      }
+    } catch (err) {
+      console.error("Upload failed:", err);
+      toast.error("Image upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.slug) return;
-    
-    // Final data sanitization
-    const submissionData = { ...formData };
+    // Final data sanitization for high reliability (Shotgun Aliasing)
+    const cleanSlug = formData.slug?.trim() || "";
+    const cleanDesc = formData.description?.replace(/(&nbsp;)+$/g, '').trim() || "";
+
+    const submissionData = {
+        ...formData,
+        name: formData.name.trim(),
+        // Multiple slug aliases
+        slug: cleanSlug,
+        packageSlug: cleanSlug, 
+        p_slug: cleanSlug,
+        // Multiple description aliases
+        description: cleanDesc,
+        shortDescription: cleanDesc,
+        fullDescription: cleanDesc,
+        // Metadata
+        category: "Package",
+        isActive: true,
+        // Location normalization
+        locations: formData.locations,
+        location: formData.locations[0] // Singled version just in case
+    };
+
     if (submissionData.pricing?.type === "FIXED") {
         submissionData.pricing.fixedPrice = parseInt(submissionData.pricing.fixedPrice) || 0;
     }
     
+    console.group("📦 [PACKAGE SUBMISSION DEBUG]");
+    console.log("Full Payload:", submissionData);
+    console.log("Slug Check:", submissionData.slug);
+    console.groupEnd();
+
     onSubmit(submissionData);
   };
 
@@ -114,7 +164,10 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
     <div className={localStyles.modalBody}>
       <form onSubmit={handleSubmit} className={localStyles.formInside}>
         
-        <div className={localStyles.inputGrid}>
+        <div className={localStyles.contentGrid}>
+          {/* Main Form Fields */}
+          <div className={localStyles.mainFields}>
+            <div className={localStyles.inputGrid}>
           <div className="gx-input-group">
             <label className="gx-label">PACKAGE NAME *</label>
             <input 
@@ -122,20 +175,25 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
               className="gx-input"
               placeholder="e.g. Antim Sanskar Package"
               value={formData.name}
-              onChange={(e) => setFormData({...formData, name: e.target.value})}
+              onChange={(e) => {
+                const newName = e.target.value;
+                setFormData({
+                    ...formData, 
+                    name: newName,
+                    slug: generateSlug(newName) 
+                });
+              }}
               required
             />
           </div>
-
           <div className="gx-input-group">
-            <label className="gx-label">SLUG *</label>
+            <label className="gx-label">SLUG (AUTO) *</label>
             <input 
               type="text" 
               className="gx-input"
-              placeholder="e.g. antim-sanskar"
               value={formData.slug}
               readOnly
-              style={{ background: '#f8fafc', cursor: 'not-allowed' }}
+              style={{ background: '#f8fafc', cursor: 'not-allowed', color: '#707EAE' }}
             />
           </div>
         </div>
@@ -177,8 +235,9 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
               onChange={(e) => setFormData({...formData, pricing: { ...formData.pricing, discountPercentage: parseInt(e.target.value) || 0 }})}
             />
           </div>
+        </div>
 
-          <div className="gx-input-group" style={{ gridColumn: "span 2" }}>
+          <div className="gx-input-group" style={{ marginTop: '20px' }}>
             <label className="gx-label">DESCRIPTION</label>
             <div className={localStyles.rteContainer}>
               <div className={localStyles.rteToolbar}>
@@ -192,6 +251,50 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
                 className={localStyles.rteEditor}
                 contentEditable
                 onInput={(e) => setFormData({...formData, description: e.currentTarget.innerHTML})}
+              />
+            </div>
+          </div>
+        </div>
+
+          {/* Media Section */}
+          <div className={localStyles.mediaSection}>
+            <label className="gx-label" style={{ marginBottom: '10px', display: 'block' }}>PACKAGE IMAGE</label>
+            <div 
+              className={localStyles.imageDropzone}
+              onClick={() => !formData.image && document.getElementById("packageImageInput").click()}
+            >
+              {uploading ? (
+                <Loader2 className="gx-spin" />
+              ) : formData.image ? (
+                <div style={{ position: "relative", width: "100%", height: "100%" }}>
+                  <img src={formData.image} className={localStyles.previewImage} alt="Package" />
+                  <div className={localStyles.imageEditOverlay} onClick={() => document.getElementById("packageImageInput").click()}>
+                    <Upload size={20} />
+                    <span>Change Image</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={localStyles.removeImageOverlay}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFormData(prev => ({ ...prev, image: "" }));
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <ImageIcon size={32} />
+                  <span>Upload Image</span>
+                </>
+              )}
+              <input 
+                id="packageImageInput" 
+                type="file" 
+                hidden 
+                accept="image/*" 
+                onChange={handleImageUpload} 
               />
             </div>
           </div>
@@ -239,13 +342,23 @@ const AddPackageModal = ({ onClose, onSubmit, initialData }) => {
                   className={localStyles.dropdownSelector}
                   onChange={(e) => e.target.value && toggleService(e.target.value)}
                   value=""
+                  disabled={isLoadingServices}
                 >
-                  <option value="">Add Services...</option>
+                  <option value="">{isLoadingServices ? "Loading services..." : "Add Services..."}</option>
                   {services.filter(s => {
                     const sId = findId(s);
-                    const currentLoc = formData.locations?.[0];
-                    return Array.isArray(s.locations) && 
-                           s.locations.includes(currentLoc) && 
+                    // Client-side location filter (Robust & Case-insensitive)
+                    const currentLoc = (formData.locations?.[0] || "").toLowerCase().trim();
+                    if (!currentLoc) return false;
+
+                    const isAvailableInLoc = Array.isArray(s.locations) && 
+                                             s.locations.some(l => {
+                                                if (!l) return false;
+                                                const lStr = typeof l === 'string' ? l : (l.name || String(l));
+                                                return lStr.toLowerCase().trim() === currentLoc;
+                                             });
+                    
+                    return isAvailableInLoc && 
                            !formData.services?.some(curr => findId(curr.serviceId) === sId);
                   }).map(s => (
                     <option key={findId(s)} value={findId(s)}>{s.name}</option>

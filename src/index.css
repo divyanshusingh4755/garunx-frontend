@@ -28,3 +28,11 @@ body {
 button, input, select, textarea {
   font-family: inherit;
 }
+
+/* Global Utility: Remove Table Scroll */
+.no-scroll-table table {
+  min-width: 100% !important;
+}
+.no-scroll-table {
+  overflow: hidden !important;
+}

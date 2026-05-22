@@ -30,7 +30,7 @@ import styles from "./addState.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
-  image: { header: "IMG", key: "image", width: "60px" },
+  image: { header: "IMG", key: "image", width: "80px", minWidth: "80px" },
   state: { header: "State Name", key: "state", sortable: true },
   _id: { header: "ID", key: "_id" },
   country: { header: "Country", key: "country", sortable: true },
@@ -210,11 +210,13 @@ const AddState = () => {
 
       if (key === "image") {
         config.render = (row) => (
-          row.image ? (
-            <img src={row.image} alt={row.state} className={styles.tableImg} />
-          ) : (
-            <div className={styles.categoryFallbackIcon}><Tag size={18} /></div>
-          )
+          <div className={styles.tableImgContainer}>
+            {row.image ? (
+              <img src={row.image} alt="" className={styles.tableImg} />
+            ) : (
+              <Tag size={18} color="#A3AED0" />
+            )}
+          </div>
         );
       } else if (key === "_id") {
         config.render = (row) => (
@@ -557,7 +559,7 @@ const AddState = () => {
             className={styles.primaryBtn}
             onClick={() => setIsModalOpen(true)}
           >
-            <Plus size={18} /> Add State
+            <Plus size={12} /> Add State
           </button>
         </div>
       </div>

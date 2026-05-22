@@ -113,20 +113,24 @@
 /* Media Card Styles */
 .imageDropzone {
   width: 100%;
-  height: 200px;
-  border: 2px dashed #e0e5f2;
-  border-radius: 15px;
+  height: 220px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: #f8f9ff;
+  background: #f8fafc;
   position: relative;
   overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .imageDropzone:hover {
-  border-color: #0C85C8;
+  border-color: #1089cb;
+  background: #f0f9ff;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px -10px rgba(16, 137, 203, 0.2);
 }
 
 .previewContainer {
@@ -145,17 +149,18 @@
 .imageEditOverlay {
   position: absolute;
   inset: 0;
-  background: rgba(16, 137, 203, 0.7);
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(4px);
   color: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 12px;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   z-index: 2;
 }
 
@@ -165,24 +170,26 @@
 
 .removeImageOverlay {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  background: rgba(238, 93, 80, 0.9);
-  color: #fff;
+  top: 12px;
+  right: 12px;
+  background: #fff;
+  color: #ef4444;
   border: none;
-  border-radius: 50%;
-  width: 28px;
-  height: 28px;
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 5;
-  transition: scale 0.2s;
+  z-index: 10;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s;
 }
 
 .removeImageOverlay:hover {
-  transform: scale(1.1);
+  background: #fef2f2;
+  transform: scale(1.1) rotate(90deg);
 }
 
 .reuploadOverlay {
@@ -199,12 +206,28 @@
   gap: 4px;
 }
 
-.placeholder {
+.uploadPlaceholder {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  color: #a3aed0;
+  gap: 15px;
+  color: #64748b;
+  text-align: center;
+  padding: 20px;
+}
+
+.uploadPlaceholder svg {
+  color: #1089cb;
+  background: #e0f2fe;
+  padding: 12px;
+  border-radius: 16px;
+  transition: all 0.3s ease;
+}
+
+.imageDropzone:hover .uploadPlaceholder svg {
+  transform: scale(1.1);
+  background: #1089cb;
+  color: #fff;
 }
 
 /* Variants Section */

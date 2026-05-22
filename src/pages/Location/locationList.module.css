@@ -10,7 +10,7 @@
 .tableCard {
   position: relative;
   /* Zaroori hai absolute pagination ke liye */
-  padding-bottom: 20px;
+  padding-bottom: 60px;
   /* Pagination bar ki jagah chhodein */
 }
 
@@ -19,7 +19,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: 20px;
+  height: 60px;
   background: #ffffff;
   border-top: 1px solid #edf2f7;
   display: flex;
@@ -31,6 +31,7 @@
   font-size: 14px;
   font-weight: 500;
   z-index: 10;
+  box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.05);
 }
 
 .paginationControls {
@@ -255,25 +256,11 @@
   gap: 8px;
   cursor: pointer;
 } */
-/* Table ke bahar ka gap khatam karne ke liye */
+/* Rows ke beech ka padding base Table component se aayega (City/State jaisa look) */
 .globalTableContainer {
   width: 100%;
   overflow-x: auto;
   margin-top: 10px;
-  /* Space above table */
-}
-
-/* Rows ke beech ka padding set karne ke liye (Users jaisa look) */
-.globalTableContainer td {
-  padding: 6px 4px !important;
-  /* Ye row ko breathing space dega */
-  vertical-align: middle;
-  height: 20px;
-  /* Fixed height for consistency */
-}
-
-.globalTableContainer th {
-  padding: 2px 4px !important;
 }
 
 /* Checkbox alignment */
@@ -292,7 +279,7 @@
 }
 
 .locationNameLink:hover {
-  color: #4318ff;
+  color: #000;
   text-decoration: underline;
 }
 

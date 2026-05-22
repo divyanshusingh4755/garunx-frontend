@@ -238,7 +238,7 @@ const ManageCategory = () => {
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    visibleKeys.forEach((key) => {
+    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
       const config = { ...MASTER_COLUMN_CONFIGS[key] };
       if (!config.key) return;
 

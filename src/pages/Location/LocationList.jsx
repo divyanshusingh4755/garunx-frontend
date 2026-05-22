@@ -7,7 +7,7 @@ import {
 } from "../../services/locationServices";
 import usersStyles from "../Users/users.module.css";
 import { exportToCSV } from "../../utils/exportUtils";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -20,20 +20,21 @@ import {
   ChevronRight,
   UserCheck,
 } from "lucide-react";
+import { toast } from "react-hot-toast";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import AddLocation from "./Location";
 import styles from "./locationList.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
-  name: { header: "Name", key: "name", sortable: true },
-  _id: { header: "ID", key: "_id" },
-  fullAddress: { header: "Address", key: "fullAddress" },
-  pincode: { header: "Pincode", key: "pincode" },
-  city: { header: "City", key: "city" },
-  state: { header: "State", key: "state" },
-  status: { header: "Status", key: "status" },
-  createdAt: { header: "Date", key: "createdAt" },
+  name: { header: "Name", key: "name", sortable: true, width: "200px", minWidth: "150px" },
+  _id: { header: "ID", key: "_id", width: "100px" },
+  fullAddress: { header: "Address", key: "fullAddress", width: "300px", minWidth: "200px" },
+  pincode: { header: "Pincode", key: "pincode", width: "100px" },
+  city: { header: "City", key: "city", width: "150px" },
+  state: { header: "State", key: "state", width: "150px" },
+  status: { header: "Status", key: "status", width: "120px" },
+  createdAt: { header: "Date", key: "createdAt", width: "120px" },
 };
 
 const LocationList = () => {
@@ -192,18 +193,32 @@ const LocationList = () => {
 
       // Custom Renders check karein
       if (key === "name") {
-        config.render = (row) => (
-          <span
-            className={styles.locationNameLink}
-            onClick={() => navigate(`/location/${row._id?.$oid || row._id}`)}
-          >
-            {row.name || "N/A"}
-          </span>
-        );
+        config.render = (row) => {
+          return (
+            <span
+              className={styles.locationNameLink}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // Extremely aggressive ID extraction
+                const rawId = row.id || row._id;
+                const finalId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+                
+                if (finalId && finalId !== "[object Object]") {
+                  window.location.href = `/location/${finalId}`;
+                } else {
+                  alert(`ID Error! row.id: ${row.id}, row._id: ${JSON.stringify(row._id)}`);
+                }
+              }}
+            >
+              {row.name || "N/A"}
+            </span>
+          );
+        };
       } else if (key === "_id") {
         config.render = (row) => (
           <span className={styles.idText}>
-            {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
+            {(row.id || row._id?.$oid || row._id || "").toString().slice(-5).toUpperCase()}
           </span>
         );
       } else if (key === "createdAt") {
@@ -463,7 +478,7 @@ const LocationList = () => {
       </div>
       {/* --- Step 3: Pagination UI Add Karein --- */}
       {/* 👇 Condition: Jab locations 10 se zyada honge tabhi ye bar dikhegi */}
-      {locations.length > 10 && (
+      {totalPages > 1 && (
         <div className={styles.paginationStickyBar}>
           <div className={styles.paginationInfo}>
             Showing <b>{locations.length}</b> locations

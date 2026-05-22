@@ -226,18 +226,24 @@
   font-weight: 400;
 }
 
-.tableImg {
+.tableImgContainer {
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1.5px solid #eef2f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: #f4f7fe;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid #eef2f8;
   flex-shrink: 0;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
   margin-left: 10px;
-  margin-top: 4px;
-  margin-bottom: 4px;
+}
+
+.tableImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .actionBtns {
@@ -371,7 +377,7 @@
 }
 
 .locationNameLink:hover {
-  color: #0F88CA;
+  color: #000;
   text-decoration: underline;
 }
 
@@ -417,14 +423,14 @@
 
 /* --- StateForm Styles (Inside Modal) --- */
 .formContainer {
-  padding: 10px 0;
+  padding: 5px 0;
 }
 
 .formGrid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 24px;
-  margin-bottom: 24px;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
 .inputsColumn {
@@ -446,37 +452,44 @@
 }
 
 .field label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #2b3674;
+  font-size: 12px;
+  font-weight: 700;
+  color: #707eae;
   display: flex;
   align-items: center;
   gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .field input,
 .field textarea {
-  padding: 10px 14px;
+  padding: 12px 14px;
   border: 1px solid #e0e5f2;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 14px;
   outline: none;
   color: #1b2559;
+  background: #fdfdfd;
+  transition: all 0.2s ease;
 }
 
 .field input:focus,
 .field textarea:focus {
   border-color: #0F88CA;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(15, 136, 202, 0.1);
 }
 
 .field textarea {
-  height: 110px;
+  height: 120px;
   resize: none;
 }
 
 .imageDropzone {
   width: 100%;
-  height: 200px;
+  height: 205px;
+  /* Balanced with the left side fields */
   border: 2px dashed #e0e5f2;
   border-radius: 16px;
   display: flex;
@@ -505,21 +518,27 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 12px;
 }
 
 .reuploadOverlay {
   position: absolute;
-  bottom: 10px;
-  right: 10px;
-  background: rgba(0, 0, 0, 0.6);
-  color: white;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  color: white;
+  opacity: 0;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(2px);
+  z-index: 2;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.imageDropzone:hover .reuploadOverlay {
+  opacity: 1;
 }
 
 .placeholder {
@@ -531,8 +550,8 @@
 }
 
 .placeholder span {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .removeImageBtn {
@@ -547,13 +566,14 @@
   cursor: pointer;
   display: flex;
   z-index: 10;
+  box-shadow: 0 4px 12px rgba(238, 93, 80, 0.3);
 }
 
 .formActions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 10px;
   padding-top: 20px;
   border-top: 1px solid #f4f7fe;
 }
@@ -566,19 +586,49 @@
   color: #707eae;
   font-weight: 600;
   cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.cancelBtn:hover {
+  background: #f4f7fe;
+  color: #1b2559;
 }
 
 .submitBtn {
-  padding: 10px 24px;
+  padding: 10px 28px;
   border-radius: 10px;
   border: none;
   background: #0F88CA;
   color: white;
   font-weight: 600;
   cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(15, 136, 202, 0.2);
+}
+
+.submitBtn:hover {
+  background: #0d75ae;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 15px rgba(15, 136, 202, 0.3);
 }
 
 .submitBtn:disabled {
   background: #a3aed0;
   cursor: not-allowed;
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .imageDropzone {
+    height: 180px;
+  }
 }

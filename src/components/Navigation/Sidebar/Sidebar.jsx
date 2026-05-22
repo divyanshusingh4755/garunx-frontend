@@ -61,6 +61,11 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/products",
     },
     {
+      name: "Items",
+      icon: <Layers size={20} />,
+      path: "/manage-items",
+    },
+    {
       name: "Categories",
       icon: <Tag size={20} />,
       path: "/categories",
@@ -80,6 +85,11 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       name: "Packages",
       icon: <Package size={20} />,
       path: "/manage-package",
+    },
+    {
+      name: "Tiers",
+      icon: <ShieldCheck size={20} />,
+      path: "/manage-tier",
     },
     {
       name: "Content Management",

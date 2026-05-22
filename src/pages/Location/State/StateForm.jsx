@@ -58,97 +58,124 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="gx-form-container">
+    <div className={styles.formContainer}>
       <form onSubmit={handleSubmit}>
-        <div className="gx-input-grid">
-          <div className="gx-form-card">
-            <div className="gx-section-header">
-              <MapPin size={18} /> <span>State Details</span>
-            </div>
-
-            <div className="gx-input-grid">
-              <div className="gx-input-group">
-                <label className="gx-label">STATE</label>
+        <div className={styles.formGrid}>
+          {/* Left Side: Text Details */}
+          <div className={styles.inputsColumn}>
+            <div className={styles.fieldRow}>
+              <div className={styles.field}>
+                <label>
+                  <MapPin size={14} /> STATE NAME
+                </label>
                 <input
-                  className="gx-input"
                   type="text"
                   value={formData.state}
-                  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                  placeholder="e.g. MP"
+                  onChange={(e) =>
+                    setFormData({ ...formData, state: e.target.value })
+                  }
+                  placeholder="e.g. Karnataka"
                   required
                 />
               </div>
-              <div className="gx-input-group">
-                <label className="gx-label">COUNTRY</label>
+              <div className={styles.field}>
+                <label>
+                  <Globe size={14} /> COUNTRY
+                </label>
                 <input
-                  className="gx-input"
                   type="text"
                   value={formData.country}
-                  onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, country: e.target.value })
+                  }
                   required
                 />
               </div>
             </div>
 
-            <div className="gx-input-group">
-              <label className="gx-label">DESCRIPTION</label>
+            <div className={styles.field}>
+              <label>
+                <AlignLeft size={14} /> DESCRIPTION
+              </label>
               <textarea
-                className="gx-textarea"
-                rows="3"
+                rows="4"
                 value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
                 required
                 placeholder="Enter state description..."
               />
             </div>
           </div>
 
-          <div className="gx-form-card">
-            <div className="gx-section-header">
-              <Upload size={18} /> <span>PREVIEW IMAGE</span>
-            </div>
-            <label className={styles.imageDropzone}>
-              {isUploading ? (
-                <Loader2 className="gx-spin" size={24} />
-              ) : formData.image ? (
-                <div className={styles.previewContainer}>
-                  <img src={formData.image} alt="State Preview" className={styles.previewImage} />
-                  <div className={styles.reuploadOverlay}>
-                    <Upload size={14} /> Change
+          {/* Right Side: Image Upload */}
+          <div className={styles.imageColumn}>
+            <div className={styles.field}>
+              <label>
+                <Upload size={14} /> PREVIEW IMAGE
+              </label>
+              <label className={styles.imageDropzone}>
+                {isUploading ? (
+                  <Loader2 className="gx-spin" size={24} />
+                ) : formData.image ? (
+                  <div className={styles.previewContainer}>
+                    <img
+                      src={formData.image}
+                      alt="State Preview"
+                      className={styles.previewImage}
+                    />
+                    <div className={styles.reuploadOverlay}>
+                      <Upload size={20} />
+                      <span>Change Image</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setFormData({ ...formData, image: "" });
+                      }}
+                      className={styles.removeImageBtn}
+                    >
+                      <X size={14} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setFormData({ ...formData, image: "" });
-                    }}
-                    className={styles.removeImageBtn}
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
-                <div className={styles.placeholder}>
-                  <Upload size={24} />
-                  <span>Upload Image</span>
-                </div>
-              )}
-              <input type="file" onChange={handleImageUpload} hidden accept="image/*" />
-            </label>
+                ) : (
+                  <div className={styles.placeholder}>
+                    <Upload size={24} />
+                    <span>Upload Image</span>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  onChange={handleImageUpload}
+                  hidden
+                  accept="image/*"
+                />
+              </label>
+            </div>
           </div>
         </div>
 
-        <div className="gx-form-actions">
-          <button type="button" onClick={onClose} className="gx-btn-neutral">
+        <div className={styles.formActions}>
+          <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
           <button
             type="submit"
             disabled={mutation.isPending || isUploading}
-            className="gx-btn-primary"
+            className={styles.submitBtn}
           >
-            {mutation.isPending ? "Saving..." : editData?._id ? "Update State" : "Create State"}
+            {mutation.isPending ? (
+              <>
+                <Loader2 size={16} className="gx-spin" /> Saving...
+              </>
+            ) : editData?._id ? (
+              "Update State"
+            ) : (
+              "Create State"
+            )}
           </button>
         </div>
       </form>

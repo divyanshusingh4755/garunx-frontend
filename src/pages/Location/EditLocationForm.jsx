@@ -3,8 +3,10 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import {
-  fetchLocations,
+  fetchLocationById,
   updateLocation,
+  fetchAllStates,
+  fetchAllCities,
 } from "../../services/locationServices";
 import {
   MapPin,
@@ -27,50 +29,40 @@ const LocationDetail = () => {
   const [editValue, setEditValue] = useState("");
 
   // --- 📡 FETCH LOCATION DETAILS ---
-  const { data: apiResponse, isLoading: locLoading } = useQuery({
-    queryKey: ["locations"],
-    queryFn: fetchLocations,
+  const { data, isLoading: locLoading } = useQuery({
+    queryKey: ["location", id],
+    queryFn: () => fetchLocationById(id),
+    enabled: !!id && id !== "undefined",
   });
-  const locationsList = apiResponse?.data || apiResponse || [];
-  const data = locationsList.find((loc) => (loc._id?.$oid || loc._id) === id);
 
   // --- 📡 FETCH ALL STATES ---
   const { data: states = [] } = useQuery({
     queryKey: ["allStates"],
-    queryFn: async () => {
-      const res = await axios.get(
-        "https://garunx-backend.onrender.com/api/state/get-all-state",
-      );
-      return res.data?.data || [];
-    },
+    queryFn: fetchAllStates,
   });
 
   // --- 📡 FETCH ALL CITIES ---
   const { data: allCities = [] } = useQuery({
     queryKey: ["allCities"],
-    queryFn: async () => {
-      const res = await axios.get(
-        "https://garunx-backend.onrender.com/api/city/get-all-city",
-      );
-      return res.data?.data || [];
-    },
+    queryFn: fetchAllCities,
   });
 
   // --- 🔍 FILTER CITIES ---
   const filteredCities = useMemo(() => {
-    const currentState = editingField === "state" ? editValue : data?.state;
-    if (!currentState || currentState === "N/A") return [];
+    const currentStateId = editingField === "state" ? editValue : data?.stateId;
+    if (!currentStateId || currentStateId === "N/A") return [];
 
     return allCities.filter(
-      (city) => city.state === currentState || city.stateName === currentState,
+      (city) => city.stateIdVal === currentStateId || city.stateId?._id === currentStateId,
     );
-  }, [allCities, editValue, data?.state, editingField]);
+  }, [allCities, editValue, data?.stateId, editingField]);
 
   // --- 🚀 UPDATE MUTATION ---
   const mutation = useMutation({
     mutationFn: (payload) => updateLocation(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries(["locations"]);
+      queryClient.invalidateQueries(["location", id]);
       toast.success("Updated successfully!");
       setEditingField(null);
     },
@@ -83,8 +75,8 @@ const LocationDetail = () => {
     const payload = {
       name: key === "name" ? editValue : data?.name || "",
       country: "India",
-      state: key === "state" ? editValue : data?.state || "",
-      city: key === "city" ? editValue : data?.city || "",
+      stateId: key === "state" ? editValue : data?.stateId || "",
+      cityId: key === "city" ? editValue : data?.cityId || "",
       pincode: key === "pincode" ? editValue : data?.pincode || "",
       fullAddress:
         key === "fullAddress"
@@ -92,9 +84,38 @@ const LocationDetail = () => {
           : data?.fullAddress || data?.address || "",
       description: key === "description" ? editValue : data?.description || "",
       image: data?.image || "",
+      location: data?.location || { type: "Point", coordinates: [0, 0] },
     };
     mutation.mutate(payload);
   };
+
+  const stateName = useMemo(() => {
+    const s = states.find((st) => st.id === data?.stateId);
+    return s?.state || s?.name || data?.state || "N/A";
+  }, [states, data?.stateId, data?.state]);
+
+  const cityName = useMemo(() => {
+    const c = allCities.find((ct) => ct.id === data?.cityId);
+    return c?.city || c?.name || data?.city || "N/A";
+  }, [allCities, data?.cityId, data?.city]);
+
+  const detailFields = useMemo(() => [
+    { label: "Location Name", key: "name", value: data?.name },
+    { label: "Pincode", key: "pincode", value: data?.pincode },
+    { label: "State", key: "state", value: stateName },
+    { label: "City", key: "city", value: cityName },
+    {
+      label: "Full Address",
+      key: "fullAddress",
+      value: data?.fullAddress || data?.address,
+    },
+    {
+      label: "Description",
+      key: "description",
+      value: data?.description,
+      type: "html",
+    },
+  ], [data, stateName, cityName]);
 
   if (locLoading)
     return (
@@ -120,23 +141,7 @@ const LocationDetail = () => {
 
         <div className={styles.detailsContentWrapper}>
           <div className={styles.detailsGridContainer}>
-            {[
-              { label: "Location Name", key: "name", value: data?.name },
-              { label: "Pincode", key: "pincode", value: data?.pincode },
-              { label: "State", key: "state", value: data?.state },
-              { label: "City", key: "city", value: data?.city },
-              {
-                label: "Full Address",
-                key: "fullAddress",
-                value: data?.fullAddress || data?.address,
-              },
-              {
-                label: "Description",
-                key: "description",
-                value: data?.description,
-                type: 'html'
-              },
-            ].map((field) => (
+            {detailFields.map((field) => (
               <div key={field.key} className={styles.detailRow}>
                 <div className={styles.inlineRowWrapper}>
                   <label className={styles.fieldLabel}>{field.label}</label>
@@ -151,7 +156,7 @@ const LocationDetail = () => {
                           >
                             <option value="">Select State</option>
                             {states?.map((s) => (
-                              <option key={s._id} value={s.state || s.name}>
+                              <option key={s.id} value={s.id}>
                                 {s.state || s.name}
                               </option>
                             ))}
@@ -165,7 +170,7 @@ const LocationDetail = () => {
                             <option value="">Select City</option>
                             {filteredCities?.length > 0 ? (
                               filteredCities.map((c) => (
-                                <option key={c._id} value={c.city || c.name}>
+                                <option key={c.id} value={c.id}>
                                   {c.city || c.name}
                                 </option>
                               ))
@@ -173,7 +178,7 @@ const LocationDetail = () => {
                               <option disabled>No Cities Available</option>
                             )}
                           </select>
-                        ) : field.type === 'html' ? (
+                        ) : field.type === "html" ? (
                           <RichTextEditor
                             value={editValue}
                             onChange={(html) => setEditValue(html)}
@@ -200,10 +205,12 @@ const LocationDetail = () => {
                       </div>
                     ) : (
                       <div className={styles.valueWithIcon}>
-                        {field.type === 'html' ? (
+                        {field.type === "html" ? (
                           <div
                             className={styles.fieldValue}
-                            dangerouslySetInnerHTML={{ __html: field.value || "N/A" }}
+                            dangerouslySetInnerHTML={{
+                              __html: field.value || "N/A",
+                            }}
                           />
                         ) : (
                           <span className={styles.fieldValue}>
@@ -215,7 +222,13 @@ const LocationDetail = () => {
                           className={styles.editIconSmall}
                           onClick={() => {
                             setEditingField(field.key);
-                            setEditValue(field.value || "");
+                            setEditValue(
+                              field.key === "state"
+                                ? data?.stateId
+                                : field.key === "city"
+                                ? data?.cityId
+                                : field.value || ""
+                            );
                           }}
                         />
                       </div>

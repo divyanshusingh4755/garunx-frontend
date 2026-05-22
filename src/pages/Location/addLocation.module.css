@@ -1,57 +1,28 @@
 /* Container - Modal ke liye fit kiya */
-.container { 
-  padding: 5px 10px; 
-  background: transparent; 
-  min-height: auto; 
-  display: flex; 
-  flex-direction: column;
-  align-items: center; 
-}
-
-/* Infograph Header Style - Compact version */
-.infographHeader {
+.container {
+  padding: 5px 0;
+  background: transparent;
+  min-height: auto;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 15px;
-  width: 100%;
-  max-width: 800px;
-  margin-bottom: 20px;
-}
-
-.iconCircle {
-  background: #4318ff;
-  color: white;
-  padding: 10px; /* Reduced padding */
-  border-radius: 12px;
-  box-shadow: 0 8px 16px rgba(67, 24, 255, 0.15);
-}
-
-.headerText h1 { 
-  font-size: 20px; /* 26px se 20px kiya */
-  color: #2b3674; 
-  font-weight: 700; 
-  margin: 0; 
-}
-.headerText p { 
-  font-size: 13px; /* 15px se 13px */
-  color: #a3aed0; 
-  margin: 2px 0 0 0; 
 }
 
 /* Main Content Grid - Balanced Spacing */
 .contentGrid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr; /* Form ko thoda zyada space diya */
+  grid-template-columns: 1.6fr 1fr;
+  /* Form ko thoda zyada space diya */
   gap: 20px;
   width: 100%;
-  max-width: 950px;
 }
 
-.formCard, .mediaCard {
+.formCard,
+.mediaCard {
   background: white;
   border-radius: 20px;
-  padding: 20px; /* Padding reduced to save space */
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+  padding: 24px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
   border: 1px solid #f0f2f8;
 }
 
@@ -59,19 +30,21 @@
 .sectionTitle {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: #2b3674;
-  font-size: 15px;
+  gap: 10px;
+  color: #1B2559;
+  font-size: 16px;
   font-weight: 700;
-  margin-bottom: 15px;
+  margin-bottom: 24px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 /* Image Dropzone - Optimized Height */
 .imageDropzone {
   width: 100%;
-  min-height: 160px;
+  height: 250px;
   border: 2px dashed #e0e5f2;
-  border-radius: 15px;
+  border-radius: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -81,6 +54,7 @@
   position: relative;
   transition: all 0.2s ease;
   gap: 12px;
+  overflow: hidden;
 }
 
 .imageDropzone:hover {
@@ -88,45 +62,86 @@
   background: #f0f4ff;
 }
 
+.previewContainer {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
 .previewImage {
   width: 100%;
-  height: 160px;
+  height: 100%;
   object-fit: cover;
-  border-radius: 12px;
+}
+
+.reuploadOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  opacity: 0;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(2px);
+  z-index: 2;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.imageDropzone:hover .reuploadOverlay {
+  opacity: 1;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #A3AED0;
+}
+
+.placeholder strong {
+  font-size: 14px;
+  font-weight: 600;
 }
 
 /* Form Elements - Slim & Clean */
-.inputGrid { 
-  display: grid; 
-  grid-template-columns: 1fr 1fr; 
-  gap: 15px; 
-  margin-bottom: 15px; 
+.inputGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
-.inputGroup { 
-  display: flex; 
-  flex-direction: column; 
-  gap: 6px; 
-  margin-bottom: 12px; 
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
-.inputGroup label { 
-  font-size: 12px; /* Small clean labels */
-  font-weight: 700; 
-  color: #2b3674; 
-  margin-left: 2px; 
+.inputGroup label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #707EAE;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
-.inputGroup input, 
+.inputGroup input,
 .inputGroup textarea,
-.selectInput { 
-  padding: 10px 14px; /* Reduced from 14px */
-  border: 1px solid #e0e5f2; 
-  border-radius: 12px; 
-  font-size: 14px; 
-  outline: none; 
-  background: #fff;
+.selectInput {
+  padding: 12px 14px;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  font-size: 14px;
+  outline: none;
+  background: #fdfdfd;
   transition: 0.2s;
+  color: #1B2559;
 }
 
 .selectInput {
@@ -139,43 +154,65 @@
   cursor: pointer;
 }
 
-.inputGroup input:focus, .inputGroup textarea:focus { 
-  border-color: #0076BE; 
-  box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.05); 
+.inputGroup input:focus,
+.inputGroup textarea:focus,
+.selectInput:focus {
+  border-color: #0076BE;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(0, 118, 190, 0.1);
+}
+
+.inputGroup textarea {
+  resize: none;
+}
+
+.formFooter {
+  margin-top: 10px;
+  padding-top: 20px;
+  border-top: 1px solid #F4F7FE;
 }
 
 /* Submit Button - Compact yet bold */
-.submitBtn { 
-  width: 100%; 
-  padding: 14px; 
-  background: #0076BE; 
-  color: white; 
-  border: none; 
-  border-radius: 12px; 
-  font-weight: 700; 
-  font-size: 15px; 
-  cursor: pointer; 
-  margin-top: 5px; 
+.submitBtn {
+  width: 100%;
+  padding: 14px;
+  background: #0076BE;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
   transition: 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 4px 12px rgba(0, 118, 190, 0.2);
 }
 
-.submitBtn:hover { transform: translateY(-1px); background: #3311db; }
+.submitBtn:hover {
+  background: #00609b;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 118, 190, 0.3);
+}
 
-/* Status Badges - Micro Style */
-.statusActive, .statusInactive {
-  color: #000;
-  padding: 3px 0px;
-  font-size: 14px;
-  font-weight: 400;
+.submitBtn:disabled {
+  background: #A3AED0;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 /* Responsive Fixes */
 @media (max-width: 900px) {
-  .contentGrid { grid-template-columns: 1fr; }
-  .infographHeader { flex-direction: column; text-align: center; }
+  .contentGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 600px) {
-  .inputGrid { grid-template-columns: 1fr; }
-  .modalContent { padding: 15px; } /* Modal padding fix */
+  .inputGrid {
+    grid-template-columns: 1fr;
+  }
 }

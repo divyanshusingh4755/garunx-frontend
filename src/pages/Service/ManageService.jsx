@@ -53,7 +53,7 @@ const MASTER_COLUMN_CONFIGS = {
   name: { header: "SERVICE NAME", key: "name", sortable: true },
   category: { header: "CATEGORY", key: "category", sortable: true },
   locations: { header: "LOCATIONS", key: "locations" },
-  // subServices: { header: "SUB-SERVICES", key: "subServices" },
+  tiers: { header: "TIERS", key: "tiers" },
   isActive: { header: "STATUS", key: "isActive" },
 };
 
@@ -85,7 +85,7 @@ const ManageService = () => {
     "name",
     "category",
     "locations",
-    // "subServices",
+    "tiers",
     "isActive",
   ]);
 
@@ -144,7 +144,10 @@ const ManageService = () => {
     return filtered.filter(s => {
       const nameMatch = s.name?.toLowerCase().includes(lowerSearch);
       const categoryMatch = s.category?.toLowerCase().includes(lowerSearch);
-      const locationMatch = s.locations?.some(loc => loc.toLowerCase().includes(lowerSearch));
+      const locationMatch = s.locations?.some(loc => {
+        const locName = typeof loc === 'string' ? loc : (loc.name || loc.cityName || "");
+        return locName.toLowerCase().includes(lowerSearch);
+      });
 
       return nameMatch || categoryMatch || locationMatch;
     });
@@ -211,24 +214,68 @@ const ManageService = () => {
         return (
           <span
             className={usersStyles.clickableName}
-            onClick={() => navigate(`/services/${findId(row)}`, { state: { initialLocation: row.locations?.[0] } })}
+            onClick={() => {
+              const loc = row.locations?.[0];
+              const locName = typeof loc === 'string' ? loc : (loc?.name || loc?.cityName || "");
+              navigate(`/services/${findId(row)}`, { state: { initialLocation: locName } });
+            }}
           >
             {value}
           </span>
         );
-      case "locations":
+      case "category": {
+        // Resolve categoryId to category name
+        const catId = row.categoryId || value;
+        const cat = categoriesList.find(
+          (c) => (c._id || c.id) === catId
+        );
+        const catName = cat?.name || cat?.label || cat?.value || catId || "—";
         return (
           <span style={{ fontSize: "14px", color: "#1B2559" }}>
-            {value?.join(", ") || "No locations"}
+            {catName}
           </span>
         );
-      // case "subServices":
-      //   const subCount = row.subServices?.length || row.subservices?.length || 0;
-      //   return (
-      //     <span className={styles.subServiceCount}>
-      //       {subCount} Sub-services
-      //     </span>
-      //   );
+      }
+      case "locations": {
+        const locationNames = Array.isArray(row.locations)
+          ? row.locations.map(loc => typeof loc === 'string' ? loc : (loc.name || loc.cityName || "Unknown"))
+          : [];
+        return (
+          <span style={{ fontSize: "14px", color: "#1B2559" }}>
+            {locationNames.join(", ") || "No locations"}
+          </span>
+        );
+      }
+      case "tiers": {
+        const tierNames = Array.isArray(row.tiers)
+          ? row.tiers.map(t => typeof t === 'string' ? t : (t.name || t.tierName || "Tier"))
+          : [];
+        return (
+          <span style={{ fontSize: "13px", color: "#1B2559" }}>
+            {tierNames.length > 0
+              ? tierNames.map((name, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      display: "inline-block",
+                      background: "#f0f4ff",
+                      color: "#1089cb",
+                      borderRadius: "12px",
+                      padding: "2px 10px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      marginRight: "4px",
+                      marginBottom: "2px",
+                    }}
+                  >
+                    {name}
+                  </span>
+                ))
+              : <span style={{ color: "#a3aed0" }}>No tiers</span>
+            }
+          </span>
+        );
+      }
       case "isActive":
         return (
           <span className={value ? usersStyles.statusActive : usersStyles.statusInactive}>
@@ -253,7 +300,11 @@ const ManageService = () => {
       <div className={usersStyles.actionGroup}>
         <button
           className={usersStyles.deleteBtn}
-          onClick={() => navigate(`/services/${findId(row)}`, { state: { initialLocation: row.locations?.[0] } })}
+          onClick={() => {
+            const loc = row.locations?.[0];
+            const locName = typeof loc === 'string' ? loc : (loc?.name || loc?.cityName || "");
+            navigate(`/services/${findId(row)}`, { state: { initialLocation: locName } });
+          }}
           title="Edit Details"
         >
           <Pencil size={20} color="#0E87C9" />

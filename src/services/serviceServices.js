@@ -54,7 +54,7 @@ export const updateService = async (id, data) => {
   const tid = toast.loading("Updating service details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
-    const response = await axiosInstance.put(
+    const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_SERVICE(id),
       restOfData,
     );
@@ -79,17 +79,30 @@ export const removeService = async (id) => {
   }
 };
 // 5. Create Subservice
-export const createSubservice = async (serviceId, subserviceData) => {
+export const createSubservice = async (subserviceData) => {
   const tid = toast.loading("Adding subservice...");
   try {
     const response = await axiosInstance.post(
-      API_ENDPOINTS.ADD_SUBSERVICE(serviceId),
+      API_ENDPOINTS.CREATE_SUBSERVICE_GLOBAL,
       subserviceData,
     );
     toast.success("Subservice added!", { id: tid });
     return response.data;
   } catch (error) {
     toast.error(handleError(error, "Failed to add subservice"), { id: tid });
+    throw error;
+  }
+};
+
+// 5.5 Get Subservices (Global or filtered by serviceId)
+export const fetchSubservices = async (params = {}) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.CREATE_SUBSERVICE_GLOBAL, {
+      params,
+    });
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    console.error("Fetch Subservices Error:", error);
     throw error;
   }
 };
@@ -182,4 +195,125 @@ export const toggleServiceStatus = async (id, currentStatus) => {
     toast.error(msg, { id: tid });
     throw error;
   }
+};
+
+// 9. Add Locations to Service
+export const addServiceLocations = async (serviceId, locationIds) => {
+  const tid = toast.loading("Adding locations to service...");
+  try {
+    const response = await axiosInstance.post(
+      API_ENDPOINTS.ADD_LOCATIONS_TO_SERVICE(serviceId),
+      { locations: locationIds }
+    );
+    toast.success("Locations added successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to add locations"), { id: tid });
+    throw error;
+  }
+};
+
+// 10. Remove Location from Service
+export const removeServiceLocation = async (serviceId, locationId) => {
+  const tid = toast.loading("Removing location from service...");
+  try {
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.REMOVE_LOCATION_FROM_SERVICE(serviceId, locationId)
+    );
+    toast.success("Location removed!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove location"), { id: tid });
+    throw error;
+  }
+};
+
+// 11. Add Tiers to Service
+export const addServiceTiers = async (serviceId, tierIds) => {
+  const tid = toast.loading("Adding tiers to service...");
+  try {
+    const response = await axiosInstance.post(
+      API_ENDPOINTS.ADD_TIERS_TO_SERVICE(serviceId),
+      { tiers: tierIds }
+    );
+    toast.success("Tiers added successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to add tiers"), { id: tid });
+    throw error;
+  }
+};
+
+// 12. Remove Tier from Service
+export const removeServiceTier = async (serviceId, tierId) => {
+  const tid = toast.loading("Removing tier from service...");
+  try {
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.REMOVE_TIER_FROM_SERVICE(serviceId, tierId)
+    );
+    toast.success("Tier removed!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove tier"), { id: tid });
+    throw error;
+  }
+};
+
+// 13. Bulk Create Service Components
+export const bulkCreateServiceComponents = async (data) => {
+  const tid = toast.loading("Saving service components...");
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_COMPONENTS, data);
+    toast.success("Service components saved successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to save components"), { id: tid });
+    throw error;
+  }
+};
+
+// 14. Bulk Update Service Pricing
+export const bulkUpdateServicePricing = async (data) => {
+  const tid = toast.loading("Updating service pricing...");
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_PRICING, data);
+    toast.success("Service pricing updated successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to update pricing"), { id: tid });
+    throw error;
+  }
+};
+
+// 16. Fetch Service Pricing Resolve
+export const fetchServicePricing = async (serviceId, tierId, locationId) => {
+  try {
+    const endpoint = `${API_ENDPOINTS.SERVICE_PRICING_RESOLVE}?serviceId=${serviceId}&tierId=${tierId}&locationId=${locationId}`;
+    const response = await axiosInstance.get(endpoint);
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    console.error("Fetch Service Pricing Error:", error);
+    throw error;
+  }
+};
+
+// 15. Get Service Components by Tier
+export const fetchServiceComponentsByTier = async (serviceId, tierId) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_SERVICE_COMPONENTS_BY_TIER(serviceId, tierId));
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    console.error("Fetch Service Components Error:", error);
+    throw error;
+  }
+};
+
+// 17. Add Service Components without replacing existing ones
+export const addServiceComponents = async (serviceId, tierId, newComponents) => {
+  // Fetch existing components for the tier
+  const existingComponents = await fetchServiceComponentsByTier(serviceId, tierId);
+  // Combine existing with new components, ensuring no duplicate IDs if needed
+  const combined = [...existingComponents, ...newComponents];
+  // Use bulk create to save all components
+  return bulkCreateServiceComponents(combined);
 };

@@ -33,6 +33,8 @@ import ServiceDetail from "./pages/Service/ServiceDetail";
 import ManageCategory from "./pages/Category/ManageCategory";
 import ManagePackage from "./pages/Package/ManagePackage";
 import PackageDetail from "./pages/Package/PackageDetail";
+import ManageTier from "./pages/Tier/ManageTier";
+import ManageItems from "./pages/Item/ManageItems";
 
 function App() {
   const { token, role } = useAuth();
@@ -97,9 +99,11 @@ function App() {
           <Route path="/manage-city" element={<AddCity />} />
           <Route path="/manage-state" element={<AddState />} />
           <Route path="/products" element={<ManageProduct />} />
+          <Route path="/manage-items" element={<ManageItems />} />
           <Route path="/categories" element={<ManageCategory />} />
           <Route path="/manage-package" element={<ManagePackage />} />
           <Route path="/packages/:id" element={<PackageDetail />} />
+          <Route path="/manage-tier" element={<ManageTier />} />
           <Route path="/agents" element={<Dashboard />} />
         </Route>
 

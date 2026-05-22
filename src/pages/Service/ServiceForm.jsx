@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { 
-  X, 
-  Plus, 
-  Trash2, 
-  Image as ImageIcon, 
-  MapPin, 
-  Layout, 
-  FileText, 
-  Tag, 
+import {
+  X,
+  Plus,
+  Trash2,
+  Image as ImageIcon,
+  MapPin,
+  Layout,
+  FileText,
+  Tag,
   ChevronRight,
   Package,
   GripVertical
 } from "lucide-react";
 import { createService, updateService } from "../../services/serviceServices";
-import { fetchProducts } from "../../services/productServices";
+import { fetchComponents } from "../../services/productServices";
 import styles from "./serviceForm.module.css";
 import { toast } from "react-hot-toast";
 
@@ -37,12 +37,12 @@ const ServiceForm = ({ initialData, onClose }) => {
   const [newLocation, setNewLocation] = useState("");
   const [activeTab, setActiveTab] = useState("basic"); // "basic", "subservices"
 
-  // --- Fetch Products for Dropdown ---
-  const { data: productsRes = [] } = useQuery({
-    queryKey: ["products"],
-    queryFn: () => fetchProducts({ limit: 1000 }),
+  // --- Fetch Components for Dropdown ---
+  const { data: componentsRes = [] } = useQuery({
+    queryKey: ["components"],
+    queryFn: () => fetchComponents({ limit: 1000 }),
   });
-  const products = Array.isArray(productsRes) ? productsRes : (productsRes?.products || productsRes?.data || []);
+  const componentsList = Array.isArray(componentsRes) ? componentsRes : (componentsRes?.data || []);
 
   // --- Fetch Categories for Dropdown ---
   const { data: categoriesRes } = useQuery({
@@ -63,8 +63,8 @@ const ServiceForm = ({ initialData, onClose }) => {
   }, [initialData]);
 
   const mutation = useMutation({
-    mutationFn: (data) => 
-      isEdit 
+    mutationFn: (data) =>
+      isEdit
         ? updateService(initialData._id?.$oid || initialData._id, data)
         : createService(data),
     onSuccess: () => {
@@ -105,11 +105,11 @@ const ServiceForm = ({ initialData, onClose }) => {
   const handleSubServiceChange = (index, field, value) => {
     const updatedSubServices = [...formData.subServices];
     updatedSubServices[index] = { ...updatedSubServices[index], [field]: value };
-    
+
     if (field === "name") {
       updatedSubServices[index].slug = value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
     }
-    
+
     setFormData(prev => ({ ...prev, subServices: updatedSubServices }));
   };
 
@@ -130,16 +130,16 @@ const ServiceForm = ({ initialData, onClose }) => {
     }));
   };
 
-  const handleProductToggle = (ssIndex, productId) => {
+  const handleComponentToggle = (ssIndex, componentId) => {
     const updatedSubServices = [...formData.subServices];
-    const currentProductIds = updatedSubServices[ssIndex].productIds || [];
-    
-    if (currentProductIds.includes(productId)) {
-      updatedSubServices[ssIndex].productIds = currentProductIds.filter(id => id !== productId);
+    const currentComponentIds = updatedSubServices[ssIndex].componentIds || [];
+
+    if (currentComponentIds.includes(componentId)) {
+      updatedSubServices[ssIndex].componentIds = currentComponentIds.filter(id => id !== componentId);
     } else {
-      updatedSubServices[ssIndex].productIds = [...currentProductIds, productId];
+      updatedSubServices[ssIndex].componentIds = [...currentComponentIds, componentId];
     }
-    
+
     setFormData(prev => ({ ...prev, subServices: updatedSubServices }));
   };
 
@@ -149,7 +149,7 @@ const ServiceForm = ({ initialData, onClose }) => {
       toast.error("Please fill required fields (Name, Category, Thumbnail)");
       return;
     }
-    
+
     // Construct payload as per requested structure
     const payload = {
       name: formData.name,
@@ -167,14 +167,14 @@ const ServiceForm = ({ initialData, onClose }) => {
   return (
     <div className="gx-form-container">
       <div className={styles.tabHeader}>
-        <button 
+        <button
           type="button"
           className={`${styles.tabBtn} ${activeTab === "basic" ? styles.activeTab : ""}`}
           onClick={() => setActiveTab("basic")}
         >
           <Layout size={18} /> BASIC INFORMATION
         </button>
-        <button 
+        <button
           type="button"
           className={`${styles.tabBtn} ${activeTab === "subservices" ? styles.activeTab : ""}`}
           onClick={() => setActiveTab("subservices")}
@@ -189,17 +189,17 @@ const ServiceForm = ({ initialData, onClose }) => {
             <div className="gx-section-header">
               <Layout size={18} /> <span>Basic Details</span>
             </div>
-            
+
             <div className="gx-input-grid">
               <div className="gx-input-group">
                 <label className="gx-label">SERVICE NAME *</label>
-                <input 
+                <input
                   className="gx-input"
-                  type="text" 
-                  name="name" 
-                  value={formData.name} 
-                  onChange={handleChange} 
-                  placeholder="e.g. CCTV Security" 
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  placeholder="e.g. CCTV Security"
                   required
                 />
               </div>
@@ -219,11 +219,11 @@ const ServiceForm = ({ initialData, onClose }) => {
 
             <div className="gx-input-group">
               <label className="gx-label">SHORT DESCRIPTION * (MAX 200 CHARS)</label>
-              <textarea 
+              <textarea
                 className="gx-textarea"
-                name="shortDescription" 
-                value={formData.shortDescription} 
-                onChange={handleChange} 
+                name="shortDescription"
+                value={formData.shortDescription}
+                onChange={handleChange}
                 maxLength={200}
                 placeholder="A brief overview of the service..."
                 required
@@ -232,11 +232,11 @@ const ServiceForm = ({ initialData, onClose }) => {
 
             <div className="gx-input-group">
               <label className="gx-label">FULL DESCRIPTION *</label>
-              <textarea 
+              <textarea
                 className="gx-textarea"
-                name="fullDescription" 
-                value={formData.fullDescription} 
-                onChange={handleChange} 
+                name="fullDescription"
+                value={formData.fullDescription}
+                onChange={handleChange}
                 rows={5}
                 placeholder="Detailed explanation of the service..."
                 required
@@ -246,12 +246,12 @@ const ServiceForm = ({ initialData, onClose }) => {
             <div className="gx-input-grid">
               <div className="gx-input-group">
                 <label className="gx-label">THUMBNAIL IMAGE URL *</label>
-                <input 
+                <input
                   className="gx-input"
-                  type="text" 
-                  name="thumbnailImage" 
-                  value={formData.thumbnailImage} 
-                  onChange={handleChange} 
+                  type="text"
+                  name="thumbnailImage"
+                  value={formData.thumbnailImage}
+                  onChange={handleChange}
                   placeholder="https://example.com/thumb.jpg"
                   required
                 />
@@ -259,12 +259,12 @@ const ServiceForm = ({ initialData, onClose }) => {
 
               <div className="gx-input-group">
                 <label className="gx-label">BANNER IMAGE URL</label>
-                <input 
+                <input
                   className="gx-input"
-                  type="text" 
-                  name="bannerImage" 
-                  value={formData.bannerImage} 
-                  onChange={handleChange} 
+                  type="text"
+                  name="bannerImage"
+                  value={formData.bannerImage}
+                  onChange={handleChange}
                   placeholder="https://example.com/banner.jpg"
                 />
               </div>
@@ -273,10 +273,10 @@ const ServiceForm = ({ initialData, onClose }) => {
             <div className="gx-input-group">
               <label className="gx-label">SERVICE LOCATIONS (PRESS ENTER TO ADD)</label>
               <div className={styles.locationInputContainer}>
-                <input 
+                <input
                   className="gx-input"
-                  type="text" 
-                  value={newLocation} 
+                  type="text"
+                  value={newLocation}
                   onChange={(e) => setNewLocation(e.target.value)}
                   onKeyDown={handleAddLocation}
                   placeholder="e.g. Delhi, Mumbai..."
@@ -292,12 +292,12 @@ const ServiceForm = ({ initialData, onClose }) => {
             </div>
 
             <div className={styles.checkboxGroup}>
-              <input 
-                type="checkbox" 
-                id="isActive" 
-                name="isActive" 
-                checked={formData.isActive} 
-                onChange={handleChange} 
+              <input
+                type="checkbox"
+                id="isActive"
+                name="isActive"
+                checked={formData.isActive}
+                onChange={handleChange}
               />
               <label className="gx-label" htmlFor="isActive" style={{ marginLeft: '8px', cursor: 'pointer' }}>SERVICE IS ACTIVE</label>
             </div>
@@ -317,25 +317,25 @@ const ServiceForm = ({ initialData, onClose }) => {
                       </button>
                     )}
                   </div>
-                  
+
                   <div className="gx-input-grid">
                     <div className="gx-input-group">
                       <label className="gx-label">NAME *</label>
-                      <input 
+                      <input
                         className="gx-input"
-                        type="text" 
-                        value={ss.name} 
-                        onChange={(e) => handleSubServiceChange(index, "name", e.target.value)} 
+                        type="text"
+                        value={ss.name}
+                        onChange={(e) => handleSubServiceChange(index, "name", e.target.value)}
                         placeholder="Sub-service name"
                         required
                       />
                     </div>
                     <div className="gx-input-group">
                       <label className="gx-label">SLUG (AUTO)</label>
-                      <input 
+                      <input
                         className="gx-input"
-                        type="text" 
-                        value={ss.slug} 
+                        type="text"
+                        value={ss.slug}
                         readOnly
                         placeholder="slug-will-auto-generate"
                         style={{ backgroundColor: '#f4f7fe', cursor: 'not-allowed' }}
@@ -345,30 +345,30 @@ const ServiceForm = ({ initialData, onClose }) => {
 
                   <div className="gx-input-group">
                     <label className="gx-label">DESCRIPTION</label>
-                    <textarea 
+                    <textarea
                       className="gx-textarea"
-                      value={ss.description} 
-                      onChange={(e) => handleSubServiceChange(index, "description", e.target.value)} 
+                      value={ss.description}
+                      onChange={(e) => handleSubServiceChange(index, "description", e.target.value)}
                       placeholder="Description of sub-service"
                     />
                   </div>
-                  
+
                   <div className="gx-input-group">
-                    <label className="gx-label"><Package size={16} /> ASSOCIATED PRODUCTS</label>
+                    <label className="gx-label"><Package size={16} /> ASSOCIATED COMPONENTS</label>
                     <div className={styles.productSelection}>
-                      {products.map(product => (
-                        <div 
-                          key={product._id} 
-                          className={`${styles.productItem} ${ss.productIds?.includes(product._id) ? styles.selectedProduct : ""}`}
-                          onClick={() => handleProductToggle(index, product._id)}
+                      {componentsList.map(component => (
+                        <div
+                          key={component._id}
+                          className={`${styles.productItem} ${ss.componentIds?.includes(component._id) ? styles.selectedProduct : ""}`}
+                          onClick={() => handleComponentToggle(index, component._id)}
                         >
-                          <img src={product.imageUrl} alt={product.name} />
-                          <span style={{ fontSize: '13px' }}>{product.name}</span>
-                          {ss.productIds?.includes(product._id) && <ChevronRight size={14} />}
+                          <img src={component.imageUrl} alt={component.name} />
+                          <span style={{ fontSize: '13px' }}>{component.name}</span>
+                          {ss.componentIds?.includes(component._id) && <ChevronRight size={14} />}
                         </div>
                       ))}
-                      {products.length === 0 && (
-                        <div className={styles.noProducts}>No products found. Add products first.</div>
+                      {componentsList.length === 0 && (
+                        <div className={styles.noProducts}>No components found. Add components first.</div>
                       )}
                     </div>
                   </div>

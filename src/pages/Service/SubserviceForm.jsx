@@ -2,27 +2,27 @@ import React, { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layout, FileText, Hash, Check, X, ArrowRight, Package, ChevronRight } from "lucide-react";
 import { createSubservice, updateSubservice, addSubserviceProducts } from "../../services/serviceServices";
-import { fetchProducts } from "../../services/productServices";
+import { fetchComponents } from "../../services/productServices";
 import styles from "./serviceForm.module.css";
 import { toast } from "react-hot-toast";
 
 const SubserviceForm = ({ serviceId, subservice, onClose }) => {
   const queryClient = useQueryClient();
-  
+
   const [formData, setFormData] = useState({
     name: "",
     slug: "",
     description: "",
     displayOrder: 0,
-    productIds: []
+    componentIds: []
   });
 
-  // --- Fetch Products for Selection ---
-  const { data: productsRes = [] } = useQuery({
-    queryKey: ["allProductsForSubservice"],
-    queryFn: () => fetchProducts({ limit: 1000 }),
+  // --- Fetch Components for Selection ---
+  const { data: componentsRes = [] } = useQuery({
+    queryKey: ["allComponentsForSubservice"],
+    queryFn: () => fetchComponents({ limit: 1000 }),
   });
-  const allProducts = Array.isArray(productsRes) ? productsRes : (productsRes?.products || productsRes?.data || []);
+  const allComponents = Array.isArray(componentsRes) ? componentsRes : (componentsRes?.data || []);
 
   useEffect(() => {
     if (subservice) {
@@ -31,7 +31,7 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
         slug: subservice.slug || "",
         description: subservice.description || "",
         displayOrder: subservice.displayOrder || 0,
-        productIds: subservice.productIds || []
+        componentIds: subservice.componentIds || subservice.productIds || []
       });
     }
   }, [subservice]);
@@ -40,13 +40,13 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
     mutationFn: async (data) => {
       let subId = subservice?._id?.$oid || subservice?._id;
       const isEdit = !!subservice;
-      
+
       if (isEdit) {
         // Step 1: Update text details
         await updateSubservice(serviceId, subId, data);
-        // Step 2: Update product mappings (Convert strings to the required object structure)
-        const variantsPayload = (data.productIds || []).map(id => ({ variantId: id, isRemovable: true, isEditable: true }));
-        await addSubserviceProducts(serviceId, subId, variantsPayload);
+        // Step 2: Update component mappings
+        const componentsPayload = (data.componentIds || []).map(id => ({ variantId: id, isRemovable: true, isEditable: true }));
+        await addSubserviceProducts(serviceId, subId, componentsPayload);
       } else {
         // Step 1: Create new subservice
         const res = await createSubservice(serviceId, {
@@ -55,24 +55,24 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
           description: data.description,
           displayOrder: data.displayOrder
         });
-        
+
         // Extract new subId (handle nested response)
         const newSubRes = res.data?.data || res.data || res;
         // The API returns the whole service with subservices, typically the new one is at the end
         if (newSubRes.subServices && Array.isArray(newSubRes.subServices)) {
-           const lastSub = newSubRes.subServices[newSubRes.subServices.length - 1];
-           subId = lastSub?._id?.$oid || lastSub?._id;
+          const lastSub = newSubRes.subServices[newSubRes.subServices.length - 1];
+          subId = lastSub?._id?.$oid || lastSub?._id;
         } else {
-           subId = newSubRes?._id?.$oid || newSubRes?._id;
+          subId = newSubRes?._id?.$oid || newSubRes?._id;
         }
 
-        if (subId && data.productIds?.length > 0) {
-          // Step 2: Map products (Convert strings to the required object structure)
-          const variantsPayload = (data.productIds || []).map(id => ({ variantId: id, isRemovable: true, isEditable: true }));
-          await addSubserviceProducts(serviceId, subId, variantsPayload);
+        if (subId && data.componentIds?.length > 0) {
+          // Step 2: Map components
+          const componentsPayload = (data.componentIds || []).map(id => ({ variantId: id, isRemovable: true, isEditable: true }));
+          await addSubserviceProducts(serviceId, subId, componentsPayload);
         }
       }
-      
+
       return true;
     },
     onSuccess: () => {
@@ -83,13 +83,13 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
     }
   });
 
-  const toggleProduct = (productId) => {
+  const toggleComponent = (componentId) => {
     setFormData(prev => {
-      const currentIds = prev.productIds || [];
-      const newIds = currentIds.includes(productId)
-        ? currentIds.filter(id => id !== productId)
-        : [...currentIds, productId];
-      return { ...prev, productIds: newIds };
+      const currentIds = prev.componentIds || [];
+      const newIds = currentIds.includes(componentId)
+        ? currentIds.filter(id => id !== componentId)
+        : [...currentIds, componentId];
+      return { ...prev, componentIds: newIds };
     });
   };
 
@@ -116,11 +116,11 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
         <div className={styles.formGrid} style={{ gridTemplateColumns: "1fr" }}>
           <div className={styles.inputGroup}>
             <label><Layout size={16} /> SUB-SERVICE NAME *</label>
-            <input 
-              type="text" 
-              name="name" 
-              value={formData.name} 
-              onChange={handleChange} 
+            <input
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
               placeholder="e.g. CCTV Installation"
               required
             />
@@ -128,11 +128,11 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
 
           <div className={styles.inputGroup}>
             <label><Hash size={16} /> SLUG *</label>
-            <input 
-              type="text" 
-              name="slug" 
-              value={formData.slug} 
-              onChange={handleChange} 
+            <input
+              type="text"
+              name="slug"
+              value={formData.slug}
+              onChange={handleChange}
               placeholder="e.g. cctv-installation"
               required
               disabled={!!subservice}
@@ -142,10 +142,10 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
 
           <div className={styles.inputGroup}>
             <label><FileText size={16} /> DESCRIPTION</label>
-            <textarea 
-              name="description" 
-              value={formData.description} 
-              onChange={handleChange} 
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
               rows={4}
               placeholder="Describe the sub-service..."
             />
@@ -153,37 +153,37 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
 
           <div className={styles.inputGroup}>
             <label><ArrowRight size={16} /> DISPLAY ORDER</label>
-            <input 
-              type="number" 
-              name="displayOrder" 
-              value={formData.displayOrder} 
-              onChange={handleChange} 
+            <input
+              type="number"
+              name="displayOrder"
+              value={formData.displayOrder}
+              onChange={handleChange}
               placeholder="0, 1, 2..."
             />
           </div>
 
           <div className={styles.inputGroup} style={{ marginTop: '10px' }}>
-            <label style={{ marginBottom: '12px' }}><Package size={16} /> ASSOCIATED PRODUCTS</label>
+            <label style={{ marginBottom: '12px' }}><Package size={16} /> ASSOCIATED COMPONENTS</label>
             <div className={styles.productSelection} style={{ maxHeight: '300px', overflowY: 'auto', padding: '10px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                {allProducts.map(product => {
-                  const pId = product._id?.$oid || product._id;
-                  const isSelected = formData.productIds?.includes(pId);
+                {allComponents.map(component => {
+                  const cId = component._id?.$oid || component._id;
+                  const isSelected = formData.componentIds?.includes(cId);
                   return (
-                    <div 
-                      key={pId} 
+                    <div
+                      key={cId}
                       className={`${styles.productItem} ${isSelected ? styles.selectedProduct : ""}`}
-                      onClick={() => toggleProduct(pId)}
+                      onClick={() => toggleComponent(cId)}
                       style={{ padding: '8px', border: '1px solid #eee', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', background: isSelected ? '#eef2ff' : '#fff' }}
                     >
-                      <img src={product.imageUrl} alt="" style={{ width: '32px', height: '32px', borderRadius: '4px', objectFit: 'cover' }} />
-                      <span style={{ fontSize: '12px', fontWeight: '500', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{product.name}</span>
+                      <img src={component.imageUrl} alt="" style={{ width: '32px', height: '32px', borderRadius: '4px', objectFit: 'cover' }} />
+                      <span style={{ fontSize: '12px', fontWeight: '500', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{component.name}</span>
                       {isSelected && <ChevronRight size={14} color="#4318ff" />}
                     </div>
                   );
                 })}
               </div>
-              {allProducts.length === 0 && <div style={{ textAlign: 'center', padding: '20px', color: '#a3aed0', fontSize: '13px' }}>No products available.</div>}
+              {allComponents.length === 0 && <div style={{ textAlign: 'center', padding: '20px', color: '#a3aed0', fontSize: '13px' }}>No components available.</div>}
             </div>
           </div>
         </div>

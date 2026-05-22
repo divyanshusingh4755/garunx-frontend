@@ -2,9 +2,9 @@ import React from "react";
 import { ChevronDown } from "lucide-react";
 import styles from "./table.module.css";
 
-const Table = ({ columns, data = [], sortConfig, onSort }) => {
+const Table = ({ columns, data = [], sortConfig, onSort, className }) => {
   return (
-    <div className={styles.tableWrapper}>
+    <div className={`${styles.tableWrapper} ${className || ""}`}>
       <table className={styles.customTable}>
         <thead>
           <tr>

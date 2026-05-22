@@ -10,7 +10,7 @@ import {
 import styles from "./addLocation.module.css";
 import { toast } from "react-hot-toast";
 
-const AddLocation = () => {
+const AddLocation = ({ onClose }) => {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
@@ -18,8 +18,8 @@ const AddLocation = () => {
   const [formData, setFormData] = useState({
     name: "",
     country: "India",
-    state: "",
-    city: "",
+    stateId: "",
+    cityId: "",
     fullAddress: "",
     pincode: "",
     description: "",
@@ -39,9 +39,11 @@ const AddLocation = () => {
 
   // Filter cities based on selected state
   const filteredCities = useMemo(() => {
-    if (!Array.isArray(citiesRes)) return [];
-    return citiesRes.filter((c) => !formData.state || c.state === formData.state);
-  }, [citiesRes, formData.state]);
+    const list = citiesRes?.data || citiesRes || [];
+    if (!Array.isArray(list)) return [];
+    // citiesRes items now have stateIdVal from normalization in fetchAllCities
+    return list.filter((c) => !formData.stateId || c.stateIdVal === formData.stateId);
+  }, [citiesRes, formData.stateId]);
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
@@ -75,7 +77,7 @@ const AddLocation = () => {
 
     const finalPayload = {
       ...formData,
-      name: formData.name.trim() || formData.city.trim(),
+      name: formData.name.trim() || "",
       pincode: Number(formData.pincode),
       image: imageUrl,
     };
@@ -86,13 +88,14 @@ const AddLocation = () => {
       setFormData({
         name: "",
         country: "India",
-        state: "",
-        city: "",
+        stateId: "",
+        cityId: "",
         fullAddress: "",
         pincode: "",
         description: "",
       });
       setImageUrl("");
+      if (onClose) onClose(); // Auto-close modal and refresh data
     } catch (err) {
       console.error("Save failed:", err);
     } finally {
@@ -104,10 +107,13 @@ const AddLocation = () => {
     <div className={styles.container}>
       <div className={styles.contentGrid}>
         <div className={styles.formCard}>
+          <div className={styles.sectionTitle}>
+             <MapPin size={18} color="#0076BE" /> <span>General Information</span>
+          </div>
           <form onSubmit={handleSubmit}>
             <div className={styles.inputGrid}>
               <div className={styles.inputGroup}>
-                <label>Location Name</label>
+                <label>LOCATION NAME *</label>
                 <input
                   type="text"
                   placeholder="e.g. Noida HQ"
@@ -119,30 +125,43 @@ const AddLocation = () => {
                 />
               </div>
 
+              <div className={styles.inputGroup}>
+                <label>PINCODE *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.pincode}
+                  placeholder="6-digit pincode"
+                  onChange={(e) =>
+                    setFormData({ ...formData, pincode: e.target.value })
+                  }
+                />
+              </div>
+
               {/* --- STATE DROPDOWN --- */}
               <div className={styles.inputGroup}>
                 <label>
-                  State{" "}
+                  STATE *
                   {statesLoading && (
-                    <Loader2 size={12} className={styles.spin} />
+                    <Loader2 size={12} className="gx-spin" style={{ marginLeft: '5px' }} />
                   )}
                 </label>
                 <select
                   required
                   className={styles.selectInput}
-                  value={formData.state}
+                  value={formData.stateId}
                   onChange={(e) =>
                     setFormData({
                       ...formData,
-                      state: e.target.value,
-                      city: "",
+                      stateId: e.target.value,
+                      cityId: "",
                     })
                   }
                 >
                   <option value="">Select State</option>
                   {statesRes?.map((s) => (
-                    <option key={s._id} value={s.state}>
-                      {s.state}
+                    <option key={s.id} value={s.id}>
+                      {s.state || s.name}
                     </option>
                   ))}
                 </select>
@@ -151,50 +170,38 @@ const AddLocation = () => {
               {/* --- CITY DROPDOWN --- */}
               <div className={styles.inputGroup}>
                 <label>
-                  City{" "}
+                  CITY *
                   {citiesLoading && (
-                    <Loader2 size={12} className={styles.spin} />
+                    <Loader2 size={12} className="gx-spin" style={{ marginLeft: '5px' }} />
                   )}
                 </label>
                 <select
                   required
                   className={styles.selectInput}
-                  disabled={!formData.state}
-                  value={formData.city}
+                  disabled={!formData.stateId}
+                  value={formData.cityId}
                   onChange={(e) =>
-                    setFormData({ ...formData, city: e.target.value })
+                    setFormData({ ...formData, cityId: e.target.value })
                   }
                 >
                   <option value="">
-                    {formData.state ? "Select City" : "Choose State First"}
+                    {formData.stateId ? "Select City" : "Choose State First"}
                   </option>
                   {filteredCities.map((c) => (
-                    <option key={c._id} value={c.city}>
-                      {c.city}
+                    <option key={c.id} value={c.id}>
+                      {c.city || c.name}
                     </option>
                   ))}
                 </select>
               </div>
-
-              <div className={styles.inputGroup}>
-                <label>Pincode</label>
-                <input
-                  type="number"
-                  required
-                  value={formData.pincode}
-                  placeholder="Pincode"
-                  onChange={(e) =>
-                    setFormData({ ...formData, pincode: e.target.value })
-                  }
-                />
-              </div>
             </div>
 
             <div className={styles.inputGroup}>
-              <label>Full Address</label>
+              <label>FULL ADDRESS *</label>
               <textarea
                 required
                 rows="2"
+                placeholder="Enter complete building/street address..."
                 value={formData.fullAddress}
                 onChange={(e) =>
                   setFormData({ ...formData, fullAddress: e.target.value })
@@ -203,9 +210,10 @@ const AddLocation = () => {
             </div>
 
             <div className={styles.inputGroup}>
-              <label>Description</label>
+              <label>DESCRIPTION</label>
               <textarea
                 rows="3"
+                placeholder="Briefly describe this location..."
                 value={formData.description}
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
@@ -213,17 +221,21 @@ const AddLocation = () => {
               ></textarea>
             </div>
 
-            <button
-              type="submit"
-              className={styles.submitBtn}
-              disabled={loading || uploading}
-            >
-              {loading ? (
-                <Loader2 className={styles.spin} size={18} />
-              ) : (
-                "Create Location"
-              )}
-            </button>
+            <div className={styles.formFooter}>
+                <button
+                type="submit"
+                className={styles.submitBtn}
+                disabled={loading || uploading}
+                >
+                {loading ? (
+                    <>
+                    <Loader2 className="gx-spin" size={18} /> Saving...
+                    </>
+                ) : (
+                    "Create Location"
+                )}
+                </button>
+            </div>
           </form>
         </div>
 
@@ -248,7 +260,8 @@ const AddLocation = () => {
                   className={styles.previewImage}
                 />
                 <div className={styles.reuploadOverlay}>
-                  <Upload size={20} /> Change
+                  <Upload size={20} />
+                  <span>Change Image</span>
                 </div>
               </div>
             ) : (

@@ -21,7 +21,7 @@
 
 /* --- Headers (TH) --- */
 .customTable th {
-  padding: 10px 10px;
+  padding: 8px 10px;
   background: #FFF;
   border-bottom: 1px solid rgba(0, 0, 0, 0.16) !important; 
   color: #000;
@@ -29,20 +29,23 @@
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  /* Columns ko wrap hone se bachayega scroll ke waqt */
   white-space: nowrap; 
 }
 
 /* --- Rows (TD) --- */
 .customTable td {
-  padding: 0px 10px; 
+  padding: 0px 8px; 
+  height: 36px; /* Tighter standard row height */
   font-size: 14px;
   color: #000;
   font-weight: 400;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important; 
   vertical-align: middle;
   background-clip: padding-box;
-  white-space: nowrap; 
+  /* Keep text wrapping but revert padding */
+  white-space: normal; 
+  word-break: break-word;
+  line-height: 1.4;
 }
 
 /* Scrollbar Styles for Chrome/Edge/Safari */
@@ -100,8 +103,11 @@
 /* No Data State */
 .noData {
   text-align: center;
-  padding: 50px !important;
+  padding: 100px 20px !important;
   color: #A3AED0;
+  font-size: 16px;
+  font-weight: 500;
+  vertical-align: middle !important;
 }
 
 /* Checkbox Styling */

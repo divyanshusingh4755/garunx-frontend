@@ -340,8 +340,8 @@
   flex-shrink: 0;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
   margin-left: 8px;
-  margin-top: 4px;
-  margin-bottom: 4px;
+  margin-top: 2px;
+  margin-bottom: 2px;
 }
 
 .detailImageContainer {
@@ -414,6 +414,6 @@
   color: #a3aed0;
   border: 1.5px solid #edf2f7;
   margin-left: 8px;
-  margin-top: 4px;
-  margin-bottom: 4px;
+  margin-top: 2px;
+  margin-bottom: 2px;
 }

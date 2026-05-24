@@ -297,6 +297,18 @@ export const fetchServicePricing = async (serviceId, tierId, locationId) => {
   }
 };
 
+// 16. Fetch Service Full Pricing
+export const fetchServiceFullPricing = async (serviceId) => {
+  try {
+    const endpoint = `${API_ENDPOINTS.SERVICE_FULL(serviceId)}`;
+    const response = await axiosInstance.get(endpoint);
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    console.error("Fetch Service Full Pricing Error:", error);
+    throw error;
+  }
+};
+
 // 15. Get Service Components by Tier
 export const fetchServiceComponentsByTier = async (serviceId, tierId) => {
   try {

@@ -4,7 +4,7 @@ import {
   X,
   Plus,
   Trash2,
-  Image as ImageIcon,
+
   MapPin,
   Layout,
   FileText,
@@ -362,7 +362,7 @@ const ServiceForm = ({ initialData, onClose }) => {
                           className={`${styles.productItem} ${ss.componentIds?.includes(component._id) ? styles.selectedProduct : ""}`}
                           onClick={() => handleComponentToggle(index, component._id)}
                         >
-                          <img src={component.imageUrl} alt={component.name} />
+
                           <span style={{ fontSize: '13px' }}>{component.name}</span>
                           {ss.componentIds?.includes(component._id) && <ChevronRight size={14} />}
                         </div>

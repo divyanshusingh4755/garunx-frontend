@@ -77,6 +77,17 @@ export const fetchComponentDetailsByLocation = async (id, location) => {
   }
 };
 
+export const fetchProductDetailsByLocation = async (id, location) => {
+  try {
+    const normalizedLoc = String(location).toLowerCase();
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PRODUCT_DETAILS(id, normalizedLoc));
+    return response.data;
+  } catch (error) {
+    console.error("Fetch Product Details By Location Error:", error);
+    throw error;
+  }
+};
+
 // 3. Update Component
 export const updateComponent = async (id, data) => {
   const tid = toast.loading("Updating component details...");
@@ -159,3 +170,8 @@ export const fetchComponentItems = async (compId) => {
     throw error;
   }
 };
+// Alias exports to maintain backward compatibility with ServiceDetail imports
+export const fetchProducts = fetchComponents;
+export const fetchProductsByLocation = fetchComponentsByLocation;
+export const fetchSingleProduct = fetchSingleComponent;
+// Duplicate re-export removed – function already exported above

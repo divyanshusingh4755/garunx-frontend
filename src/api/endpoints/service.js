@@ -19,4 +19,5 @@ export const API_ENDPOINTS = {
   BULK_SERVICE_COMPONENTS: "/service-component/bulk",
   BULK_SERVICE_PRICING: "/service-pricing/bulk",
   GET_SERVICE_COMPONENTS_BY_TIER: (serviceId, tierId) => `/service-component/${serviceId}/${tierId}`,
+  SERVICE_FULL: (id) => `/service/${id}/full`,
 };

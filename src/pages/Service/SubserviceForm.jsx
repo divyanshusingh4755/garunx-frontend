@@ -176,7 +176,7 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
                       onClick={() => toggleComponent(cId)}
                       style={{ padding: '8px', border: '1px solid #eee', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', background: isSelected ? '#eef2ff' : '#fff' }}
                     >
-                      <img src={component.imageUrl} alt="" style={{ width: '32px', height: '32px', borderRadius: '4px', objectFit: 'cover' }} />
+
                       <span style={{ fontSize: '12px', fontWeight: '500', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{component.name}</span>
                       {isSelected && <ChevronRight size={14} color="#4318ff" />}
                     </div>

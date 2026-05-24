@@ -6,6 +6,8 @@ export const API_ENDPOINTS = {
   DELETE_SERVICE: (id) => `/service/${id}`,
   ADD_SUBSERVICE: (id) => `/service/${id}/subservices`,
   CREATE_SUBSERVICE_GLOBAL: "/sub-services",
+  UPDATE_SUBSERVICE_GLOBAL: (id) => `/sub-services/${id}`,
+  DELETE_SUBSERVICE_GLOBAL: (id) => `/sub-services/${id}/status`,
   UPDATE_SUBSERVICE: (id, subId) => `/service/${id}/subservices/${subId}`,
   ADD_PRODUCTS_TO_SUBSERVICE: (id, subId) => `/service/${id}/subservices/${subId}/products`,
   ADD_VARIANTS_TO_SUBSERVICE: (id, subId) => `/service/${id}/subservices/${subId}/variants`,

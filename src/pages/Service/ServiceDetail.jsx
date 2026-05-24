@@ -23,6 +23,7 @@ import {
   PlusCircle,
   Building2,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import {
@@ -30,6 +31,8 @@ import {
   updateService,
   fetchServices,
   updateSubservice,
+  updateSubserviceGlobal,
+  deleteSubserviceGlobal,
   createSubservice,
   fetchSubservices,
   addSubserviceProducts,
@@ -342,6 +345,26 @@ const ServiceDetail = () => {
       setIsSubserviceModalOpen(false);
       setNewSubData({ name: "", description: "" });
       toast.success("Sub-service created!");
+    },
+  });
+
+  const updateSubGlobalMutation = useMutation({
+    mutationFn: ({ subId, payload }) => updateSubserviceGlobal(subId, { ...payload, serviceId: id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries(["subservices", id]);
+      setIsSubserviceModalOpen(false);
+      setSelectedSubId(null);
+      setNewSubData({ name: "", description: "" });
+      toast.success("Sub-service updated!");
+    },
+  });
+
+  const deleteSubGlobalMutation = useMutation({
+    mutationFn: ({ subId, newStatus }) => deleteSubserviceGlobal(subId, newStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries(["subservices", id]);
     },
   });
 
@@ -970,14 +993,60 @@ const ServiceDetail = () => {
                   },
 
                   {
+                    header: "Status",
+                    key: "isActive",
+                    render: (ss) => (
+                      <span style={{ color: "#000", padding: "6px 0px", fontSize: "14px", fontWeight: 400 }}>
+                        {ss.isActive !== false ? "Active" : "Inactive"}
+                      </span>
+                    ),
+                  },
+                  {
                     header: "Actions",
                     key: "actions",
-                    render: () => (
-                      <Pencil
-                        size={18}
-                        color="#1089cb"
-                        style={{ cursor: "pointer" }}
-                      />
+                    render: (ss) => (
+                      <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
+                        <button
+                          style={{ background: 'none', border: 'none', padding: 0 }}
+                          onClick={() => {
+                            setNewSubData({
+                              name: ss.name,
+                              description: ss.description,
+                            });
+                            setSelectedSubId(findId(ss));
+                            setIsSubserviceModalOpen(true);
+                          }}
+                        >
+                          <Pencil
+                            size={18}
+                            color="#1089cb"
+                            style={{ cursor: "pointer" }}
+                          />
+                        </button>
+                        <button
+                          style={{ background: 'none', border: 'none', padding: 0 }}
+                          onClick={() => {
+                            const isCurrentlyActive = ss.isActive !== false;
+                            if (window.confirm(`Are you sure you want to ${isCurrentlyActive ? 'deactivate' : 'activate'} this sub-service?`)) {
+                              deleteSubGlobalMutation.mutate({ subId: findId(ss), newStatus: !isCurrentlyActive });
+                            }
+                          }}
+                        >
+                          {ss.isActive !== false ? (
+                            <Trash2
+                              size={18}
+                              color="#ee5d50"
+                              style={{ cursor: "pointer" }}
+                            />
+                          ) : (
+                            <UserCheck
+                              size={18}
+                              color="#015F9D"
+                              style={{ cursor: "pointer" }}
+                            />
+                          )}
+                        </button>
+                      </div>
                     ),
                   },
                 ]}
@@ -2074,8 +2143,12 @@ const ServiceDetail = () => {
           {isSubserviceModalOpen && (
             <Modal
               isOpen={true}
-              onClose={() => setIsSubserviceModalOpen(false)}
-              title="CREATE SUB-SERVICE"
+              onClose={() => {
+                setIsSubserviceModalOpen(false);
+                setSelectedSubId(null);
+                setNewSubData({ name: "", description: "" });
+              }}
+              title={selectedSubId ? "UPDATE SUB-SERVICE" : "CREATE SUB-SERVICE"}
             >
               <div className={styles.modalContent}>
                 <div className={styles.detailRow}>
@@ -2106,19 +2179,29 @@ const ServiceDetail = () => {
                 <div className={styles.modalFooter}>
                   <button
                     className={styles.backBtn}
-                    onClick={() => setIsSubserviceModalOpen(false)}
+                    onClick={() => {
+                      setIsSubserviceModalOpen(false);
+                      setSelectedSubId(null);
+                      setNewSubData({ name: "", description: "" });
+                    }}
                   >
                     Cancel
                   </button>
                   <button
                     className={styles.addNewBtn}
-                    onClick={() => createSubMutation.mutate(newSubData)}
-                    disabled={!newSubData.name || createSubMutation.isPending}
+                    onClick={() => {
+                      if (selectedSubId) {
+                        updateSubGlobalMutation.mutate({ subId: selectedSubId, payload: newSubData });
+                      } else {
+                        createSubMutation.mutate(newSubData);
+                      }
+                    }}
+                    disabled={!newSubData.name || createSubMutation.isPending || updateSubGlobalMutation.isPending}
                   >
-                    {createSubMutation.isPending ? (
+                    {createSubMutation.isPending || updateSubGlobalMutation.isPending ? (
                       <Loader2 className="gx-spin" size={18} />
                     ) : (
-                      "Create Sub-service"
+                      selectedSubId ? "Update Sub-service" : "Create Sub-service"
                     )}
                   </button>
                 </div>

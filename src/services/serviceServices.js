@@ -107,6 +107,39 @@ export const fetchSubservices = async (params = {}) => {
   }
 };
 
+// Update Subservice Global
+export const updateSubserviceGlobal = async (subserviceId, subserviceData) => {
+  const tid = toast.loading("Updating subservice...");
+  try {
+    const { _id, __v, createdAt, updatedAt, productIds, ...rest } = subserviceData;
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_SUBSERVICE_GLOBAL(subserviceId),
+      rest,
+    );
+    toast.success("Subservice updated successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to update subservice"), { id: tid });
+    throw error;
+  }
+};
+
+// Toggle/Delete Subservice Global
+export const deleteSubserviceGlobal = async (subserviceId, newStatus) => {
+  const tid = toast.loading(newStatus ? "Activating subservice..." : "Removing subservice...");
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.DELETE_SUBSERVICE_GLOBAL(subserviceId),
+      { status: newStatus }
+    );
+    toast.success(`Subservice ${newStatus ? 'activated' : 'removed'}!`, { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, `Failed to ${newStatus ? 'activate' : 'remove'} subservice`), { id: tid });
+    throw error;
+  }
+};
+
 // 6. Add Variants to Subservice (with metadata)
 export const addSubserviceProducts = async (serviceId, subserviceId, variants, showToast = true) => {
   const tid = showToast ? toast.loading("Mapping items to subservice...") : null;

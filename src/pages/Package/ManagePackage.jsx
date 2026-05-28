@@ -15,7 +15,6 @@ import {
 import { fetchPackages as fetchPkgs, createPackage as createPkg, updatePackage as updatePkg, updatePackageStatus } from "../../services/packageServices";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
-import AddPackageModal from "./AddPackageModal";
 import Loader from "../../components/UI/Loader/Loader";
 import { exportToCSV } from "../../utils/exportUtils";
 import { toast } from "react-hot-toast";
@@ -23,11 +22,12 @@ import styles from "./packageList.module.css";
 import usersStyles from "../Users/users.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
-  image: { header: "IMG", key: "image", width: "60px" },
-  name: { header: "Package Name", key: "name", sortable: true },
-  pricing: { header: "Pricing", key: "pricing" },
-  services: { header: "Services", key: "services" },
-  isActive: { header: "Status", key: "isActive" },
+  name: { header: "PACKAGE NAME", key: "name", sortable: true },
+  category: { header: "CATEGORY", key: "category", sortable: true },
+  locations: { header: "LOCATIONS", key: "locations" },
+  tiers: { header: "TIERS", key: "tiers" },
+  services: { header: "SERVICES", key: "services" },
+  isActive: { header: "STATUS", key: "isActive" },
 };
 
 const ManagePackage = () => {
@@ -36,13 +36,12 @@ const ManagePackage = () => {
 
   // UI States
   const [selectedPkg, setSelectedPkg] = useState(null);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState(""); // "", "true", "false"
-  const [visibleKeys, setVisibleKeys] = useState(["image", "name", "services", "isActive"]);
+  const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "services", "isActive"]);
 
   // --- Debounce Search ---
   useEffect(() => {
@@ -79,7 +78,6 @@ const ManagePackage = () => {
     mutationFn: (data) => createPkg(data),
     onSuccess: () => {
       queryClient.invalidateQueries(["packages"]);
-      setIsAddModalOpen(false);
     }
   });
 
@@ -87,7 +85,6 @@ const ManagePackage = () => {
     mutationFn: (data) => updatePkg(selectedPkg?._id || selectedPkg?.id, data),
     onSuccess: () => {
       queryClient.invalidateQueries(["packages"]);
-      setIsAddModalOpen(false);
       setSelectedPkg(null);
     }
   });
@@ -137,14 +134,54 @@ const ManagePackage = () => {
             {row.name}
           </span>
         );
-      } else if (key === "image") {
-        config.render = (row) => (
-          row.image ? (
-            <img src={row.image} alt="" className={styles.packageCircleImg} />
-          ) : (
-            <div className={styles.packageFallbackIcon}><Plus size={18} /></div>
-          )
-        );
+      } else if (key === "locations") {
+        config.render = (row) => {
+          const locationNames = Array.isArray(row.locations)
+            ? row.locations.map(loc => typeof loc === 'string' ? loc : (loc.name || loc.cityName || "Unknown"))
+            : [];
+          return (
+            <span style={{ fontSize: "14px", color: "#1B2559" }}>
+              {locationNames.join(", ") || "No locations"}
+            </span>
+          );
+        };
+      } else if (key === "tiers") {
+        config.render = (row) => {
+          const tierNames = Array.isArray(row.tiers)
+            ? row.tiers.map(t => typeof t === 'string' ? t : (t.name || t.tierName || "Tier"))
+            : [];
+          return (
+            <span style={{ fontSize: "13px", color: "#1B2559" }}>
+              {tierNames.length > 0
+                ? tierNames.map((tName, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        display: "inline-block",
+                        background: "#f0f4ff",
+                        color: "#1089cb",
+                        borderRadius: "12px",
+                        padding: "2px 10px",
+                        fontSize: "12px",
+                        fontWeight: 500,
+                        marginRight: "4px",
+                        marginBottom: "2px",
+                      }}
+                    >
+                      {tName}
+                    </span>
+                  ))
+                : <span style={{ color: "#a3aed0" }}>No tiers</span>
+              }
+            </span>
+          );
+        };
+      } else if (key === "category") {
+         config.render = (row) => {
+            const cat = row.category || row.categoryId;
+            const catName = typeof cat === 'object' ? cat?.name : cat;
+            return <span style={{ fontSize: "14px", color: "#1B2559" }}>{catName || "—"}</span>;
+         };
       }
       cols.push(config);
     });
@@ -154,20 +191,22 @@ const ManagePackage = () => {
       header: "ACTIONS",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionGroup}>
+        <div className={usersStyles.actionGroup}>
           <button
-            className={styles.iconBtn}
+            className={usersStyles.deleteBtn}
             onClick={() => navigate(`/packages/${row._id || row.id}`)}
+            title="Edit Details"
           >
-            <Pencil size={18} color="#1089CB" />
+            <Pencil size={20} color="#0E87C9" />
           </button>
           <button
-            className={styles.iconBtn}
+            className={usersStyles.deleteBtn}
             onClick={() => {
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this package?`)) {
                 statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive });
               }
             }}
+            title={row.isActive ? "Deactivate" : "Activate"}
           >
             {row.isActive ? (
               <Trash2 size={20} color="#EE5D50" />
@@ -291,7 +330,7 @@ const ManagePackage = () => {
             </div>
 
             {/* Add New Button */}
-            <button className={styles.primaryBtn} onClick={() => setIsAddModalOpen(true)}>
+            <button className={styles.primaryBtn} onClick={() => navigate("/packages/add")}>
               + Add Package
             </button>
           </div>
@@ -324,32 +363,6 @@ const ManagePackage = () => {
           />
         </div>
       </div>
-
-      {isAddModalOpen && (
-        <Modal
-          isOpen={isAddModalOpen}
-          onClose={() => {
-            setIsAddModalOpen(false);
-            setSelectedPkg(null);
-          }}
-          title={selectedPkg ? "Update Package" : "Create New Package"}
-        >
-          <AddPackageModal
-            onClose={() => {
-              setIsAddModalOpen(false);
-              setSelectedPkg(null);
-            }}
-            initialData={selectedPkg}
-            onSubmit={(data) => {
-              if (selectedPkg) {
-                updateMutation.mutate(data);
-              } else {
-                createMutation.mutate(data);
-              }
-            }}
-          />
-        </Modal>
-      )}
     </div>
   );
 };

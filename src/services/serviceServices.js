@@ -205,6 +205,16 @@ export const updateSubservice = async (serviceId, subserviceId, subserviceData) 
   }
 };
 
+export const fetchServiceDiagnostics = async (serviceId) => {
+  try {
+    const response = await axiosInstance.get(`${API_ENDPOINTS.SERVICE_DIAGNOSTICS(serviceId)}`);
+    return response.data?.data || response.data;
+  } catch (error) {
+    console.error('Fetch Service Diagnostics Error:', error);
+    throw error;
+  }
+};
+
 // 8. Toggle Service Status (Active/Inactive)
 export const toggleServiceStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;

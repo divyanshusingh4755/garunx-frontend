@@ -504,3 +504,62 @@
 .detailImageWrapper:hover .imageEditOverlay {
   opacity: 1;
 }
+
+/* Buttons */
+.addNewBtn {
+  background-color: #1089cb;
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.addNewBtn:hover {
+  background-color: #0d75ae;
+}
+
+/* Location/Subservice Content */
+.subSectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.subSectionTitle {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+/* Table container to prevent horizontal slider if not needed */
+.tableWrapper {
+  width: 100%;
+  overflow: visible;
+}
+
+.deleteBtnTable {
+  background: none;
+  border: none;
+  color: #ee5d50;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.deleteBtnTable:hover {
+  background-color: #fee2e2;
+  color: #ef4444;
+}

@@ -24,6 +24,7 @@ import {
   Building2,
   Trash2,
   UserCheck,
+  Stethoscope,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import {
@@ -165,6 +166,14 @@ const ServiceDetail = () => {
   const [selectedPricingLocIds, setSelectedPricingLocIds] = useState([]);
   const [selectedPricingCompIds, setSelectedPricingCompIds] = useState([]);
   const [pricingData, setPricingData] = useState([]);
+  const [bulkPrices, setBulkPrices] = useState({});
+
+  // Diagnosis
+  const [isDiagnosticsLoading, setIsDiagnosticsLoading] = useState(false);
+
+  // Location / Tier edit
+  const [editLocationModal, setEditLocationModal] = useState(null); // loc object
+  const [editTierModal, setEditTierModal] = useState(null); // tier object
 
   // Subservice Creation
   const [newSubData, setNewSubData] = useState({
@@ -480,15 +489,39 @@ const ServiceDetail = () => {
 
   // Helper: get price from API data for a component+tier+location
   const getPriceFromService = (compId, tierId, locId) => {
-    const tierComponents =
-      fullServiceData.components?.[tierId]?.components || [];
-    const comp = tierComponents.find((c) => findId(c.componentId) === compId);
-    if (!comp) return null;
-    const locPricing = (comp.pricing || []).find(
+    const tierGroup =
+      fullServiceData.components?.[tierId]?.components?.find(
+        (c) => findId(c.componentId) === compId,
+      ) || {};
+    const locPricing = (tierGroup.pricing || []).find(
       (p) => findId(p.locationId) === locId,
     );
     return locPricing?.price ?? null;
   };
+
+  useEffect(() => {
+    if (activeTab === "Component Pricing") {
+      if (!selectedPricingTierId && serviceData.tiers?.length > 0) {
+        setSelectedPricingTierId(resolveTierId(serviceData.tiers[0], allTiersList));
+      }
+      if (selectedPricingLocIds.length === 0 && serviceData.locations?.length > 0) {
+        setSelectedPricingLocIds([findId(serviceData.locations[0])]);
+      }
+    }
+  }, [activeTab, serviceData.tiers, serviceData.locations, allTiersList, selectedPricingTierId, selectedPricingLocIds]);
+
+  useEffect(() => {
+    const newBulk = {};
+    if (selectedPricingTierId && selectedPricingLocIds.length > 0) {
+      const locId = selectedPricingLocIds[0];
+      allMappedComponents.forEach((sc) => {
+        const scId = findId(sc.componentId) || findId(sc);
+        const existing = getPriceFromService(scId, selectedPricingTierId, locId);
+        newBulk[scId] = existing != null ? existing : "";
+      });
+    }
+    setBulkPrices(newBulk);
+  }, [selectedPricingTierId, selectedPricingLocIds, allMappedComponents, fullServiceData]);
 
   // Helper: build save payload for selected tier + locations, merging existing prices with edits
   const buildPricingPayload = (overrideCompId, overridePrice, deleteCompId) => {
@@ -521,6 +554,49 @@ const ServiceDetail = () => {
     });
 
     // 3. Convert locCompMap to the required payload format
+    const pricingArray = Object.entries(locCompMap)
+      .map(([locId, compMap]) => {
+        const components = Object.entries(compMap)
+          .filter(
+            ([cId, price]) => price != null && !isNaN(price) && price !== "",
+          )
+          .map(([cId, price]) => ({ componentId: cId, price: Number(price) }));
+        return { locationId: locId, components };
+      })
+      .filter((p) => p.components.length > 0);
+
+    return {
+      serviceId: id,
+      tierId: selectedPricingTierId,
+      pricing: pricingArray,
+    };
+  };
+
+  const buildBulkPricingPayload = (pricesMap) => {
+    const existingTierComps =
+      fullServiceData.components?.[selectedPricingTierId]?.components || [];
+    const locCompMap = {};
+
+    existingTierComps.forEach((comp) => {
+      const compId = findId(comp.componentId);
+      (comp.pricing || []).forEach((p) => {
+        const locId = findId(p.locationId);
+        if (!locCompMap[locId]) locCompMap[locId] = {};
+        locCompMap[locId][compId] = Number(p.price);
+      });
+    });
+
+    selectedPricingLocIds.forEach((locId) => {
+      if (!locCompMap[locId]) locCompMap[locId] = {};
+      Object.entries(pricesMap).forEach(([cId, priceVal]) => {
+        if (priceVal !== "" && priceVal != null) {
+          locCompMap[locId][cId] = Number(priceVal);
+        } else {
+          delete locCompMap[locId][cId];
+        }
+      });
+    });
+
     const pricingArray = Object.entries(locCompMap)
       .map(([locId, compMap]) => {
         const components = Object.entries(compMap)
@@ -585,6 +661,60 @@ const ServiceDetail = () => {
               {tab}
             </span>
           ))}
+          {/* Diagnosis Button */}
+          <button
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "6px 14px",
+              background: serviceData.isActive ? "#f0fdf4" : "#fff7ed",
+              color: serviceData.isActive ? "#05cd99" : "#f97316",
+              border: serviceData.isActive ? "1px solid #bbf7d0" : "1px solid #fed7aa",
+              borderRadius: "8px",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+              marginLeft: "auto",
+            }}
+            disabled={isDiagnosticsLoading}
+            onClick={async () => {
+              setIsDiagnosticsLoading(true);
+              try {
+                const res = await fetchServiceDetail(id);
+                const data = res?.data || res || {};
+                if (data.isActive === true) {
+                  toast.success(
+                    `✅ Service is ACTIVE`,
+                    { duration: 4000, icon: "🟢" }
+                  );
+                } else {
+                  const reasons = [];
+                  if (!data.name) reasons.push("Name missing");
+                  if (!data.description && !data.fullDescription) reasons.push("Description missing");
+                  if (!data.thumbnailImage) reasons.push("Thumbnail missing");
+                  if (!data.tiers || data.tiers.length === 0) reasons.push("No Tiers");
+                  if (!data.locations || data.locations.length === 0) reasons.push("No Locations");
+                  if (!data.components || Object.keys(data.components || {}).length === 0) reasons.push("No Components mapped");
+                  toast.error(
+                    reasons.length > 0
+                      ? `Service is INACTIVE — ${reasons.join(", ")}`
+                      : `Service is INACTIVE. Please review and activate.`,
+                    { duration: 6000 }
+                  );
+                }
+              } catch (e) {
+                toast.error("Failed to fetch diagnostics");
+              } finally {
+                setIsDiagnosticsLoading(false);
+              }
+            }}
+          >
+            {isDiagnosticsLoading ? <Loader2 size={13} className="gx-spin" /> : <Stethoscope size={13} />}
+            Diagnosis
+          </button>
         </div>
 
         <div className={styles.contentBody}>
@@ -872,20 +1002,27 @@ const ServiceDetail = () => {
                     header: "Actions",
                     key: "actions",
                     render: (loc) => (
-                      <button
-                        className={styles.deleteBtnTable}
-                        onClick={() => {
-                          const locId = findId(loc) || loc.locationId;
-                          if (
-                            locId &&
-                            window.confirm("Remove this location?")
-                          ) {
-                            removeLocationMutation.mutate(locId);
-                          }
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        <button
+                          className={styles.editBtnGhost}
+                          title="Edit"
+                          onClick={() => setIsLocationModalOpen(true)}
+                        >
+                          <Pencil size={16} color="#1089cb" />
+                        </button>
+                        <button
+                          className={styles.deleteBtnTable}
+                          title="Remove"
+                          onClick={() => {
+                            const locId = findId(loc) || loc.locationId;
+                            if (locId && window.confirm("Remove this location?")) {
+                              removeLocationMutation.mutate(locId);
+                            }
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     ),
                   },
                 ]}
@@ -935,17 +1072,27 @@ const ServiceDetail = () => {
                     header: "Actions",
                     key: "actions",
                     render: (t) => (
-                      <button
-                        className={styles.deleteBtnTable}
-                        onClick={() => {
-                          const tierId = findId(t) || t.tierId;
-                          if (tierId && window.confirm("Remove this tier?")) {
-                            removeTierMutation.mutate(tierId);
-                          }
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        <button
+                          className={styles.editBtnGhost}
+                          title="Edit"
+                          onClick={() => setIsTierModalOpen(true)}
+                        >
+                          <Pencil size={16} color="#1089cb" />
+                        </button>
+                        <button
+                          className={styles.deleteBtnTable}
+                          title="Remove"
+                          onClick={() => {
+                            const tierId = findId(t) || t.tierId;
+                            if (tierId && window.confirm("Remove this tier?")) {
+                              removeTierMutation.mutate(tierId);
+                            }
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     ),
                   },
                 ]}
@@ -1144,6 +1291,12 @@ const ServiceDetail = () => {
             <div className={styles.tableWrapper}>
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Component Pricing</h3>
+                <button
+                  className={styles.addNewBtn}
+                  onClick={() => setIsPricingModalOpen(true)}
+                >
+                  <PlusCircle size={16} /> Add / Update Pricing
+                </button>
               </div>
 
               {/* Tier & Location Selectors */}
@@ -1397,309 +1550,221 @@ const ServiceDetail = () => {
                 </div>
               </div>
 
-              {/* Pricing Table */}
+              {/* Pricing Table - read-only display */}
               {selectedPricingTierId && selectedPricingLocIds.length > 0 ? (
-                <>
-                  <Table
-                    loading={isLoadingAllMappings}
-                    columns={[
-                      {
-                        header: "Component",
-                        key: "name",
-                        render: (sc) => (
-                          <div>
-                            <div style={{ fontWeight: 600, color: "#1e293b" }}>
-                              {sc.name}
-                            </div>
-                            <div
-                              style={{
-                                display: "flex",
-                                gap: "6px",
-                                marginTop: "2px",
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {sc.isRequired && (
-                                <span
-                                  style={{
-                                    fontSize: "9px",
-                                    color: "#ef4444",
-                                    background: "#fef2f2",
-                                    padding: "1px 5px",
-                                    borderRadius: "3px",
-                                  }}
-                                >
-                                  Required
-                                </span>
-                              )}
-                              {(sc.items || []).slice(0, 3).map((it) => (
-                                <span
-                                  key={findId(it)}
-                                  className={styles.itemTag}
-                                >
-                                  {it.name || it.label || "Item"}
-                                </span>
-                              ))}
-                              {(sc.items || []).length > 3 && (
-                                <span
-                                  style={{
-                                    fontSize: "10px",
-                                    color: "#94a3b8",
-                                  }}
-                                >
-                                  +{(sc.items || []).length - 3} more
-                                </span>
-                              )}
-                            </div>
+                <Table
+                  loading={isLoadingAllMappings}
+                  columns={[
+                    {
+                      header: "Component",
+                      key: "name",
+                      render: (sc) => (
+                        <div>
+                          <div style={{ fontWeight: 600, color: "#1e293b" }}>{sc.name}</div>
+                          <div style={{ display: "flex", gap: "6px", marginTop: "2px", flexWrap: "wrap" }}>
+                            {sc.isRequired && (
+                              <span style={{ fontSize: "9px", color: "#ef4444", background: "#fef2f2", padding: "1px 5px", borderRadius: "3px" }}>
+                                Required
+                              </span>
+                            )}
+                            {(sc.items || []).slice(0, 3).map((it) => (
+                              <span key={findId(it)} className={styles.itemTag}>
+                                {it.name || it.label || "Item"}
+                              </span>
+                            ))}
+                            {(sc.items || []).length > 3 && (
+                              <span style={{ fontSize: "10px", color: "#94a3b8" }}>
+                                +{(sc.items || []).length - 3} more
+                              </span>
+                            )}
                           </div>
-                        ),
+                        </div>
+                      ),
+                    },
+                    {
+                      header: "Tier",
+                      key: "tierName",
+                      render: (sc) => sc.tierName || "—",
+                    },
+                    {
+                      header: "Current Price (₹)",
+                      key: "price",
+                      render: (sc) => {
+                        const scId = findId(sc.componentId) || findId(sc);
+                        const locId = selectedPricingLocIds[0];
+                        const price = getPriceFromService(scId, selectedPricingTierId, locId);
+                        return price != null ? (
+                          <span style={{ fontWeight: 600, color: "#1e293b" }}>₹{price}</span>
+                        ) : (
+                          <span style={{ color: "#94a3b8" }}>—</span>
+                        );
                       },
-                      {
-                        header: "Tier",
-                        key: "tierName",
-                        render: (sc) => sc.tierName || "—",
-                      },
-                      {
-                        header: "Price (₹)",
-                        key: "price",
-                        render: (sc) => {
-                          const scId = findId(sc.componentId) || findId(sc);
-                          const firstLocId = selectedPricingLocIds[0];
-                          const price = firstLocId
-                            ? getPriceFromService(
-                                scId,
-                                selectedPricingTierId,
-                                firstLocId,
-                              )
-                            : null;
-                          return price != null ? (
-                            <span
-                              style={{
-                                fontWeight: 700,
-                                color: "#05cd99",
-                                fontSize: "14px",
-                              }}
-                            >
-                              ₹{price}
-                            </span>
-                          ) : (
-                            <span
-                              style={{
-                                color: "#94a3b8",
-                                fontSize: "13px",
-                                fontStyle: "italic",
-                              }}
-                            >
-                              N/A
-                            </span>
-                          );
-                        },
-                      },
-                      {
-                        header: "Actions",
-                        key: "actions",
-                        render: (sc) => {
-                          const scId = findId(sc.componentId) || findId(sc);
-                          const firstLocId = selectedPricingLocIds[0];
-                          const price = firstLocId
-                            ? getPriceFromService(
-                                scId,
-                                selectedPricingTierId,
-                                firstLocId,
-                              )
-                            : null;
-                          return (
-                            <div style={{ display: "flex", gap: "8px" }}>
-                              <button
-                                className={styles.editBtnGhost}
-                                title={
-                                  price != null ? "Edit Price" : "Add Price"
-                                }
-                                onClick={() => openPricingModal(scId)}
-                              >
-                                <Pencil size={16} color="#1089cb" />
-                              </button>
-                              {price != null ? (
-                                <button
-                                  className={styles.editBtnGhost}
-                                  title="Delete Price"
-                                  onClick={() => {
-                                    if (
-                                      !window.confirm(
-                                        "Delete price for this component?",
-                                      )
-                                    )
-                                      return;
-                                    const payload = buildPricingPayload(
-                                      null,
-                                      null,
-                                      scId,
-                                    );
-                                    pricingMutation.mutate(payload);
-                                  }}
-                                >
-                                  <Trash2 size={16} color="#ef4444" />
-                                </button>
-                              ) : null}
-                            </div>
-                          );
-                        },
-                      },
-                    ]}
-                    data={allMappedComponents.filter(
-                      (sc) =>
-                        findId(sc.tierId) === findId(selectedPricingTierId),
-                    )}
-                  />
-                </>
+                    },
+                  ]}
+                  data={allMappedComponents.filter(
+                    (sc) => findId(sc.tierId) === findId(selectedPricingTierId),
+                  )}
+                />
               ) : (
                 <div className={styles.noDataState} style={{ height: "200px" }}>
                   <p>
-                    Select a <strong>Tier</strong> and{" "}
-                    <strong>Locations</strong> above to view and manage pricing.
+                    Select a <strong>Tier</strong> and <strong>Locations</strong> above to view pricing.
                   </p>
                 </div>
               )}
             </div>
           )}
 
-          {/* Pricing Modal Popup */}
+          {/* Bulk Pricing Modal Popup */}
           {isPricingModalOpen && (
             <Modal
               isOpen={true}
               onClose={() => {
                 setIsPricingModalOpen(false);
-                setPricingCompId(null);
-                setPricingCompPrice("");
               }}
-              title={pricingCompId ? "Edit Component Price" : "Set Pricing"}
+              title="Add / Update Component Pricing"
             >
-              <div
-                className={styles.modalContent}
-                style={{ padding: "24px", minWidth: "400px" }}
-              >
-                {pricingCompId && (
-                  /* Single Component Price Edit */
-                  <div>
-                    <label
-                      className={styles.fieldLabel}
-                      style={{
-                        marginBottom: "8px",
-                        display: "block",
-                        fontSize: "12px",
-                        color: "#718096",
-                      }}
-                    >
-                      COMPONENT
-                    </label>
-                    <div
-                      style={{
-                        padding: "10px 14px",
-                        background: "#f8fafc",
-                        borderRadius: "8px",
-                        marginBottom: "20px",
-                        fontWeight: 600,
-                        color: "#1e293b",
-                      }}
-                    >
-                      {allMappedComponents.find(
-                        (sc) =>
-                          (findId(sc.componentId) || findId(sc)) ===
-                          pricingCompId,
-                      )?.name || "Component"}
+              <div className={styles.modalContent} style={{ padding: "24px", minWidth: "480px", maxHeight: "80vh", overflowY: "auto" }}>
+                {/* Tier selector */}
+                <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "6px", fontSize: "12px", color: "#718096" }}>SELECT TIER</label>
+                <select
+                  className={styles.priceInput}
+                  style={{ width: "100%", height: "42px", borderRadius: "10px", fontSize: "14px", marginBottom: "20px" }}
+                  value={selectedPricingTierId || ""}
+                  onChange={(e) => setSelectedPricingTierId(e.target.value)}
+                >
+                  <option value="">Choose Tier...</option>
+                  {(serviceData.tiers || []).map((t) => {
+                    const actualTierId = resolveTierId(t, allTiersList);
+                    return (
+                      <option key={findId(t)} value={actualTierId}>
+                        {t.name || t.tierName || "Tier"}
+                      </option>
+                    );
+                  })}
+                </select>
+
+                {/* Location selector */}
+                <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "6px", fontSize: "12px", color: "#718096" }}>SELECT LOCATION</label>
+                <select
+                  className={styles.priceInput}
+                  style={{ width: "100%", height: "42px", borderRadius: "10px", fontSize: "14px", marginBottom: "24px" }}
+                  value={selectedPricingLocIds[0] || ""}
+                  onChange={(e) => setSelectedPricingLocIds(e.target.value ? [e.target.value] : [])}
+                >
+                  <option value="">Choose Location...</option>
+                  {(serviceData.locations || []).map((loc) => (
+                    <option key={findId(loc)} value={findId(loc)}>
+                      {loc.name || loc.cityName || "Location"}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Component Price Inputs */}
+                {selectedPricingTierId && selectedPricingLocIds.length > 0 ? (
+                  <>
+                    <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "12px", fontSize: "12px", color: "#718096" }}>SET PRICES FOR COMPONENTS</label>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "24px" }}>
+                      {allMappedComponents
+                        .filter((sc) => findId(sc.tierId) === findId(selectedPricingTierId))
+                        .map((sc) => {
+                          const scId = findId(sc.componentId) || findId(sc);
+                          const compDef = allComponents.find((c) => findId(c) === scId);
+                          const isBundled = Boolean(compDef?.isBundled);
+                          const bundleItems = (fetchedBundleItems[scId] || []).filter(item => item.isActive !== false);
+
+                          // Fetch bundle items if bundled and not yet fetched
+                          if (isBundled && !fetchedBundleItems[scId]) {
+                            fetchComponentItems(scId).then((res) => {
+                              const items = res?.data || res || [];
+                              setFetchedBundleItems((prev) => ({ ...prev, [scId]: items }));
+                            }).catch(() => {});
+                          }
+
+                          return (
+                            <div key={scId} style={{ background: "#f8fafc", borderRadius: "10px", padding: "12px 14px", border: "1px solid #e2e8f0" }}>
+                              {/* Component row: name + price */}
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+                                <div>
+                                  <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px" }}>{sc.name}</span>
+                                  {isBundled && (
+                                    <span style={{ marginLeft: "8px", fontSize: "10px", background: "#e0f2fe", color: "#0369a1", padding: "2px 6px", borderRadius: "4px", fontWeight: 600 }}>
+                                      Bundled
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+                                  <span style={{ color: "#94a3b8", fontWeight: 600 }}>₹</span>
+                                  <input
+                                    type="number"
+                                    className={styles.priceInput}
+                                    style={{ width: "120px", padding: "8px 10px", fontSize: "14px", borderRadius: "8px" }}
+                                    value={bulkPrices[scId] !== undefined ? bulkPrices[scId] : ""}
+                                    onChange={(e) => setBulkPrices(prev => ({ ...prev, [scId]: e.target.value }))}
+                                    placeholder="0"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Bundle items for isBundled components */}
+                              {isBundled && (
+                                <div style={{ marginTop: "10px", borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
+                                  <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "8px" }}>BUNDLE ITEMS</span>
+                                  <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                                    {bundleItems.length > 0 ? bundleItems.map((item) => {
+                                      const itemId = findId(item);
+                                      const isSelected = (sc.selectedBundleItems || sc.items || [])
+                                        .map(i => findId(i) || i)
+                                        .includes(itemId);
+                                      return (
+                                        <span
+                                          key={itemId}
+                                          style={{
+                                            padding: "4px 10px",
+                                            borderRadius: "20px",
+                                            fontSize: "11px",
+                                            background: isSelected ? "#1089cb" : "#f1f5f9",
+                                            color: isSelected ? "#fff" : "#475569",
+                                            border: `1px solid ${isSelected ? "#1089cb" : "#cbd5e1"}`,
+                                          }}
+                                        >
+                                          {item.name}{item.price > 0 ? ` (₹${item.price})` : ""}
+                                        </span>
+                                      );
+                                    }) : (
+                                      <span style={{ fontSize: "11px", color: "#a3aed0" }}>Loading bundle items...</span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                     </div>
 
-                    <label
-                      className={styles.fieldLabel}
-                      style={{
-                        marginBottom: "8px",
-                        display: "block",
-                        fontSize: "12px",
-                        color: "#718096",
-                      }}
-                    >
-                      PRICE (₹)
-                    </label>
-                    <div style={{ position: "relative", marginBottom: "24px" }}>
-                      <span
-                        style={{
-                          position: "absolute",
-                          left: "14px",
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          color: "#94a3b8",
-                          fontSize: "16px",
-                          fontWeight: 600,
-                        }}
-                      >
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        className={styles.priceInput}
-                        style={{
-                          width: "100%",
-                          paddingLeft: "32px",
-                          height: "48px",
-                          borderRadius: "10px",
-                          fontSize: "16px",
-                          fontWeight: 600,
-                          border: "1px solid #e2e8f0",
-                        }}
-                        placeholder="0.00"
-                        value={pricingCompPrice}
-                        onChange={(e) => setPricingCompPrice(e.target.value)}
-                        autoFocus
-                      />
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "12px",
-                        justifyContent: "flex-end",
-                      }}
-                    >
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
                       <button
                         className={styles.editBtnGhost}
-                        onClick={() => {
-                          setIsPricingModalOpen(false);
-                          setPricingCompId(null);
-                          setPricingCompPrice("");
-                        }}
-                        style={{
-                          padding: "8px 20px",
-                          borderRadius: "8px",
-                          border: "1px solid #e2e8f0",
-                        }}
+                        style={{ padding: "8px 20px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                        onClick={() => setIsPricingModalOpen(false)}
                       >
                         Cancel
                       </button>
                       <button
                         className={styles.addNewBtn}
+                        disabled={pricingMutation.isPending}
                         onClick={() => {
-                          if (!pricingCompPrice) {
-                            toast.error("Please enter a price.");
-                            return;
-                          }
-                          const payload = buildPricingPayload(
-                            pricingCompId,
-                            pricingCompPrice,
-                            null,
-                          );
+                          const payload = buildBulkPricingPayload(bulkPrices);
                           pricingMutation.mutate(payload);
                         }}
-                        disabled={pricingMutation.isPending}
                       >
-                        {pricingMutation.isPending ? (
-                          <Loader2 className="gx-spin" size={16} />
-                        ) : (
-                          <>
-                            <Check size={16} /> Save Price
-                          </>
-                        )}
+                        {pricingMutation.isPending ? <Loader2 className="gx-spin" size={16} /> : <><Check size={16} /> Save All Prices</>}
                       </button>
                     </div>
+                  </>
+                ) : (
+                  <div style={{ textAlign: "center", color: "#94a3b8", padding: "24px 0" }}>
+                    Select a Tier and Location to set prices.
                   </div>
                 )}
               </div>
@@ -2498,8 +2563,9 @@ const ServiceDetail = () => {
                                 marginTop: "8px",
                               }}
                             >
-                              {(fetchedBundleItems[comp.componentId] || []).map(
-                                (item) => {
+                              {(fetchedBundleItems[comp.componentId] || [])
+                                .filter((item) => item.isActive !== false)
+                                .map((item) => {
                                   console.log("🔍 FETCHED BUNDLE ITEM:", item);
                                   const itemId = findId(item);
                                   const isItemSelected = (

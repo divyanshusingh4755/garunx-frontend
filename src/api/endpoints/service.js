@@ -19,7 +19,9 @@ export const API_ENDPOINTS = {
   ADD_TIERS_TO_SERVICE: (id) => `/service/${id}/tiers`,
   REMOVE_TIER_FROM_SERVICE: (id, tierId) => `/service/${id}/tiers/${tierId}`,
   BULK_SERVICE_COMPONENTS: "/service-component/bulk",
-  BULK_SERVICE_PRICING: "/service-pricing/bulk",
+  SERVICE_DIAGNOSTICS: (id) => `/service/${id}/diagnostics`,
   GET_SERVICE_COMPONENTS_BY_TIER: (serviceId, tierId) => `/service-component/${serviceId}/${tierId}`,
   SERVICE_FULL: (id) => `/service/${id}/full`,
+  BULK_SERVICE_PRICING: "/service-pricing/bulk",
+  SERVICE_PRICING_RESOLVE: "/service-pricing/resolve",
 };

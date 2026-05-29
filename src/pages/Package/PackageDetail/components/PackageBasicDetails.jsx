@@ -62,13 +62,6 @@ const PackageBasicDetails = ({ pkg }) => {
             onCancel={() => setEditingField(null)}
          />
          <EditableRow 
-            label="Slug" 
-            field="slug" 
-            value={pkg.slug} 
-            isEditing={false}
-            canEdit={false}
-         />
-         <EditableRow 
             label="Category" 
             field="categoryId" 
             value={pkg.categoryId || pkg.category || "Not Set"} 
@@ -98,7 +91,7 @@ const PackageBasicDetails = ({ pkg }) => {
          <EditableRow 
             label="Full Description" 
             field="fullDescription" 
-            value={pkg.fullDescription} 
+            value={pkg.fullDescription || pkg.fullDesc} 
             isEditing={editingField === "fullDescription"}
             editValue={editValue}
             setEditValue={setEditValue}
@@ -150,10 +143,10 @@ const PackageBasicDetails = ({ pkg }) => {
             className={styles.detailImageContainer}
             onClick={() => document.getElementById("pkgBannerInput").click()}
           >
-            {pkg.bannerImage ? (
+            {pkg.bannerImage || pkg.banner ? (
               <div className={styles.detailImageWrapper}>
                 <img 
-                  src={pkg.bannerImage} 
+                  src={pkg.bannerImage || pkg.banner} 
                   alt="Banner" 
                   className={styles.detailPreviewImg} 
                 />

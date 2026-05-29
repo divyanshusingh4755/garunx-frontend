@@ -68,14 +68,8 @@ export const removePackage = async (id) => {
 // 5. Fetch Single Package (Mocked or API if exists)
 export const fetchPackageDetail = async (id) => {
   try {
-    // If there's no single fetch, we get all and find
-    const res = await fetchPackages();
-    const all = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-    const found = all.find(p => {
-      const pId = findId(p._id) || findId(p.id) || findId(p);
-      return pId === id;
-    });
-    return found;
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_DETAIL(id));
+    return response.data?.data || response.data;
   } catch (error) {
     console.error("Fetch Package Detail Error:", error);
     throw error;
@@ -92,6 +86,32 @@ export const updatePackageStatus = async (id, isActive) => {
     return response.data;
   } catch (error) {
     toast.error(handleError(error, "Failed to update package status"), { id: tid });
+    throw error;
+  }
+};
+
+// 7. Add Locations to Package (POST /package/:id/locations)
+export const addPackageLocations = async (id, locations) => {
+  const tid = toast.loading("Adding locations...");
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.ADD_PACKAGE_LOCATIONS(id), { locations });
+    toast.success("Locations added successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to add locations"), { id: tid });
+    throw error;
+  }
+};
+
+// 8. Remove Location from Package (PATCH /package/:id - update full array)
+export const removePackageLocation = async (id, locations) => {
+  const tid = toast.loading("Removing location...");
+  try {
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_PACKAGE(id), { locations });
+    toast.success("Location removed!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove location"), { id: tid });
     throw error;
   }
 };

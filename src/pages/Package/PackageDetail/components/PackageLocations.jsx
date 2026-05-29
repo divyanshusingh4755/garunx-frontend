@@ -1,11 +1,10 @@
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { PlusCircle, Search, Trash2, Loader2, X } from "lucide-react";
+import { PlusCircle, Search, Trash2, Loader2, X, Check, CheckCircle2 } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchLocations } from "../../../../services/locationServices";
-// We'll import API functions when provided
-import { updatePackage } from "../../../../services/packageServices"; 
+import { addPackageLocations, removePackageLocation } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
 
@@ -19,6 +18,7 @@ const findId = (obj) => {
 const PackageLocations = ({ pkg }) => {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [locationSearch, setLocationSearch] = useState("");
   const [selectedLocIds, setSelectedLocIds] = useState([]);
 
   // Mock mapped locations for now from pkg.locations
@@ -32,11 +32,20 @@ const PackageLocations = ({ pkg }) => {
   const allLocationsList = useMemo(() => allLocationsRes?.data || allLocationsRes || [], [allLocationsRes]);
 
   const addLocationsMutation = useMutation({
-    mutationFn: async (locationNames) => {
-        // Will be replaced with proper API call
-        const currentLocs = pkg.locations?.map(l => typeof l === 'string' ? l : l.name) || [];
-        const newLocs = [...new Set([...currentLocs, ...locationNames])];
-        return updatePackage(pkg._id || pkg.id, { locations: newLocs });
+    mutationFn: async (locationIds) => {
+      // Build location objects from selected IDs
+      const locationObjects = locationIds.map(id => {
+        const loc = allLocationsList.find(l => findId(l) === id) || {};
+        return {
+          name: loc.name || loc.cityName || "",
+          locationId: id,
+          isActive: true,
+        };
+      });
+      // POST to /package/:id/locations
+      const pkgId = pkg._id || pkg.id;
+      console.log('POST /package/locations payload:', locationObjects);
+      return addPackageLocations(pkgId, locationObjects);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
@@ -47,11 +56,21 @@ const PackageLocations = ({ pkg }) => {
   });
 
   const removeLocationMutation = useMutation({
-    mutationFn: async (locName) => {
-        // Will be replaced with proper API call
-        const currentLocs = pkg.locations?.map(l => typeof l === 'string' ? l : l.name) || [];
-        const newLocs = currentLocs.filter(l => l !== locName);
-        return updatePackage(pkg._id || pkg.id, { locations: newLocs });
+    mutationFn: async (locId) => {
+      // Build updated array excluding removed location
+      const existing = pkg.locations || [];
+      const updated = existing
+        .filter(l => {
+          const id = typeof l === 'string' ? l : (l.locationId || l._id || l.id);
+          return id !== locId;
+        })
+        .map(l => ({
+          name: l.name || l.cityName || "",
+          locationId: l.locationId || l._id || l.id,
+          isActive: l.isActive !== undefined ? l.isActive : true,
+        }));
+      const pkgId = pkg._id || pkg.id;
+      return removePackageLocation(pkgId, updated);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
@@ -59,9 +78,9 @@ const PackageLocations = ({ pkg }) => {
     }
   });
 
-  const handleToggleLocSelection = (locName) => {
+  const handleToggleLocSelection = (locId) => {
     setSelectedLocIds((prev) =>
-      prev.includes(locName) ? prev.filter((i) => i !== locName) : [...prev, locName]
+      prev.includes(locId) ? prev.filter((i) => i !== locId) : [...prev, locId]
     );
   };
 
@@ -95,13 +114,13 @@ const PackageLocations = ({ pkg }) => {
             header: "Actions",
             key: "actions",
             render: (loc) => {
-              const locName = typeof loc === 'string' ? loc : loc.name;
+              const locId = findId(loc);
               return (
                 <button 
                   className={styles.deleteBtnTable}
                   onClick={() => {
                     if (window.confirm("Remove this location?")) {
-                      removeLocationMutation.mutate(locName);
+                      removeLocationMutation.mutate(locId);
                     }
                   }}
                 >
@@ -122,29 +141,64 @@ const PackageLocations = ({ pkg }) => {
             <div className={styles.selectionModalBody}>
               <div className={styles.searchBox}>
                 <Search size={18} color="#707eae" />
-                <input type="text" placeholder="Search locations..." />
+                <input type="text" placeholder="Search locations..." value={locationSearch} onChange={(e) => setLocationSearch(e.target.value)} className={styles.priceInput} />
               </div>
               <div className={styles.optionsListGrid}>
-                {allLocationsList.map((loc) => {
-                  const isSelected = selectedLocIds.includes(loc.name);
-                  const isAlreadyMapped = mappedLocations.some(ml => (typeof ml === 'string' ? ml : ml.name) === loc.name);
-                  if (isAlreadyMapped) return null;
+                {allLocationsList
+                  .filter((loc) =>
+                    (loc.name || loc.cityName || "")
+                      .toLowerCase()
+                      .includes(locationSearch.toLowerCase()),
+                  )
+                  .map((loc) => {
+                    const locId = findId(loc);
+                    const isAlreadyAdded = (
+                      (pkg.locations || [] )
+                    ).some(
+                      (l) =>
+                        findId(l) === locId || l.locationId === locId,
+                    );
+                    const isSelected = selectedLocIds.includes(locId);
 
-                  return (
-                    <div 
-                      key={findId(loc)}
-                      className={`${styles.optionCard} ${isSelected ? styles.optionCardSelected : ""}`}
-                      onClick={() => handleToggleLocSelection(loc.name)}
-                    >
-                      <span>{loc.name}</span>
-                    </div>
-                  );
-                })}
+                    return (
+                      <div
+                        key={locId}
+                        className={`${styles.selectionCard} ${isSelected ? styles.selectionCardActive : ""}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!isAlreadyAdded)
+                            handleToggleLocSelection(locId);
+                        }}
+                        style={{
+                          opacity: isAlreadyAdded ? 0.5 : 1,
+                          cursor: isAlreadyAdded ? "default" : "pointer",
+                          background: isSelected ? "#f0f9ff" : "transparent",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          marginBottom: "2px",
+                        }}
+                      >
+                        <span style={{ fontSize: "13px", color: isSelected ? "#1089cb" : "#1e293b", fontWeight: isSelected ? 600 : 400 }}>
+                          {loc.name || loc.cityName}
+                        </span>
+                        {isSelected ? (
+                          <Check size={14} color="#1089cb" />
+                        ) : (
+                          isAlreadyAdded && (
+                            <CheckCircle2 size={14} color="#05cd99" />
+                          )
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
               <div className={styles.modalFooterActions}>
-                <button className="gx-btn-neutral" onClick={() => setIsModalOpen(false)}>Cancel</button>
-                <button 
-                  className="gx-btn-primary" 
+                <button className={styles.backBtn} onClick={() => setIsModalOpen(false)}>
+                  Cancel
+                </button>
+                <button
+                  className={styles.addNewBtn}
                   onClick={handleAddLocations}
                   disabled={addLocationsMutation.isLoading || selectedLocIds.length === 0}
                 >

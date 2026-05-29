@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronDown } from "lucide-react";
 import styles from "./table.module.css";
 
-const Table = ({ columns, data = [], sortConfig, onSort, className }) => {
+const Table = ({ columns, data = [], sortConfig, onSort, className, loading = false }) => {
   return (
     <div className={`${styles.tableWrapper} ${className || ""}`}>
       <table className={styles.customTable}>
@@ -42,7 +42,16 @@ const Table = ({ columns, data = [], sortConfig, onSort, className }) => {
           </tr>
         </thead>
         <tbody>
-          {data && data.length > 0 ? (
+          {loading ? (
+            <tr>
+              <td colSpan={columns.length} className={styles.loadingCell}>
+                <div className={styles.loaderWrapper}>
+                  <div className={styles.spinner}></div>
+                  <span className={styles.loadingText}>Loading...</span>
+                </div>
+              </td>
+            </tr>
+          ) : data && data.length > 0 ? (
             data.map((row, i) => (
               <tr key={i}>
                 {columns.map((col, j) => (

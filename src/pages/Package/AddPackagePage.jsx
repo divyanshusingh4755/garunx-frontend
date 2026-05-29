@@ -1,13 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  ChevronRight,
-  Plus,
-  Loader2,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus, Loader2, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 // Services
@@ -30,13 +24,13 @@ const AddPackagePage = () => {
     categoryId: "",
     thumbnailImage: "",
     bannerImage: "",
-    isActive: true
+    isActive: true,
   });
 
   // --- Data Fetching ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["allCategoriesForPackageAdd"],
-    queryFn: () => fetchCategories({ type: "package", isActive: true }) // Adjust type if needed, or omit
+    queryFn: () => fetchCategories({ type: "service", isActive: true }),
   });
 
   const categories = useMemo(() => {
@@ -47,8 +41,10 @@ const AddPackagePage = () => {
       list = raw;
     } else if (raw?.data && Array.isArray(raw.data)) {
       list = raw.data;
-    } else if (typeof raw === 'object' && raw !== null) {
-      const possibleKeys = Object.keys(raw).filter(k => Array.isArray(raw[k]));
+    } else if (typeof raw === "object" && raw !== null) {
+      const possibleKeys = Object.keys(raw).filter((k) =>
+        Array.isArray(raw[k]),
+      );
       if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
     }
     return list;
@@ -62,7 +58,7 @@ const AddPackagePage = () => {
       const res = await uploadLocationImage(file);
       const url = res.url || res.data?.url || res.imageUrl;
       if (url) {
-        setPackageData(prev => ({ ...prev, [type]: url }));
+        setPackageData((prev) => ({ ...prev, [type]: url }));
       } else {
         toast.error("Failed to get image URL from server");
       }
@@ -75,7 +71,8 @@ const AddPackagePage = () => {
   const findId = (obj) => {
     if (!obj) return null;
     if (typeof obj === "string") return obj;
-    const val = obj._id || obj.id || (obj.data && (obj.data._id || obj.data.id)) || obj;
+    const val =
+      obj._id || obj.id || (obj.data && (obj.data._id || obj.data.id)) || obj;
     if (typeof val === "object" && val?.$oid) return val.$oid;
     return val;
   };
@@ -89,7 +86,9 @@ const AddPackagePage = () => {
       !packageData.thumbnailImage ||
       !packageData.bannerImage
     ) {
-      return toast.error("Please fill all required fields (Name, Category, Thumbnail, Banner, Short Description)");
+      return toast.error(
+        "Please fill all required fields (Name, Category, Thumbnail, Banner, Short Description)",
+      );
     }
 
     setIsSubmitting(true);
@@ -101,9 +100,11 @@ const AddPackagePage = () => {
         tiers: [], // Base package doesn't have tiers mapped initially
       });
       const id = findId(res);
-      
+
       if (id) {
-        toast.success("Package created! Now add services, locations and pricing.");
+        toast.success(
+          "Package created! Now add services, locations and pricing.",
+        );
         navigate(`/packages/${id}`);
       } else {
         navigate("/manage-package");
@@ -118,12 +119,17 @@ const AddPackagePage = () => {
   return (
     <div className={styles.pageContainer}>
       <div className={styles.header}>
-        <button onClick={() => navigate("/manage-package")} className={styles.backBtn}>
+        <button
+          onClick={() => navigate("/manage-package")}
+          className={styles.backBtn}
+        >
           <ArrowLeft size={20} />
         </button>
         <div>
           <h1 className={styles.title}>Create New Package</h1>
-          <p className={styles.subtitle}>Fill in the basic details to launch your package</p>
+          <p className={styles.subtitle}>
+            Fill in the basic details to launch your package
+          </p>
         </div>
       </div>
 
@@ -132,29 +138,33 @@ const AddPackagePage = () => {
           <div className={styles.sectionHeader}>
             <h3>PACKAGE BASICS</h3>
           </div>
-          
+
           <div className="gx-input-grid">
             <div className="gx-input-group">
               <label className="gx-label">PACKAGE NAME *</label>
-              <input 
-                type="text" 
-                className="gx-input" 
-                placeholder="e.g. Premium Package" 
-                value={packageData.name} 
-                onChange={(e) => setPackageData({ ...packageData, name: e.target.value })} 
+              <input
+                type="text"
+                className="gx-input"
+                placeholder="e.g. Premium Package"
+                value={packageData.name}
+                onChange={(e) =>
+                  setPackageData({ ...packageData, name: e.target.value })
+                }
                 required
               />
             </div>
             <div className="gx-input-group">
               <label className="gx-label">CATEGORY *</label>
-              <select 
-                className="gx-select" 
-                value={packageData.categoryId} 
-                onChange={(e) => setPackageData({ ...packageData, categoryId: e.target.value })}
+              <select
+                className="gx-select"
+                value={packageData.categoryId}
+                onChange={(e) =>
+                  setPackageData({ ...packageData, categoryId: e.target.value })
+                }
                 required
               >
                 <option value="">Select Category</option>
-                {categories.map(cat => (
+                {categories.map((cat) => (
                   <option key={cat._id} value={cat._id}>
                     {cat.label || cat.name}
                   </option>
@@ -170,7 +180,12 @@ const AddPackagePage = () => {
               className="gx-input"
               placeholder="Brief summary for list view..."
               value={packageData.shortDescription}
-              onChange={(e) => setPackageData({ ...packageData, shortDescription: e.target.value })}
+              onChange={(e) =>
+                setPackageData({
+                  ...packageData,
+                  shortDescription: e.target.value,
+                })
+              }
               required
             />
           </div>
@@ -179,7 +194,9 @@ const AddPackagePage = () => {
             <label className="gx-label">FULL DESCRIPTION</label>
             <RichTextEditor
               value={packageData.fullDescription}
-              onChange={(html) => setPackageData({ ...packageData, fullDescription: html })}
+              onChange={(html) =>
+                setPackageData({ ...packageData, fullDescription: html })
+              }
               placeholder="Detailed package explanation..."
             />
           </div>
@@ -190,13 +207,30 @@ const AddPackagePage = () => {
               <div className={styles.uploadContainer}>
                 <label className={styles.uploadStrip}>
                   <Plus size={20} />
-                  <span>{packageData.thumbnailImage ? "Change Thumbnail" : "Upload Thumbnail"}</span>
-                  <input type="file" hidden onChange={(e) => handleImageUpload(e, "thumbnailImage")} />
+                  <span>
+                    {packageData.thumbnailImage
+                      ? "Change Thumbnail"
+                      : "Upload Thumbnail"}
+                  </span>
+                  <input
+                    type="file"
+                    hidden
+                    onChange={(e) => handleImageUpload(e, "thumbnailImage")}
+                  />
                 </label>
                 {packageData.thumbnailImage && (
                   <div className={styles.previewBox}>
-                    <img src={packageData.thumbnailImage} alt="Thumbnail Preview" />
-                    <button type="button" className={styles.removeImg} onClick={() => setPackageData({ ...packageData, thumbnailImage: "" })}>
+                    <img
+                      src={packageData.thumbnailImage}
+                      alt="Thumbnail Preview"
+                    />
+                    <button
+                      type="button"
+                      className={styles.removeImg}
+                      onClick={() =>
+                        setPackageData({ ...packageData, thumbnailImage: "" })
+                      }
+                    >
                       <X size={12} />
                     </button>
                   </div>
@@ -209,13 +243,27 @@ const AddPackagePage = () => {
               <div className={styles.uploadContainer}>
                 <label className={styles.uploadStrip}>
                   <Plus size={20} />
-                  <span>{packageData.bannerImage ? "Change Banner" : "Upload Banner"}</span>
-                  <input type="file" hidden onChange={(e) => handleImageUpload(e, "bannerImage")} />
+                  <span>
+                    {packageData.bannerImage
+                      ? "Change Banner"
+                      : "Upload Banner"}
+                  </span>
+                  <input
+                    type="file"
+                    hidden
+                    onChange={(e) => handleImageUpload(e, "bannerImage")}
+                  />
                 </label>
                 {packageData.bannerImage && (
                   <div className={styles.previewBox}>
                     <img src={packageData.bannerImage} alt="Banner Preview" />
-                    <button type="button" className={styles.removeImg} onClick={() => setPackageData({ ...packageData, bannerImage: "" })}>
+                    <button
+                      type="button"
+                      className={styles.removeImg}
+                      onClick={() =>
+                        setPackageData({ ...packageData, bannerImage: "" })
+                      }
+                    >
                       <X size={12} />
                     </button>
                   </div>
@@ -225,8 +273,18 @@ const AddPackagePage = () => {
           </div>
 
           <div className={styles.footerActions}>
-            <button type="button" className="gx-btn-neutral" onClick={() => navigate("/manage-package")}>Cancel</button>
-            <button type="submit" className="gx-btn-primary" disabled={isSubmitting}>
+            <button
+              type="button"
+              className="gx-btn-neutral"
+              onClick={() => navigate("/manage-package")}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="gx-btn-primary"
+              disabled={isSubmitting}
+            >
               {isSubmitting ? (
                 <>
                   <Loader2 className="gx-spin" size={18} /> Saving...

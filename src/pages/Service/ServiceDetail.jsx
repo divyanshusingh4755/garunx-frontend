@@ -150,9 +150,12 @@ const ServiceDetail = () => {
   // Bundle Items for Mapping
   const [fetchedBundleItems, setFetchedBundleItems] = useState({}); // { componentId: [items] }
 
-  const [isLocPricingDropdownOpen, setIsLocPricingDropdownOpen] =
-    useState(false);
+  const [isLocPricingDropdownOpen, setIsLocPricingDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
+  
+  const [isTierDropdownOpen, setIsTierDropdownOpen] = useState(false);
+  const tierDropdownRef = useRef(null);
+  const [tierSearch, setTierSearch] = useState("");
 
   // Search/Filters
   const [locationSearch, setLocationSearch] = useState("");
@@ -194,6 +197,7 @@ const ServiceDetail = () => {
   const {
     data: service,
     isLoading,
+    isFetching: isFetchingService,
     isError,
   } = useQuery({
     queryKey: ["serviceDetail", id, selectedLocationName],
@@ -203,7 +207,7 @@ const ServiceDetail = () => {
   const serviceData = useMemo(() => service?.data || service || {}, [service]);
 
   // --- 📡 FETCH FULL PRICING DATA ---
-  const { data: fullPricingRes } = useQuery({
+  const { data: fullPricingRes, isFetching: isFetchingFullPricing } = useQuery({
     queryKey: ["serviceFullPricing", id],
     queryFn: () => fetchServiceFullPricing(id),
     enabled: !!id && activeTab === "Component Pricing",
@@ -214,7 +218,7 @@ const ServiceDetail = () => {
   );
 
   // --- 📡 FETCH SUBSERVICES SEPARATELY ---
-  const { data: subservicesRes } = useQuery({
+  const { data: subservicesRes, isFetching: isFetchingSubservices } = useQuery({
     queryKey: ["subservices", id],
     queryFn: () => fetchSubservices({ serviceId: id }),
     enabled: !!id && activeTab === "Sub Service",
@@ -243,6 +247,9 @@ const ServiceDetail = () => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsLocPricingDropdownOpen(false);
       }
+      if (tierDropdownRef.current && !tierDropdownRef.current.contains(event.target)) {
+        setIsTierDropdownOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -250,7 +257,7 @@ const ServiceDetail = () => {
 
   const {
     data: allMappingsRes,
-    isLoading: isLoadingAllMappings,
+    isFetching: isFetchingAllMappings,
     refetch: refetchMappings,
   } = useQuery({
     queryKey: [
@@ -976,12 +983,17 @@ const ServiceDetail = () => {
                 <h3 className={styles.subSectionTitle}>Locations</h3>
                 <button
                   className={styles.addNewBtn}
-                  onClick={() => setIsLocationModalOpen(true)}
+                  onClick={() => {
+                    const currentLocIds = (serviceData.locations || []).map(l => findId(l) || l.locationId);
+                    setSelectedLocIds(currentLocIds);
+                    setIsLocationModalOpen(true);
+                  }}
                 >
-                  <PlusCircle size={16} /> Add Location
+                  <PlusCircle size={16} /> Manage Locations
                 </button>
               </div>
               <Table
+                loading={isFetchingService}
                 columns={[
                   {
                     header: "Location Name",
@@ -1006,7 +1018,11 @@ const ServiceDetail = () => {
                         <button
                           className={styles.editBtnGhost}
                           title="Edit"
-                          onClick={() => setIsLocationModalOpen(true)}
+                          onClick={() => {
+                            const currentLocIds = (serviceData.locations || []).map(l => findId(l) || l.locationId);
+                            setSelectedLocIds(currentLocIds);
+                            setIsLocationModalOpen(true);
+                          }}
                         >
                           <Pencil size={16} color="#1089cb" />
                         </button>
@@ -1038,12 +1054,17 @@ const ServiceDetail = () => {
                 <h3 className={styles.subSectionTitle}>Service Tiers</h3>
                 <button
                   className={styles.addNewBtn}
-                  onClick={() => setIsTierModalOpen(true)}
+                  onClick={() => {
+                    const currentTierIds = (serviceData.tiers || []).map(t => findId(t) || t.tierId);
+                    setSelectedTierIds(currentTierIds);
+                    setIsTierModalOpen(true);
+                  }}
                 >
-                  <PlusCircle size={16} /> Add Tier
+                  <PlusCircle size={16} /> Manage Tiers
                 </button>
               </div>
               <Table
+                loading={isFetchingService}
                 columns={[
                   {
                     header: "Tier Name",
@@ -1076,7 +1097,11 @@ const ServiceDetail = () => {
                         <button
                           className={styles.editBtnGhost}
                           title="Edit"
-                          onClick={() => setIsTierModalOpen(true)}
+                          onClick={() => {
+                            const currentTierIds = (serviceData.tiers || []).map(t => findId(t) || t.tierId);
+                            setSelectedTierIds(currentTierIds);
+                            setIsTierModalOpen(true);
+                          }}
                         >
                           <Pencil size={16} color="#1089cb" />
                         </button>
@@ -1114,6 +1139,7 @@ const ServiceDetail = () => {
                 </button>
               </div>
               <Table
+                loading={isFetchingSubservices}
                 columns={[
                   { header: "Name", key: "name", render: (ss) => ss.name },
                   {
@@ -1221,14 +1247,32 @@ const ServiceDetail = () => {
               </div>
 
               <Table
-                loading={isLoadingAllMappings}
+                loading={isFetchingAllMappings}
                 columns={[
                   {
                     header: "Tier",
                     key: "tierName",
                     render: (c) => c.tierName,
                   },
-                  { header: "Component", key: "name", render: (c) => c.name },
+                  {
+                    header: "Component",
+                    key: "name",
+                    render: (c) => (
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span style={{ fontWeight: 600, color: "#1e293b" }}>{c.name}</span>
+                        {c.isRequired && (
+                          <span style={{ fontSize: "10px", color: "#ef4444", background: "#fef2f2", padding: "2px 6px", borderRadius: "4px", border: "1px solid #fecaca" }}>
+                            Required
+                          </span>
+                        )}
+                        {c.isBundledProduct && (
+                          <span style={{ fontSize: "10px", color: "#8b5cf6", background: "#f3e8ff", padding: "2px 6px", borderRadius: "4px", border: "1px solid #ddd6fe" }}>
+                            Bundled Product
+                          </span>
+                        )}
+                      </div>
+                    )
+                  },
                   // {
                   //   header: "Mapped Items",
                   //   key: "items",
@@ -1249,6 +1293,7 @@ const ServiceDetail = () => {
                       <div style={{ display: "flex", gap: "8px" }}>
                         <button
                           className={styles.editBtnGhost}
+                          title="Edit Mapping"
                           onClick={async () => {
                             const tId = resolveTierId(c.tierId, allTiersList);
                             setServiceCompTierIds([tId]);
@@ -1276,6 +1321,40 @@ const ServiceDetail = () => {
                           }}
                         >
                           <Pencil size={16} color="#1089cb" />
+                        </button>
+                        <button
+                          className={styles.deleteBtnTable}
+                          title="Remove Mapping"
+                          onClick={async () => {
+                            if (!window.confirm("Remove this component from the tier?")) return;
+                            const tId = resolveTierId(c.tierId, allTiersList);
+                            try {
+                              const existing = await fetchServiceComponentsByTier(id, tId);
+                              const filtered = existing.filter(e => findId(e.componentId) !== findId(c.componentId));
+                              
+                              const payload = {
+                                serviceId: id,
+                                tierId: tId,
+                                components: filtered.map(e => {
+                                  const compPayload = {
+                                    componentId: findId(e.componentId),
+                                    name: e.name,
+                                    isRequired: e.isRequired
+                                  };
+                                  if (e.isBundledProduct || (e.items && e.items.length > 0)) {
+                                    compPayload.items = (e.items || []).map(it => findId(it));
+                                  }
+                                  return compPayload;
+                                })
+                              };
+                              
+                              bulkComponentMutation.mutate(payload);
+                            } catch (err) {
+                              toast.error("Failed to remove component");
+                            }
+                          }}
+                        >
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     ),
@@ -1553,31 +1632,29 @@ const ServiceDetail = () => {
               {/* Pricing Table - read-only display */}
               {selectedPricingTierId && selectedPricingLocIds.length > 0 ? (
                 <Table
-                  loading={isLoadingAllMappings}
+                  loading={isFetchingFullPricing}
                   columns={[
                     {
                       header: "Component",
                       key: "name",
                       render: (sc) => (
-                        <div>
-                          <div style={{ fontWeight: 600, color: "#1e293b" }}>{sc.name}</div>
-                          <div style={{ display: "flex", gap: "6px", marginTop: "2px", flexWrap: "wrap" }}>
-                            {sc.isRequired && (
-                              <span style={{ fontSize: "9px", color: "#ef4444", background: "#fef2f2", padding: "1px 5px", borderRadius: "3px" }}>
-                                Required
-                              </span>
-                            )}
-                            {(sc.items || []).slice(0, 3).map((it) => (
-                              <span key={findId(it)} className={styles.itemTag}>
-                                {it.name || it.label || "Item"}
-                              </span>
-                            ))}
-                            {(sc.items || []).length > 3 && (
-                              <span style={{ fontSize: "10px", color: "#94a3b8" }}>
-                                +{(sc.items || []).length - 3} more
-                              </span>
-                            )}
-                          </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <span style={{ fontWeight: 600, color: "#1e293b" }}>{sc.name}</span>
+                          {sc.isRequired && (
+                            <span style={{ fontSize: "9px", color: "#ef4444", background: "#fef2f2", padding: "1px 5px", borderRadius: "3px" }}>
+                              Required
+                            </span>
+                          )}
+                          {(sc.items || []).slice(0, 3).map((it) => (
+                            <span key={findId(it)} className={styles.itemTag}>
+                              {it.name || it.label || "Item"}
+                            </span>
+                          ))}
+                          {(sc.items || []).length > 3 && (
+                            <span style={{ fontSize: "10px", color: "#94a3b8" }}>
+                              +{(sc.items || []).length - 3} more
+                            </span>
+                          )}
                         </div>
                       ),
                     },
@@ -1889,12 +1966,6 @@ const ServiceDetail = () => {
                           )
                           .map((loc) => {
                             const locId = findId(loc);
-                            const isAlreadyAdded = (
-                              serviceData.locations || []
-                            ).some(
-                              (l) =>
-                                findId(l) === locId || l.locationId === locId,
-                            );
                             const isSelected = selectedLocIds.includes(locId);
 
                             return (
@@ -1902,15 +1973,12 @@ const ServiceDetail = () => {
                                 key={locId}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (!isAlreadyAdded)
-                                    handleToggleLocSelection(locId);
+                                  handleToggleLocSelection(locId);
                                 }}
                                 style={{
                                   padding: "10px 12px",
                                   borderRadius: "6px",
-                                  cursor: isAlreadyAdded
-                                    ? "default"
-                                    : "pointer",
+                                  cursor: "pointer",
                                   background: isSelected
                                     ? "#f0f9ff"
                                     : "transparent",
@@ -1918,7 +1986,6 @@ const ServiceDetail = () => {
                                   justifyContent: "space-between",
                                   alignItems: "center",
                                   marginBottom: "2px",
-                                  opacity: isAlreadyAdded ? 0.5 : 1,
                                 }}
                               >
                                 <span
@@ -1930,12 +1997,8 @@ const ServiceDetail = () => {
                                 >
                                   {loc.name || loc.cityName}
                                 </span>
-                                {isSelected ? (
+                                {isSelected && (
                                   <Check size={14} color="#1089cb" />
-                                ) : (
-                                  isAlreadyAdded && (
-                                    <CheckCircle2 size={14} color="#05cd99" />
-                                  )
                                 )}
                               </div>
                             );
@@ -2020,14 +2083,6 @@ const ServiceDetail = () => {
                       minWidth: "120px",
                     }}
                     onClick={() => {
-                      // Merge existing locations with newly selected ones
-                      const existingLocObjects = (
-                        serviceData.locations || []
-                      ).map((l) => ({
-                        locationId: findId(l),
-                        name: l?.name || l?.cityName || "Location",
-                        isActive: true,
-                      }));
                       const newLocObjects = selectedLocIds.map((locId) => {
                         const loc = allLocationsList.find(
                           (l) => findId(l) === locId,
@@ -2038,16 +2093,7 @@ const ServiceDetail = () => {
                           isActive: true,
                         };
                       });
-                      const mergedLocations = [
-                        ...existingLocObjects,
-                        ...newLocObjects.filter(
-                          (nl) =>
-                            !existingLocObjects.some(
-                              (el) => el.locationId === nl.locationId,
-                            ),
-                        ),
-                      ];
-                      addLocationsMutation.mutate(mergedLocations);
+                      addLocationsMutation.mutate(newLocObjects);
                       setIsLocPricingDropdownOpen(false);
                     }}
                     disabled={
@@ -2073,104 +2119,233 @@ const ServiceDetail = () => {
               onClose={() => setIsTierModalOpen(false)}
               title="Select Tiers"
             >
-              <div className={styles.modalContent}>
-                {/* Search Box */}
-                <div
-                  className={styles.searchWrapper}
-                  style={{ marginBottom: "20px" }}
+              <div
+                className={styles.modalContent}
+                style={{ padding: "20px", position: "relative" }}
+              >
+                <label
+                  className={styles.fieldLabel}
+                  style={{ marginBottom: "10px", display: "block" }}
                 >
-                  <div style={{ position: "relative" }}>
-                    <Search
+                  Select tiers to add
+                </label>
+
+                <div
+                  ref={tierDropdownRef}
+                  style={{ position: "relative", marginBottom: "20px" }}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsTierDropdownOpen(!isTierDropdownOpen)
+                    }
+                    className={styles.priceInput}
+                    style={{
+                      width: "100%",
+                      textAlign: "left",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      cursor: "pointer",
+                      background: "#fff",
+                      padding: "12px 15px",
+                      borderRadius: "10px",
+                      border: "1px solid #e2e8f0",
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: selectedTierIds.length ? "#1b2559" : "#a3aed0",
+                      }}
+                    >
+                      {selectedTierIds.length
+                        ? `${selectedTierIds.length} Tiers Selected`
+                        : "Select Tier..."}
+                    </span>
+                    <ChevronRight
                       size={18}
                       style={{
-                        position: "absolute",
-                        left: "12px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "#a3aed0",
+                        transform: isTierDropdownOpen
+                          ? "rotate(90deg)"
+                          : "none",
+                        transition: "transform 0.2s",
                       }}
                     />
-                    <input
-                      type="text"
-                      placeholder="Search tiers..."
-                      className={styles.priceInput}
+                  </button>
+
+                  {isTierDropdownOpen && (
+                    <div
                       style={{
-                        paddingLeft: "40px",
-                        width: "100%",
-                        borderRadius: "10px",
+                        position: "absolute",
+                        top: "100%",
+                        left: 0,
+                        right: 0,
+                        zIndex: 1000,
+                        background: "#fff",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "12px",
+                        boxShadow: "0 15px 35px rgba(0,0,0,0.15)",
+                        marginTop: "5px",
+                        padding: "10px",
                       }}
-                      value={componentSearch} // Reusing componentSearch or adding tierSearch
-                      onChange={(e) => setComponentSearch(e.target.value)}
-                    />
-                  </div>
+                    >
+                      <div
+                        style={{ position: "relative", marginBottom: "10px" }}
+                      >
+                        <Search
+                          size={16}
+                          style={{
+                            position: "absolute",
+                            left: "10px",
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            color: "#a3aed0",
+                          }}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Search tiers..."
+                          style={{
+                            width: "100%",
+                            padding: "8px 10px 8px 35px",
+                            borderRadius: "8px",
+                            border: "1px solid #f1f5f9",
+                            outline: "none",
+                          }}
+                          value={tierSearch}
+                          onChange={(e) => setTierSearch(e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </div>
+
+                      <div style={{ maxHeight: "200px", overflowY: "auto" }}>
+                        {allTiersList
+                          .filter((tier) =>
+                            (tier.name || tier.tierName || "")
+                              .toLowerCase()
+                              .includes(tierSearch.toLowerCase()),
+                          )
+                          .map((tier) => {
+                            const tierId = findId(tier);
+                            const isSelected = selectedTierIds.includes(tierId);
+
+                            return (
+                              <div
+                                key={tierId}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleTierSelection(tierId);
+                                }}
+                                style={{
+                                  padding: "10px 12px",
+                                  borderRadius: "6px",
+                                  cursor: "pointer",
+                                  background: isSelected
+                                    ? "#f0f9ff"
+                                    : "transparent",
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  marginBottom: "2px",
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontSize: "13px",
+                                    color: isSelected ? "#1089cb" : "#1e293b",
+                                    fontWeight: isSelected ? 600 : 400,
+                                  }}
+                                >
+                                  {tier.name || tier.tierName}
+                                </span>
+                                {isSelected && (
+                                  <Check size={14} color="#1089cb" />
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <div className={styles.selectionGrid}>
-                  {allTiersList
-                    .filter((tier) =>
-                      (tier.name || tier.tierName || "")
-                        .toLowerCase()
-                        .includes(componentSearch.toLowerCase()),
-                    )
-                    .map((tier) => {
-                      const tierId = findId(tier);
-                      const isAlreadyAdded = (serviceData.tiers || []).some(
-                        (t) => findId(t) === tierId || t.tierId === tierId,
+                {selectedTierIds.length > 0 && (
+                  <div
+                    style={{
+                      marginBottom: "20px",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: "8px",
+                    }}
+                  >
+                    {selectedTierIds.map((tId) => {
+                      const tier = allTiersList.find(
+                        (t) => findId(t) === tId,
                       );
-
                       return (
                         <div
-                          key={tierId}
-                          className={`${styles.selectionCard} ${selectedTierIds.includes(tierId) ? styles.selectionCardActive : ""}`}
-                          onClick={() =>
-                            !isAlreadyAdded && handleToggleTierSelection(tierId)
-                          }
+                          key={tId}
                           style={{
-                            opacity: isAlreadyAdded ? 0.5 : 1,
-                            cursor: isAlreadyAdded ? "default" : "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            background: "#f1f5f9",
+                            padding: "4px 12px",
+                            borderRadius: "20px",
+                            fontSize: "12px",
+                            border: "1px solid #e2e8f0",
                           }}
                         >
-                          <input
-                            type="checkbox"
-                            className={styles.checkbox}
-                            checked={
-                              selectedTierIds.includes(tierId) || isAlreadyAdded
-                            }
-                            disabled={isAlreadyAdded}
-                            readOnly
-                          />
-                          <span className={styles.itemLabel}>
-                            {tier.name || tier.tierName}
+                          <span style={{ color: "#1e293b", fontWeight: 500 }}>
+                            {tier?.name || tier?.tierName}
                           </span>
-                          {isAlreadyAdded && (
-                            <CheckCircle2 size={16} color="#05cd99" />
-                          )}
+                          <X
+                            size={14}
+                            style={{ cursor: "pointer", color: "#64748b" }}
+                            onClick={() => handleToggleTierSelection(tId)}
+                          />
                         </div>
                       );
                     })}
-                </div>
+                  </div>
+                )}
 
-                <div className={styles.modalFooter}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    gap: "12px",
+                    borderTop: "1px solid #f1f5f9",
+                    paddingTop: "15px",
+                  }}
+                >
                   <button
                     className={styles.backBtn}
-                    onClick={() => setIsTierModalOpen(false)}
+                    style={{
+                      padding: "10px 30px",
+                      borderRadius: "10px",
+                      minWidth: "120px",
+                    }}
+                    onClick={() => {
+                      setIsTierModalOpen(false);
+                      setSelectedTierIds([]);
+                      setTierSearch("");
+                      setIsTierDropdownOpen(false);
+                    }}
                   >
                     Cancel
                   </button>
                   <button
                     className={styles.addNewBtn}
+                    style={{
+                      padding: "10px 30px",
+                      borderRadius: "10px",
+                      minWidth: "120px",
+                    }}
                     onClick={() => {
-                      // Merge existing tiers with newly selected ones
-                      const existingTierObjects = (serviceData.tiers || []).map(
-                        (t) => ({
-                          tierId: findId(t),
-                          name: t?.name || t?.tierName || "Tier",
-                          isActive: true,
-                        }),
-                      );
                       const newTierObjects = selectedTierIds.map((tId) => {
                         const tier = allTiersList.find(
-                          (at) => findId(at) === tId,
+                          (t) => findId(t) === tId,
                         );
                         return {
                           tierId: tId,
@@ -2178,25 +2353,17 @@ const ServiceDetail = () => {
                           isActive: true,
                         };
                       });
-                      const mergedTiers = [
-                        ...existingTierObjects,
-                        ...newTierObjects.filter(
-                          (nt) =>
-                            !existingTierObjects.some(
-                              (et) => et.tierId === nt.tierId,
-                            ),
-                        ),
-                      ];
-                      addTiersMutation.mutate(mergedTiers);
+                      addTiersMutation.mutate(newTierObjects);
+                      setIsTierDropdownOpen(false);
                     }}
                     disabled={
-                      selectedTierIds.length === 0 || addTiersMutation.isPending
+                      addTiersMutation.isPending
                     }
                   >
                     {addTiersMutation.isPending ? (
                       <Loader2 className="gx-spin" size={18} />
                     ) : (
-                      `Add Tiers`
+                      "Save Changes"
                     )}
                   </button>
                 </div>
@@ -2716,13 +2883,6 @@ const ServiceDetail = () => {
                             }
 
                             return componentPayload;
-                          })
-                          // Remove empty bundled components
-                          .filter((c) => {
-                            if (c.items !== undefined) {
-                              return c.items.length > 0;
-                            }
-                            return true;
                           }),
                       };
 

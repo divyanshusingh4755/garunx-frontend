@@ -19,6 +19,7 @@ const PackageTiers = ({ pkg }) => {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTierIds, setSelectedTierIds] = useState([]);
+  const [tierSearch, setTierSearch] = useState("");
 
   // Mock mapped tiers for now from pkg.tiers
   const mappedTiers = pkg.tiers || [];
@@ -134,30 +135,47 @@ const PackageTiers = ({ pkg }) => {
             <div className={styles.selectionModalBody}>
               <div className={styles.searchBox}>
                 <Search size={18} color="#707eae" />
-                <input type="text" placeholder="Search tiers..." />
+                <input type="text" placeholder="Search tiers..." value={tierSearch} onChange={(e) => setTierSearch(e.target.value)} className={styles.priceInput} />
               </div>
               <div className={styles.optionsListGrid}>
-                {allTiersList.map((tier) => {
-                  const tId = findId(tier);
-                  const isSelected = selectedTierIds.includes(tId);
-                  const isAlreadyMapped = mappedTiers.some(mt => mt.tierId === tId);
-                  if (isAlreadyMapped) return null;
-
-                  return (
-                    <div 
-                      key={tId}
-                      className={`${styles.optionCard} ${isSelected ? styles.optionCardSelected : ""}`}
-                      onClick={() => handleToggleTierSelection(tId)}
-                    >
-                      <span>{tier.name}</span>
-                    </div>
-                  );
-                })}
+                {allTiersList
+                  .filter((tier) =>
+                    (tier.name || tier.tierName || "")
+                      .toLowerCase()
+                      .includes(tierSearch.toLowerCase()))
+                  .map((tier) => {
+                    const tId = findId(tier);
+                    const isAlreadyMapped = mappedTiers.some(mt => mt.tierId === tId);
+                    if (isAlreadyMapped) return null;
+                    const isSelected = selectedTierIds.includes(tId);
+                    return (
+                      <div
+                        key={tId}
+                        className={`${styles.selectionCard} ${isSelected ? styles.selectionCardActive : ""}`}
+                        onClick={(e) => { e.stopPropagation(); handleToggleTierSelection(tId); }}
+                        style={{
+                          cursor: isSelected ? "default" : "pointer",
+                          background: isSelected ? "#f0f9ff" : "transparent",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          marginBottom: "2px",
+                        }}
+                      >
+                        <span style={{ fontSize: "13px", color: isSelected ? "#1089cb" : "#1e293b", fontWeight: isSelected ? 600 : 400 }}>
+                          {tier.name || tier.tierName}
+                        </span>
+                        {isSelected && <Check size={14} color="#1089cb" />}
+                      </div>
+                    );
+                  })}
               </div>
               <div className={styles.modalFooterActions}>
-                <button className="gx-btn-neutral" onClick={() => setIsModalOpen(false)}>Cancel</button>
+                <button className={styles.backBtn} onClick={() => setIsModalOpen(false)}>
+                  Cancel
+                </button>
                 <button 
-                  className="gx-btn-primary" 
+                  className={styles.addNewBtn} 
                   onClick={handleAddTiers}
                   disabled={addTiersMutation.isLoading || selectedTierIds.length === 0}
                 >

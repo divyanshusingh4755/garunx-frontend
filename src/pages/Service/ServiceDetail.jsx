@@ -145,6 +145,7 @@ const ServiceDetail = () => {
     useState(false);
   const [serviceCompTierIds, setServiceCompTierIds] = useState([]);
   const [tempComponents, setTempComponents] = useState([]); // [{ componentId, name, isRequired, items: [], selectedBundleItems: [] }]
+  const [existingServiceComponents, setExistingServiceComponents] = useState([]);
   const [selectedCompTierFilter, setSelectedCompTierFilter] = useState("");
 
   // Bundle Items for Mapping
@@ -1009,38 +1010,7 @@ const ServiceDetail = () => {
                         Active
                       </span>
                     ),
-                  },
-                  {
-                    header: "Actions",
-                    key: "actions",
-                    render: (loc) => (
-                      <div style={{ display: "flex", gap: "6px" }}>
-                        <button
-                          className={styles.editBtnGhost}
-                          title="Edit"
-                          onClick={() => {
-                            const currentLocIds = (serviceData.locations || []).map(l => findId(l) || l.locationId);
-                            setSelectedLocIds(currentLocIds);
-                            setIsLocationModalOpen(true);
-                          }}
-                        >
-                          <Pencil size={16} color="#1089cb" />
-                        </button>
-                        <button
-                          className={styles.deleteBtnTable}
-                          title="Remove"
-                          onClick={() => {
-                            const locId = findId(loc) || loc.locationId;
-                            if (locId && window.confirm("Remove this location?")) {
-                              removeLocationMutation.mutate(locId);
-                            }
-                          }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ),
-                  },
+                  }
                 ]}
                 data={serviceData.locations || []}
               />
@@ -1088,38 +1058,7 @@ const ServiceDetail = () => {
                         Active
                       </span>
                     ),
-                  },
-                  {
-                    header: "Actions",
-                    key: "actions",
-                    render: (t) => (
-                      <div style={{ display: "flex", gap: "6px" }}>
-                        <button
-                          className={styles.editBtnGhost}
-                          title="Edit"
-                          onClick={() => {
-                            const currentTierIds = (serviceData.tiers || []).map(t => findId(t) || t.tierId);
-                            setSelectedTierIds(currentTierIds);
-                            setIsTierModalOpen(true);
-                          }}
-                        >
-                          <Pencil size={16} color="#1089cb" />
-                        </button>
-                        <button
-                          className={styles.deleteBtnTable}
-                          title="Remove"
-                          onClick={() => {
-                            const tierId = findId(t) || t.tierId;
-                            if (tierId && window.confirm("Remove this tier?")) {
-                              removeTierMutation.mutate(tierId);
-                            }
-                          }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ),
-                  },
+                  }
                 ]}
                 data={serviceData.tiers || []}
               />
@@ -1238,6 +1177,7 @@ const ServiceDetail = () => {
                   className={styles.addNewBtn}
                   onClick={() => {
                     setTempComponents([]);
+                    setExistingServiceComponents([]);
                     setServiceCompTierIds([]);
                     setIsServiceComponentModalOpen(true);
                   }}
@@ -1301,19 +1241,30 @@ const ServiceDetail = () => {
                             try {
                               const existing =
                                 await fetchServiceComponentsByTier(id, tId);
-                              setTempComponents(
-                                existing.map((e) => ({
-                                  componentId: findId(e.componentId),
-                                  name: e.name,
-                                  isRequired: e.isRequired,
-                                  items: (e.items || []).map((it) =>
-                                    findId(it),
-                                  ),
-                                  selectedBundleItems: (e.items || []).map(
-                                    (it) => findId(it),
-                                  ),
-                                })),
-                              );
+                              const compIdToEdit = findId(c.componentId) || findId(c.component) || findId(c);
+
+                              setExistingServiceComponents(existing.filter(e => {
+                                const eId = findId(e.componentId) || findId(e.component) || findId(e);
+                                return String(eId) !== String(compIdToEdit);
+                              }));
+
+                              const editingComp = existing.find(e => {
+                                const eId = findId(e.componentId) || findId(e.component) || findId(e);
+                                return String(eId) === String(compIdToEdit);
+                              });
+
+                              if (editingComp) {
+                                setTempComponents([{
+                                  componentId: findId(editingComp.componentId) || findId(editingComp.component) || findId(editingComp),
+                                  name: editingComp.name,
+                                  isRequired: editingComp.isRequired,
+                                  items: (editingComp.items || []).map((it) => findId(it)),
+                                  selectedBundleItems: (editingComp.items || []).map((it) => findId(it)),
+                                }]);
+                              } else {
+                                setTempComponents([]);
+                              }
+
                               setIsServiceComponentModalOpen(true);
                             } catch (err) {
                               toast.error("Failed to load mapping data");
@@ -1330,7 +1281,11 @@ const ServiceDetail = () => {
                             const tId = resolveTierId(c.tierId, allTiersList);
                             try {
                               const existing = await fetchServiceComponentsByTier(id, tId);
-                              const filtered = existing.filter(e => findId(e.componentId) !== findId(c.componentId));
+                              const compIdToRemove = findId(c.componentId) || findId(c.component) || findId(c);
+                              const filtered = existing.filter(e => {
+                                const existingCompId = findId(e.componentId) || findId(e.component) || findId(e);
+                                return String(existingCompId) !== String(compIdToRemove);
+                              });
                               
                               const payload = {
                                 serviceId: id,
@@ -1859,7 +1814,7 @@ const ServiceDetail = () => {
             >
               <div
                 className={styles.modalContent}
-                style={{ padding: "20px", position: "relative" }}
+                style={{ padding: "0px", position: "relative" }}
               >
                 <label
                   className={styles.fieldLabel}
@@ -2121,7 +2076,7 @@ const ServiceDetail = () => {
             >
               <div
                 className={styles.modalContent}
-                style={{ padding: "20px", position: "relative" }}
+                style={{ padding: "0px", position: "relative" }}
               >
                 <label
                   className={styles.fieldLabel}
@@ -2478,36 +2433,22 @@ const ServiceDetail = () => {
                               id,
                               tId,
                             );
-                            if (existing && existing.length > 0) {
-                              setTempComponents(
-                                existing.map((e) => ({
-                                  componentId: findId(e.componentId),
-                                  name: e.name,
-                                  isRequired: e.isRequired,
-                                  items: (e.items || []).map((it) =>
-                                    findId(it),
-                                  ),
-                                  selectedBundleItems: (e.items || []).map(
-                                    (it) => findId(it),
-                                  ), // Since we merged them in payload, we restore them here
-                                })),
-                              );
-                            } else {
-                              setTempComponents([
-                                {
-                                  componentId: "",
-                                  name: "",
-                                  isRequired: true,
-                                  items: [],
-                                  selectedBundleItems: [],
-                                },
-                              ]);
-                            }
+                            setExistingServiceComponents(existing || []);
+                            setTempComponents([
+                              {
+                                componentId: "",
+                                name: "",
+                                isRequired: true,
+                                items: [],
+                                selectedBundleItems: [],
+                              },
+                            ]);
                           } catch (err) {
                             console.error(
                               "Failed to fetch existing mappings:",
                               err,
                             );
+                            setExistingServiceComponents([]);
                             setTempComponents([
                               {
                                 componentId: "",
@@ -2636,7 +2577,17 @@ const ServiceDetail = () => {
                             }}
                           >
                             <option value="">Choose...</option>
-                            {allComponents.map((c) => (
+                            {allComponents
+                              .filter((c) => {
+                                const cId = findId(c);
+                                if (existingServiceComponents.some(ec => {
+                                  const ecId = findId(ec.componentId) || findId(ec.component) || findId(ec);
+                                  return String(ecId) === String(cId);
+                                })) return false;
+                                if (tempComponents.some((tc, i) => i !== idx && String(tc.componentId) === String(cId))) return false;
+                                return true;
+                              })
+                              .map((c) => (
                               <option key={findId(c)} value={findId(c)}>
                                 {c.name}
                               </option>
@@ -2821,69 +2772,78 @@ const ServiceDetail = () => {
                         allTiersList,
                       );
 
+                      const existingPayloads = existingServiceComponents.map(e => {
+                        const compPayload = {
+                          componentId: String(findId(e.componentId) || findId(e.component) || findId(e)),
+                          name: String(e.name || "Component"),
+                          isRequired: Boolean(e.isRequired)
+                        };
+                        if (e.isBundledProduct || (e.items && e.items.length > 0)) {
+                          compPayload.items = (e.items || []).map(it => String(findId(it)));
+                        }
+                        return compPayload;
+                      });
+
+                      const newPayloads = validComponents.map((c) => {
+                        const isBundled = Boolean(
+                          allComponents.find((ac) => {
+                            const acId = ac?._id || ac?.id || ac;
+                            return String(acId) === String(c.componentId);
+                          })?.isBundled,
+                        );
+
+                        // Safely extract IDs from selected items
+                        const validItems = [];
+                        // We only use selectedBundleItems to avoid re-adding deselected items!
+                        const itemsToProcess =
+                          c.selectedBundleItems &&
+                          c.selectedBundleItems.length > 0
+                            ? c.selectedBundleItems
+                            : c.items || [];
+
+                        itemsToProcess.forEach((item) => {
+                          let id = item;
+                          if (item && typeof item === "object") {
+                            const findId = (item) => {
+                              if (!item) return item;
+                              if (typeof item === "object") {
+                                return (
+                                  item.productId?._id ||
+                                  item.productId ||
+                                  item.itemId?._id ||
+                                  item.itemId ||
+                                  item.componentItemId ||
+                                  item._id ||
+                                  item.id
+                                );
+                              }
+                              return item;
+                            };
+                            id = findId(item);
+                          }
+                          const idStr = String(id).trim();
+                          if (/^[0-9a-fA-F]{24}$/.test(idStr)) {
+                            validItems.push(idStr);
+                          }
+                        });
+
+                        const componentPayload = {
+                          componentId: String(c.componentId),
+                          name: String(c.name || "Component"),
+                          isRequired: Boolean(c.isRequired),
+                        };
+
+                        if (isBundled || validItems.length > 0) {
+                          componentPayload.items = [...new Set(validItems)];
+                        }
+
+                        return componentPayload;
+                      });
+
                       const finalBody = {
                         serviceId: id,
                         tierId: String(resolvedTierId),
-                        components: validComponents
-                          .map((c) => {
-                            const isBundled = Boolean(
-                              allComponents.find((ac) => {
-                                const acId = ac?._id || ac?.id || ac;
-                                return String(acId) === String(c.componentId);
-                              })?.isBundled,
-                            );
-
-                            // Safely extract IDs from selected items
-                            const validItems = [];
-                            // We only use selectedBundleItems to avoid re-adding deselected items!
-                            const itemsToProcess =
-                              c.selectedBundleItems &&
-                              c.selectedBundleItems.length > 0
-                                ? c.selectedBundleItems
-                                : c.items || [];
-
-                            itemsToProcess.forEach((item) => {
-                              // Item might be an object with _id, id, itemId, or just a string
-                              let id = item;
-                              if (item && typeof item === "object") {
-                                const findId = (item) => {
-                                  if (!item) return item;
-                                  if (typeof item === "object") {
-                                    // Prioritize the actual product/item ID over the mapping object's _id
-                                    return (
-                                      item.productId?._id ||
-                                      item.productId ||
-                                      item.itemId?._id ||
-                                      item.itemId ||
-                                      item.componentItemId ||
-                                      item._id ||
-                                      item.id
-                                    );
-                                  }
-                                  return item;
-                                };
-                                id = findId(item);
-                              }
-                              const idStr = String(id).trim();
-                              // Strictly validate MongoDB ObjectId (24 hex characters)
-                              if (/^[0-9a-fA-F]{24}$/.test(idStr)) {
-                                validItems.push(idStr);
-                              }
-                            });
-
-                            const componentPayload = {
-                              componentId: String(c.componentId),
-                              name: String(c.name || "Component"),
-                              isRequired: Boolean(c.isRequired),
-                            };
-
-                            // Attach items ONLY if it's bundled
-                            if (isBundled || validItems.length > 0) {
-                              componentPayload.items = [...new Set(validItems)];
-                            }
-
-                            return componentPayload;
-                          }),
+                        components: [...existingPayloads, ...newPayloads],
                       };
 
                       console.log(

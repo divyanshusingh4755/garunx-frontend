@@ -654,3 +654,33 @@
   /* Container for modal content body */
   padding: 0;
 }
+
+/* Modal content wrapper */
+.modalContent {
+  padding: 20px;
+  position: relative;
+}
+
+/* Cancel button inside modals (override nav backBtn) */
+.modalCancelBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 30px;
+  background: #f4f7fe;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  color: #707eae;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+  min-width: 120px;
+}
+
+.modalCancelBtn:hover {
+  background: #e0e5f2;
+  color: #1b2559;
+}
+

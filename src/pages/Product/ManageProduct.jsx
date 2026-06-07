@@ -17,9 +17,12 @@ import {
   Layers,
   Upload,
   UserCheck,
+  AlertTriangle,
+  CheckCircle,
 } from "lucide-react";
-import { fetchComponents, removeComponent, updateComponent, toggleComponentStatus } from "../../services/productServices";
+import { fetchComponents, removeComponent, updateComponent, toggleComponentStatus, updateProductStatusAPI } from "../../services/productServices";
 import { fetchCategories } from "../../services/categoryServices";
+import { fetchServices } from "../../services/serviceServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
@@ -30,6 +33,29 @@ import styles from "./manageProduct.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
 import { toast } from "react-hot-toast";
+
+const findId = (obj) => {
+  if (!obj) return null;
+  if (typeof obj === "string") return obj;
+  return obj._id || obj.id || obj.$oid || String(obj);
+};
+
+const resolveImpactName = (item, key, servicesMap = {}) => {
+  if (!item) return null;
+  
+  if (typeof item === 'string') {
+     if (/^[0-9a-fA-F]{24}$/.test(item)) {
+       return servicesMap[item] || null;
+     }
+     return item;
+  }
+  
+  let resolvedName = item.name || item.title || item.tierName || item.locationName || item.packageName || item.serviceName;
+  if (!resolvedName && item.serviceId) {
+    resolvedName = servicesMap[item.serviceId];
+  }
+  return resolvedName || null;
+};
 
 const MASTER_COLUMN_CONFIGS = {
   image: {
@@ -61,6 +87,10 @@ const ManageComponent = () => {
 
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
+  const [componentToDeactivate, setComponentToDeactivate] = useState(null);
+  const [diagnosisData, setDiagnosisData] = useState(null);
+  const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
@@ -161,6 +191,20 @@ const ManageComponent = () => {
     return map;
   }, [categoriesRes]);
 
+  const { data: servicesRes } = useQuery({
+    queryKey: ["allServicesForMapping"],
+    queryFn: () => fetchServices({}),
+  });
+
+  const servicesMap = useMemo(() => {
+    const list = Array.isArray(servicesRes) ? servicesRes : (servicesRes?.services || servicesRes?.data || []);
+    const map = {};
+    list.forEach(svc => {
+      map[svc._id || svc.id] = svc.name || svc.title || svc.serviceName;
+    });
+    return map;
+  }, [servicesRes]);
+
   const components = useMemo(() => {
     let list = [];
     if (Array.isArray(apiResponse)) {
@@ -199,14 +243,33 @@ const ManageComponent = () => {
   });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, currentStatus }) => {
-      const componentId = typeof id === "object" ? (id?.$oid || id?._id || id) : id;
-      return toggleComponentStatus(componentId, currentStatus);
-    },
+    mutationFn: ({ id, payload }) => updateProductStatusAPI(id, payload, false),
     onSuccess: () => {
       queryClient.invalidateQueries(["components"]);
+      setDiagnosisModalOpen(false);
     },
   });
+
+  const handleToggleStatus = async (row) => {
+    if (row.isActive !== false) {
+      // Deactivating -> Needs diagnosis first
+      try {
+        setIsCheckingDiagnosis(true);
+        const res = await updateProductStatusAPI(findId(row), { isActive: false, confirmed: false }, true);
+        setDiagnosisData(res.data || res);
+        setComponentToDeactivate(row);
+        setDiagnosisModalOpen(true);
+      } catch (err) {
+      } finally {
+        setIsCheckingDiagnosis(false);
+      }
+    } else {
+      // Activating -> direct confirmation
+      if (window.confirm("Are you sure you want to activate this component?")) {
+        statusMutation.mutate({ id: findId(row), payload: { isActive: true, confirmed: true } });
+      }
+    }
+  };
 
   // --- 3. Handlers ---
   const handleExport = () => {
@@ -295,14 +358,12 @@ const ManageComponent = () => {
           </button>
           <button
             className={usersStyles.deleteBtn}
-            onClick={() => {
-              const id = row._id?.$oid || row._id;
-              if (window.confirm(`Are you sure you want to ${row.isActive !== false ? 'deactivate' : 'activate'} this component?`)) {
-                statusMutation.mutate({ id, currentStatus: row.isActive !== false });
-              }
-            }}
+            onClick={() => handleToggleStatus(row)}
+            disabled={isCheckingDiagnosis && componentToDeactivate?._id === row._id}
           >
-            {row.isActive !== false ? (
+            {isCheckingDiagnosis && componentToDeactivate?._id === row._id ? (
+              <Loader2 size={20} className="gx-spin" />
+            ) : row.isActive !== false ? (
               <Trash2 size={20} color="#ee5d50" />
             ) : (
               <UserCheck size={20} color="#1089CB" />
@@ -521,6 +582,166 @@ const ManageComponent = () => {
           </div>
         )}
       </div>
+
+      {diagnosisModalOpen && componentToDeactivate && (
+        <Modal
+          isOpen={true}
+          onClose={() => setDiagnosisModalOpen(false)}
+          title="Deactivate Component Confirmation"
+        >
+          <div style={{ padding: "24px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", background: "#fef2f2", padding: "16px", borderRadius: "10px", border: "1px solid #fecaca" }}>
+              <div style={{ background: "#fee2e2", padding: "8px", borderRadius: "50%" }}>
+                <AlertTriangle size={24} color="#ef4444" />
+              </div>
+              <div>
+                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                  Warning: Action Required
+                </h3>
+                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                  Deactivating this component will affect other dependent records. Please review the impact below.
+                </p>
+              </div>
+            </div>
+            
+            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                Dependency Impact Analysis
+              </h4>
+              
+              {diagnosisData ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {Object.entries(diagnosisData)
+                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                    .map(([key, val]) => {
+                      const lowerKey = key.toLowerCase();
+                      if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
+                      
+                      let hasContent = false;
+                      if (Array.isArray(val)) {
+                         hasContent = val.map(item => resolveImpactName(item, key, servicesMap)).filter(Boolean).length > 0;
+                      } else if (typeof val === 'object' && val !== null) {
+                         const objEntries = Object.entries(val).filter(([subKey]) => {
+                           const lk = subKey.toLowerCase();
+                           return !lk.includes("count") && !lk.includes("pricing");
+                         });
+                         hasContent = objEntries.some(([subKey, subVal]) => {
+                           if (Array.isArray(subVal)) return subVal.map(item => resolveImpactName(item, subKey, servicesMap)).filter(Boolean).length > 0;
+                           return !!resolveImpactName(subVal, subKey, servicesMap);
+                         });
+                      }
+                      if (!hasContent) return null;
+
+                      return (
+                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                        {!Array.isArray(val) && typeof val !== 'object' && (
+                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                        )}
+                      </div>
+                      
+                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                           {Array.isArray(val) ? (
+                             val.map(item => resolveImpactName(item, key, servicesMap)).filter(Boolean).length > 0 ? (
+                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                 {[...new Set(val.map(item => resolveImpactName(item, key, servicesMap)).filter(Boolean))].map((resolved, i) => (
+                                   <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
+                                 ))}
+                               </ul>
+                             ) : (
+                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                             )
+                           ) : (
+                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                               {Object.entries(val).map(([subKey, subVal]) => {
+                                 const lk = subKey.toLowerCase();
+                                 if (lk.includes("count") || lk.includes("pricing")) return null;
+                                 
+                                 if (Array.isArray(subVal)) {
+                                   const resolvedArr = [...new Set(subVal.map(item => resolveImpactName(item, subKey, servicesMap)).filter(Boolean))];
+                                   if (resolvedArr.length === 0) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                          {resolvedArr.map((resolved, i) => (
+                                            <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
+                                          ))}
+                                        </ul>
+                                     </li>
+                                   );
+                                 } else {
+                                   const resolved = resolveImpactName(subVal, subKey, servicesMap);
+                                   if (!resolved) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <span style={{marginLeft: "8px"}}>{resolved}</span>
+                                     </li>
+                                   );
+                                 }
+                               }).filter(Boolean)}
+                               {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                             </ul>
+                           )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                 })}
+                  {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
+                    <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                      <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
+                      <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                  <Loader2 className="gx-spin" size={24} style={{ margin: "0 auto 10px" }} />
+                  <p>Loading impact data...</p>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+              <button
+                className={usersStyles.secondaryBtn}
+                onClick={() => setDiagnosisModalOpen(false)}
+                style={{ padding: "8px 24px" }}
+              >
+                Cancel
+              </button>
+              <button
+                className={usersStyles.addNewBtn}
+                style={{ 
+                  background: "#dc2626", 
+                  color: "white", 
+                  padding: "8px 24px",
+                  borderRadius: "6px",
+                  fontWeight: "500",
+                  transition: "background 0.2s",
+                  border: "none",
+                  outline: "none"
+                }}
+                onMouseOver={(e) => e.target.style.background = "#b91c1c"}
+                onMouseOut={(e) => e.target.style.background = "#dc2626"}
+                onClick={() => {
+                  statusMutation.mutate({
+                    id: findId(componentToDeactivate),
+                    payload: { isActive: false, confirmed: true }
+                  });
+                }}
+                disabled={statusMutation.isPending}
+              >
+                {statusMutation.isPending ? <Loader2 size={16} className="gx-spin" /> : "Deactivate"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {isModalOpen && (
         <Modal isOpen={isModalOpen} title={selectedComponent ? "Edit Component" : "Add New Component"} onClose={() => setIsModalOpen(false)}>

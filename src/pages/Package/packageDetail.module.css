@@ -267,21 +267,36 @@
 
 .tabNav {
   display: flex;
-  gap: 25px;
+  gap: 24px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tabNav span {
+  padding: 12px 8px;
+  cursor: pointer;
   font-size: 14px;
   font-weight: 400;
-  margin-top: 0px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid #f4f7fe;
+  color: #000000;
+  position: relative;
+  transition: all 0.2s;
+  white-space: nowrap;
 }
 
 .activeTab {
-  color: #000;
-  border-bottom: 1px solid #000;
-  padding-bottom: 10px;
-  font-weight: 400;
-  font-size: 14px;
-  cursor: pointer;
+  color: #000 !important;
+}
+
+.activeTab::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: #1089cb;
 }
 
 .miniSelect {

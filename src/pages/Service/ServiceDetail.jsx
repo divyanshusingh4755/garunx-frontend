@@ -172,6 +172,7 @@ const ServiceDetail = () => {
   const [selectedPricingCompIds, setSelectedPricingCompIds] = useState([]);
   const [pricingData, setPricingData] = useState([]);
   const [bulkPrices, setBulkPrices] = useState({});
+  const [isSavingBulkPrices, setIsSavingBulkPrices] = useState(false);
 
   // Single cell edit state
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
@@ -526,12 +527,14 @@ const ServiceDetail = () => {
 
   useEffect(() => {
     const newBulk = {};
-    if (selectedPricingTierId && selectedPricingLocIds.length > 0) {
+    if (selectedPricingLocIds.length > 0) {
       const locId = selectedPricingLocIds[0];
       allMappedComponents.forEach((sc) => {
         const scId = findId(sc.componentId) || findId(sc);
-        const existing = getPriceFromService(scId, selectedPricingTierId, locId);
-        newBulk[scId] = existing != null ? existing : "";
+        const actualTierId = findId(sc.tierId);
+        const existing = getPriceFromService(scId, actualTierId, locId);
+        const compositeKey = `${actualTierId}_${scId}`;
+        newBulk[compositeKey] = existing != null ? existing : "";
       });
     }
     setBulkPrices(newBulk);
@@ -586,9 +589,9 @@ const ServiceDetail = () => {
     };
   };
 
-  const buildBulkPricingPayload = (pricesMap) => {
+  const buildBulkPricingPayload = (pricesMap, targetTierId) => {
     const existingTierComps =
-      fullServiceData.components?.[selectedPricingTierId]?.components || [];
+      fullServiceData.components?.[targetTierId]?.components || [];
     const locCompMap = {};
 
     existingTierComps.forEach((comp) => {
@@ -600,9 +603,17 @@ const ServiceDetail = () => {
       });
     });
 
+    const validComponentIds = new Set(existingTierComps.map(c => findId(c.componentId)));
+
     selectedPricingLocIds.forEach((locId) => {
       if (!locCompMap[locId]) locCompMap[locId] = {};
-      Object.entries(pricesMap).forEach(([cId, priceVal]) => {
+      Object.entries(pricesMap).forEach(([compositeKey, priceVal]) => {
+        const [tId, cId] = compositeKey.split('_');
+        
+        // Skip if this price entry doesn't belong to the tier we are currently building payload for
+        if (String(tId) !== String(findId(targetTierId))) return;
+        if (!validComponentIds.has(cId)) return; 
+        
         if (priceVal !== "" && priceVal != null) {
           locCompMap[locId][cId] = Number(priceVal);
         } else {
@@ -624,7 +635,7 @@ const ServiceDetail = () => {
 
     return {
       serviceId: id,
-      tierId: selectedPricingTierId,
+      tierId: targetTierId,
       pricing: pricingArray,
     };
   };
@@ -648,6 +659,12 @@ const ServiceDetail = () => {
     if (!window.confirm("Are you sure you want to delete this pricing?")) return;
     
     const payload = buildPayloadForCell(tId, locId, cId, null);
+    
+    if (payload.pricing.length === 0) {
+      toast.error("At least one component must have a price. You cannot delete the last price.");
+      return;
+    }
+
     payload.isDelete = true;
     pricingMutation.mutate(payload);
   };
@@ -1443,11 +1460,15 @@ const ServiceDetail = () => {
                                 const existingCompId = findId(e.componentId) || findId(e.component) || findId(e);
                                 return String(existingCompId) !== String(compIdToRemove);
                               });
+
+                              if (filtered.length === 0) {
+                                toast.error("At least one component is necessary in a tier. You cannot remove the last component.");
+                                return;
+                              }
                               
                               const payload = {
                                 serviceId: id,
                                 tierId: tId,
-                                isDelete: true,
                                 components: filtered.map(e => {
                                   const compPayload = {
                                     componentId: findId(e.componentId),
@@ -1861,7 +1882,7 @@ const ServiceDetail = () => {
                   value={selectedPricingTierId || ""}
                   onChange={(e) => setSelectedPricingTierId(e.target.value)}
                 >
-                  <option value="">Choose Tier...</option>
+                  <option value="">All Tiers</option>
                   {(serviceData.tiers || []).map((t) => {
                     const actualTierId = resolveTierId(t, allTiersList);
                     return (
@@ -2079,17 +2100,20 @@ const ServiceDetail = () => {
                 </div>
 
                 {/* Component Price Inputs */}
-                {selectedPricingTierId && selectedPricingLocIds.length > 0 ? (
+                {selectedPricingLocIds.length > 0 ? (
                   <>
                     <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "12px", fontSize: "12px", color: "#718096" }}>SET PRICES FOR COMPONENTS</label>
                     <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "24px" }}>
                       {allMappedComponents
-                        .filter((sc) => findId(sc.tierId) === findId(selectedPricingTierId))
+                        .filter((sc) => !selectedPricingTierId || findId(sc.tierId) === findId(selectedPricingTierId))
                         .map((sc) => {
                           const scId = findId(sc.componentId) || findId(sc);
                           const compDef = allComponents.find((c) => findId(c) === scId);
                           const isBundled = Boolean(compDef?.isBundled);
                           const bundleItems = (fetchedBundleItems[scId] || []).filter(item => item.isActive !== false);
+                          
+                          // Determine Tier Name for badge
+                          const tierName = !selectedPricingTierId ? (allTiersList.find(t => findId(t) === findId(sc.tierId))?.name || "Tier") : null;
 
                           // Fetch bundle items if bundled and not yet fetched
                           if (isBundled && !fetchedBundleItems[scId]) {
@@ -2100,11 +2124,16 @@ const ServiceDetail = () => {
                           }
 
                           return (
-                            <div key={scId} style={{ background: "#f8fafc", borderRadius: "10px", padding: "12px 14px", border: "1px solid #e2e8f0" }}>
+                            <div key={`${findId(sc.tierId)}_${scId}`} style={{ background: "#f8fafc", borderRadius: "10px", padding: "12px 14px", border: "1px solid #e2e8f0" }}>
                               {/* Component row: name + price */}
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
                                 <div>
                                   <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px" }}>{sc.name}</span>
+                                  {tierName && (
+                                    <span style={{ marginLeft: "8px", fontSize: "10px", background: "#f1f5f9", color: "#475569", padding: "2px 6px", borderRadius: "4px", fontWeight: 600, border: "1px solid #cbd5e1" }}>
+                                      {tierName}
+                                    </span>
+                                  )}
                                   {isBundled && (
                                     <span style={{ marginLeft: "8px", fontSize: "10px", background: "#e0f2fe", color: "#0369a1", padding: "2px 6px", borderRadius: "4px", fontWeight: 600 }}>
                                       Bundled
@@ -2117,8 +2146,8 @@ const ServiceDetail = () => {
                                     type="number"
                                     className={styles.priceInput}
                                     style={{ width: "120px", padding: "8px 10px", fontSize: "14px", borderRadius: "8px" }}
-                                    value={bulkPrices[scId] !== undefined ? bulkPrices[scId] : ""}
-                                    onChange={(e) => setBulkPrices(prev => ({ ...prev, [scId]: e.target.value }))}
+                                    value={bulkPrices[`${findId(sc.tierId)}_${scId}`] !== undefined ? bulkPrices[`${findId(sc.tierId)}_${scId}`] : ""}
+                                    onChange={(e) => setBulkPrices(prev => ({ ...prev, [`${findId(sc.tierId)}_${scId}`]: e.target.value }))}
                                     placeholder="0"
                                   />
                                 </div>
@@ -2170,19 +2199,53 @@ const ServiceDetail = () => {
                       </button>
                       <button
                         className={styles.addNewBtn}
-                        disabled={pricingMutation.isPending}
-                        onClick={() => {
-                          const payload = buildBulkPricingPayload(bulkPrices);
-                          pricingMutation.mutate(payload);
+                        disabled={isSavingBulkPrices}
+                        onClick={async () => {
+                          const targetTiers = selectedPricingTierId 
+                            ? [selectedPricingTierId] 
+                            : [...new Set(allMappedComponents.map(c => findId(c.tierId)))];
+
+                          const payloads = [];
+                          for (const tId of targetTiers) {
+                            const payload = buildBulkPricingPayload(bulkPrices, tId);
+                            if (payload.pricing.length > 0) {
+                              payloads.push(payload);
+                            }
+                          }
+                          
+                          if (payloads.length === 0) {
+                            toast.error("At least one component must have a price. You cannot leave prices empty.");
+                            return;
+                          }
+                          
+                          setIsSavingBulkPrices(true);
+                          const tid = toast.loading("Updating service pricing...");
+                          
+                          try {
+                            // Call API directly for all tiers sequentially to avoid concurrent modification VersionError
+                            for (const p of payloads) {
+                              await bulkUpdateServicePricing(p, false, false);
+                            }
+                            toast.success("Service pricing updated successfully!", { id: tid });
+                            
+                            queryClient.invalidateQueries(["serviceDetail", id]);
+                            queryClient.invalidateQueries(["serviceFullPricing", id]);
+                            setIsPricingModalOpen(false);
+                            setBulkPrices({});
+                          } catch (err) {
+                            toast.error("Failed to update pricing", { id: tid });
+                          } finally {
+                            setIsSavingBulkPrices(false);
+                          }
                         }}
                       >
-                        {pricingMutation.isPending ? <Loader2 className="gx-spin" size={16} /> : <><Check size={16} /> Save All Prices</>}
+                        {isSavingBulkPrices ? <Loader2 className="gx-spin" size={16} /> : <><Check size={16} /> Save All Prices</>}
                       </button>
                     </div>
                   </>
                 ) : (
                   <div style={{ textAlign: "center", color: "#94a3b8", padding: "24px 0" }}>
-                    Select a Tier and Location to set prices.
+                    Select Location(s) to set prices.
                   </div>
                 )}
               </div>

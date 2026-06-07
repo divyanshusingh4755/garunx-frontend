@@ -30,6 +30,7 @@ import {
 } from "../../services/serviceServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import ServiceForm from "./ServiceForm";
@@ -153,7 +154,16 @@ const ManageService = () => {
   // Helper to resolve impact IDs to Names
   const resolveImpactName = (item, parentKey) => {
     if (typeof item === "object" && item !== null) {
-      return item.name || item.title || item.tierName || null;
+      let resolvedObjName = item.name || item.title || item.tierName;
+      if (!resolvedObjName && item.packageId) {
+        const p = allPackagesList.find(x => findId(x) === item.packageId);
+        if (p) resolvedObjName = p.name || p.title;
+      }
+      if (!resolvedObjName && item.serviceId) {
+        const s = services?.data?.find(x => findId(x) === item.serviceId);
+        if (s) resolvedObjName = s.name;
+      }
+      return resolvedObjName || null;
     }
     const val = String(item);
     
@@ -554,39 +564,13 @@ const ManageService = () => {
         </div>
 
         {/* Global Pagination Footer - Fixed Design */}
-        {(services?.pagination?.totalResults > 10 || services?.totalResults > 10 || (services?.data?.length === 10)) && (
-          <div className={locationStyles.paginationStickyBar}>
-            <div className={locationStyles.paginationInfo}>
-              Showing <b>{displayServices.length}</b> services
-            </div>
-            <div className={locationStyles.paginationControls}>
-              <button
-                className={locationStyles.pageBtn}
-                disabled={page === 1}
-                onClick={() => {
-                  setPage((p) => p - 1);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <span className={locationStyles.pageNumber}>
-                Page <b>{page}</b> of{" "}
-                <b>{services?.pagination?.pages || 1}</b>
-              </span>
-              <button
-                className={locationStyles.pageBtn}
-                disabled={page >= (services?.pagination?.pages || 1)}
-                onClick={() => {
-                  setPage((p) => p + 1);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          currentPage={page}
+          totalPages={services?.totalPages || services?.pagination?.totalPages || services?.pagination?.pages || Math.ceil((services?.total || 1) / 10) || 1}
+          totalItems={services?.total || displayServices.length}
+          onPageChange={setPage}
+          itemName="services"
+        />
       </div>
 
       {/* Deactivate Diagnosis Modal */}
@@ -654,7 +638,7 @@ const ManageService = () => {
                            {Array.isArray(val) ? (
                              val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0 ? (
                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                 {val.map(item => resolveImpactName(item, key)).filter(Boolean).map((resolved, i) => (
+                                 {[...new Set(val.map(item => resolveImpactName(item, key)).filter(Boolean))].map((resolved, i) => (
                                    <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
                                  ))}
                                </ul>
@@ -668,7 +652,7 @@ const ManageService = () => {
                                  if (lk.includes("count") || lk.includes("pricing")) return null;
                                  
                                  if (Array.isArray(subVal)) {
-                                   const resolvedArr = subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean);
+                                   const resolvedArr = [...new Set(subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean))];
                                    if (resolvedArr.length === 0) return null;
                                    return (
                                      <li key={subKey} style={{ marginBottom: "8px" }}>
@@ -730,7 +714,9 @@ const ManageService = () => {
                   padding: "8px 24px",
                   borderRadius: "6px",
                   fontWeight: "500",
-                  transition: "background 0.2s"
+                  transition: "background 0.2s",
+                  border: "none",
+                  outline: "none"
                 }}
                 onMouseOver={(e) => e.target.style.background = "#b91c1c"}
                 onMouseOut={(e) => e.target.style.background = "#dc2626"}

@@ -81,21 +81,14 @@ const PackageDetail = () => {
           </div>
         </div>
 
-        <div className={styles.tabNav} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
+          <div className={styles.tabNav} style={{ borderBottom: 'none', marginBottom: 0 }}>
             {["Package Details", "Location", "Tier", "Services", "Pricing"].map(
               (tab) => (
                 <span
                   key={tab}
                   className={activeTab === tab ? styles.activeTab : ""}
                   onClick={() => setActiveTab(tab)}
-                  style={{
-                    cursor: "pointer",
-                    padding: "10px 0",
-                    marginRight: "24px",
-                    borderBottom: activeTab === tab ? "2px solid #1089cb" : "none",
-                    color: activeTab === tab ? "#1089cb" : "#707eae",
-                  }}
                 >
                   {tab}
                 </span>

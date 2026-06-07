@@ -146,6 +146,31 @@ export const toggleComponentStatus = async (id, currentStatus) => {
   }
 };
 
+export const updateProductStatusAPI = async (id, payload, isChecking = false) => {
+  const tid = isChecking 
+    ? toast.loading("Checking impact...") 
+    : toast.loading("Updating product status...");
+
+  try {
+    const productId = typeof id === "object" ? (id?.$oid || id?._id || id) : id;
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_PRODUCT_STATUS(productId),
+      payload,
+    );
+
+    if (isChecking) {
+       toast.dismiss(tid);
+    } else {
+      toast.success("Product status updated successfully", { id: tid });
+    }
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update product status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+
 // 6. Create Component Item (For Bundles)
 export const createComponentItem = async (itemData) => {
   try {

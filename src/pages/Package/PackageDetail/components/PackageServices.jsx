@@ -264,6 +264,11 @@ const PackageServices = ({ pkg }) => {
       const currentTierServices = allMappedServices.filter(s => s.tierId === row.tierId);
       const serviceIdToRemove = findId(row.serviceId) || findId(row);
 
+      if (currentTierServices.length <= 1) {
+        toast.error("At least one service is required in a tier.");
+        return;
+      }
+
       // Filter out the deleted service mapping
       const filtered = currentTierServices.filter((e) => {
         const existingServiceId = findId(e.serviceId) || findId(e);

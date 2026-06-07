@@ -316,14 +316,14 @@ export const bulkCreateServiceComponents = async (data, isDelete = false) => {
 };
 
 // 14. Bulk Update Service Pricing
-export const bulkUpdateServicePricing = async (data, isDelete = false) => {
-  const tid = toast.loading(isDelete ? "Removing pricing..." : "Updating service pricing...");
+export const bulkUpdateServicePricing = async (data, isDelete = false, showToast = true) => {
+  const tid = showToast ? toast.loading(isDelete ? "Removing pricing..." : "Updating service pricing...") : null;
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_PRICING, data);
-    toast.success(isDelete ? "Pricing removed!" : "Service pricing updated successfully!", { id: tid });
+    if (showToast) toast.success(isDelete ? "Pricing removed!" : "Service pricing updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, isDelete ? "Failed to remove pricing" : "Failed to update pricing"), { id: tid });
+    if (showToast) toast.error(handleError(error, isDelete ? "Failed to remove pricing" : "Failed to update pricing"), { id: tid });
     throw error;
   }
 };

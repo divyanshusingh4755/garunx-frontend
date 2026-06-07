@@ -77,8 +77,9 @@ const PackagePricing = ({ pkg }) => {
   const [singlePrice, setSinglePrice] = useState("");
   const [singlePriceType, setSinglePriceType] = useState("FIXED");
 
-  const [prices, setPrices] = useState({}); // { [serviceId]: price_value }
-  const [priceTypes, setPriceTypes] = useState({}); // { [serviceId]: 'FIXED' | 'DISCOUNT' }
+  const [prices, setPrices] = useState({}); // { [compositeKey]: price_value }
+  const [priceTypes, setPriceTypes] = useState({}); // { [compositeKey]: 'FIXED' | 'DISCOUNT' }
+  const [isSavingBulkPrices, setIsSavingBulkPrices] = useState(false);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -195,28 +196,29 @@ const PackagePricing = ({ pkg }) => {
 
   // Sync modal pricing inputs when active tier, active location, or existing pricing changes
   useEffect(() => {
-    if (activeTierId && activeLocIds.length > 0 && isPricingModalOpen) {
+    if (activeLocIds.length > 0 && isPricingModalOpen) {
       const locIdToSync = activeLocIds[0]; // just use the first selected location to populate initial form values
-      const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(activeTierId));
 
       const initialPrices = {};
       const initialTypes = {};
 
-      tierServices.forEach((s) => {
+      allMappedServices.forEach((s) => {
         const sId = findId(s.serviceId) || findId(s);
-        const sPricing = getPricingFromDoc(sId, activeTierId, locIdToSync);
+        const actualTierId = findId(s.tierId);
+        const compositeKey = `${actualTierId}_${sId}`;
+        const sPricing = getPricingFromDoc(sId, actualTierId, locIdToSync);
 
         if (sPricing) {
           if (sPricing.fixedPrice !== undefined && sPricing.fixedPrice !== null) {
-            initialPrices[sId] = sPricing.fixedPrice;
-            initialTypes[sId] = "FIXED";
+            initialPrices[compositeKey] = sPricing.fixedPrice;
+            initialTypes[compositeKey] = "FIXED";
           } else if (sPricing.discountPercent !== undefined && sPricing.discountPercent !== null) {
-            initialPrices[sId] = sPricing.discountPercent;
-            initialTypes[sId] = "DISCOUNT";
+            initialPrices[compositeKey] = sPricing.discountPercent;
+            initialTypes[compositeKey] = "DISCOUNT";
           }
         } else {
-          initialPrices[sId] = "";
-          initialTypes[sId] = "FIXED";
+          initialPrices[compositeKey] = "";
+          initialTypes[compositeKey] = "FIXED";
         }
       });
 
@@ -250,85 +252,166 @@ const PackagePricing = ({ pkg }) => {
     setIsPricingModalOpen(true);
   };
 
-  const handleSavePricing = () => {
-    if (!activeTierId) return toast.error("Please select a Tier.");
-    if (activeLocIds.length === 0) return toast.error("Please select at least one Location.");
-
-    const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(activeTierId));
-
-    const newServicesArray = tierServices.map((s) => {
-      const sId = findId(s.serviceId) || findId(s);
-      const val = Number(prices[sId]);
-      const type = priceTypes[sId] || "FIXED";
-      const item = { serviceId: sId };
-      if (prices[sId] !== "" && !isNaN(val)) {
-        if (type === "FIXED") item.fixedPrice = val;
-        else item.discountPercent = val;
+  const buildPayloadForTier = (tId) => {
+    const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(tId));
+    let existingTierDoc = null;
+    
+    // Resolve existing tier pricing doc from fullPackageData pricing structures robustly
+    if (fullPackageData) {
+      if (Array.isArray(fullPackageData.pricing)) {
+        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tId));
+      } else if (fullPackageData.pricing) {
+        existingTierDoc = fullPackageData.pricing[findId(tId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tId));
       }
-      return item;
-    }).filter(s => s.fixedPrice !== undefined || s.discountPercent !== undefined);
-
-    const invalidDiscounts = newServicesArray.filter(s => s.discountPercent !== undefined && s.discountPercent > 100);
-    if (invalidDiscounts.length > 0) {
-      return toast.error("Discount cannot exceed 100%.");
+      if (!existingTierDoc && fullPackageData.services) {
+        const tierObj = fullPackageData.services[findId(tId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tId));
+        if (tierObj && tierObj._id) {
+          existingTierDoc = tierObj;
+        }
+      }
     }
 
-    let existingTierDoc = null;
-    let existingPricingArray = [];
+    const locMap = {};
 
-    // Extract existing pricing either from the new 'services' structure or fallback to 'pricing'
+    // 1. Build a locMap of existing prices for this tier
     if (fullPackageData && fullPackageData.services) {
-      const tierObj = fullPackageData.services[findId(activeTierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(activeTierId));
+      const tierObj = fullPackageData.services[findId(tId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tId));
       if (tierObj && Array.isArray(tierObj.services)) {
-        const locMap = {};
         tierObj.services.forEach(s => {
           const sId = findId(s.serviceId);
           if (Array.isArray(s.pricing)) {
             s.pricing.forEach(p => {
               const lId = findId(p.locationId);
-              if (!locMap[lId]) locMap[lId] = [];
+              if (!locMap[lId]) locMap[lId] = {};
+              
               const item = { serviceId: sId };
+              if (p._id) item._id = findId(p._id);
               if (p.fixedPrice !== undefined && p.fixedPrice !== null) item.fixedPrice = p.fixedPrice;
               if (p.discountPercent !== undefined && p.discountPercent !== null) item.discountPercent = p.discountPercent;
-              locMap[lId].push(item);
+              
+              locMap[lId][sId] = item;
             });
           }
         });
-        existingPricingArray = Object.keys(locMap).map(lId => ({ locationId: lId, services: locMap[lId] }));
       }
-    } else if (fullPackageData && fullPackageData.pricing) {
-      if (Array.isArray(fullPackageData.pricing)) {
-        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(activeTierId));
-      } else {
-        existingTierDoc = fullPackageData.pricing[findId(activeTierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(activeTierId));
-      }
-      existingPricingArray = existingTierDoc && Array.isArray(existingTierDoc.pricing) ? existingTierDoc.pricing : [];
+    } else if (existingTierDoc && Array.isArray(existingTierDoc.pricing)) {
+      existingTierDoc.pricing.forEach(lp => {
+        const lId = findId(lp.locationId);
+        if (!locMap[lId]) locMap[lId] = {};
+        if (Array.isArray(lp.services)) {
+          lp.services.forEach(s => {
+            const sId = findId(s.serviceId);
+            const item = { serviceId: sId };
+            if (s._id) item._id = findId(s._id);
+            if (s.fixedPrice !== undefined && s.fixedPrice !== null) item.fixedPrice = s.fixedPrice;
+            if (s.discountPercent !== undefined && s.discountPercent !== null) item.discountPercent = s.discountPercent;
+            locMap[lId][sId] = item;
+          });
+        }
+      });
     }
 
-    const newPricingArray = pkg.locations.map(loc => {
-      const locId = findId(loc);
-      if (activeLocIds.includes(locId)) {
-        return { locationId: locId, services: newServicesArray };
-      } else {
-        const existingLocPricing = existingPricingArray.find(lp => findId(lp.locationId) === locId);
-        if (existingLocPricing && Array.isArray(existingLocPricing.services) && existingLocPricing.services.length > 0) {
-          return { locationId: locId, services: existingLocPricing.services };
+    // 2. Override with modal inputs for activeLocIds
+    const newServicesArray = [];
+    
+    activeLocIds.forEach(locId => {
+      if (!locMap[locId]) locMap[locId] = {};
+      
+      tierServices.forEach((s) => {
+        const sId = findId(s.serviceId) || findId(s);
+        const compositeKey = `${findId(tId)}_${sId}`;
+        const val = Number(prices[compositeKey]);
+        const type = priceTypes[compositeKey] || "FIXED";
+        
+        if (prices[compositeKey] !== "" && prices[compositeKey] !== undefined && !isNaN(val)) {
+          const existingItem = locMap[locId][sId] || {};
+          const item = { serviceId: sId };
+          if (existingItem._id) item._id = existingItem._id;
+          
+          if (type === "FIXED") item.fixedPrice = val;
+          else item.discountPercent = val;
+          
+          locMap[locId][sId] = item;
+          newServicesArray.push(item);
+        } else {
+          // Empty input means user wants to clear the price for this location
+          delete locMap[locId][sId];
         }
-        return null;
-      }
-    }).filter(item => item !== null);
+      });
+    });
+
+    // 3. Convert locMap back to array format
+    const newPricingArray = Object.entries(locMap).map(([locId, sMap]) => {
+      const services = Object.values(sMap);
+      return { locationId: locId, services };
+    }).filter(item => item.services.length > 0);
 
     const payload = {
       packageId: pkgId,
-      tierId: activeTierId,
+      tierId: tId,
       pricing: newPricingArray
     };
 
     if (existingTierDoc && existingTierDoc._id) {
-      payload._id = existingTierDoc._id;
+      payload._id = findId(existingTierDoc._id);
     }
 
-    pricingMutation.mutate(payload);
+    return { payload, newServicesArray };
+  };
+
+  const handleSavePricing = async () => {
+    if (activeLocIds.length === 0) return toast.error("Please select at least one Location.");
+
+    const targetTiers = activeTierId 
+      ? [activeTierId] 
+      : [...new Set(allMappedServices.map(s => findId(s.tierId)))];
+
+    const payloads = [];
+
+    for (const tId of targetTiers) {
+      const { payload, newServicesArray } = buildPayloadForTier(tId);
+
+      const invalidDiscounts = newServicesArray.filter(s => s.discountPercent !== undefined && s.discountPercent > 100);
+      if (invalidDiscounts.length > 0) {
+        return toast.error("Discount cannot exceed 100%.");
+      }
+
+      // Check if there are any actual services with prices
+      const hasPrices = payload.pricing.some(locPricing => locPricing.services.length > 0);
+      
+      if (hasPrices) {
+        payloads.push(payload);
+      }
+    }
+
+    if (payloads.length === 0) {
+      return toast.error("At least one service must have a price. You cannot leave prices empty.");
+    }
+
+    setIsSavingBulkPrices(true);
+    const tid = toast.loading("Updating package pricing...");
+    
+    try {
+      // Call API sequentially to avoid VersionError / concurrent modification on the same parent package
+      for (const p of payloads) {
+        console.log("Saving Package Pricing Payload:", JSON.stringify(p, null, 2));
+        await bulkSavePackagePricing(p, false, false);
+      }
+      toast.success("Package pricing updated successfully!", { id: tid });
+      
+      queryClient.invalidateQueries(["packageFullDetails", pkgId]);
+      setIsPricingModalOpen(false);
+      setPrices({});
+      setPriceTypes({});
+      setActiveTierId("");
+      setActiveLocIds([]);
+    } catch (err) {
+      const errMsg = err.response?.data?.message || err.message || "Failed to update pricing";
+      console.error("Save pricing error detail:", err.response?.data || err);
+      toast.error(errMsg, { id: tid });
+    } finally {
+      setIsSavingBulkPrices(false);
+    }
   };
 
   // --- 📊 PRICING DATA COMPILER FOR DISPLAY ---
@@ -429,6 +512,22 @@ const PackagePricing = ({ pkg }) => {
   // Helper to construct the payload when editing/deleting a single cell
   const buildPayloadForCell = (tierId, locIdToChange, serviceIdToChange, newValue) => {
     let existingTierDoc = null;
+    
+    // Resolve existing tier pricing doc from fullPackageData pricing structures robustly
+    if (fullPackageData) {
+      if (Array.isArray(fullPackageData.pricing)) {
+        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tierId));
+      } else if (fullPackageData.pricing) {
+        existingTierDoc = fullPackageData.pricing[findId(tierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tierId));
+      }
+      if (!existingTierDoc && fullPackageData.services) {
+        const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
+        if (tierObj && tierObj._id) {
+          existingTierDoc = tierObj;
+        }
+      }
+    }
+
     let existingPricingArray = [];
 
     if (fullPackageData && fullPackageData.services) {
@@ -442,6 +541,7 @@ const PackagePricing = ({ pkg }) => {
               const lId = findId(p.locationId);
               if (!locMap[lId]) locMap[lId] = [];
               const item = { serviceId: sId };
+              if (p._id) item._id = findId(p._id);
               if (p.fixedPrice != null) item.fixedPrice = p.fixedPrice;
               if (p.discountPercent != null) item.discountPercent = p.discountPercent;
               locMap[lId].push(item);
@@ -450,13 +550,8 @@ const PackagePricing = ({ pkg }) => {
         });
         existingPricingArray = Object.keys(locMap).map(lId => ({ locationId: lId, services: locMap[lId] }));
       }
-    } else if (fullPackageData && fullPackageData.pricing) {
-      if (Array.isArray(fullPackageData.pricing)) {
-        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tierId));
-      } else {
-        existingTierDoc = fullPackageData.pricing[findId(tierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tierId));
-      }
-      existingPricingArray = existingTierDoc && Array.isArray(existingTierDoc.pricing) ? existingTierDoc.pricing : [];
+    } else if (existingTierDoc && Array.isArray(existingTierDoc.pricing)) {
+      existingPricingArray = existingTierDoc.pricing;
     }
 
     const newPricingArray = pkg.locations.map(loc => {
@@ -472,7 +567,10 @@ const PackagePricing = ({ pkg }) => {
           if (serviceIndex > -1) servicesForLoc.splice(serviceIndex, 1);
         } else {
           // Update or Add
+          const existingItem = serviceIndex > -1 ? servicesForLoc[serviceIndex] : {};
           const newItem = { serviceId: serviceIdToChange, ...newValue };
+          if (existingItem._id) newItem._id = existingItem._id;
+          
           if (serviceIndex > -1) {
             servicesForLoc[serviceIndex] = newItem;
           } else {
@@ -494,7 +592,7 @@ const PackagePricing = ({ pkg }) => {
     };
 
     if (existingTierDoc && existingTierDoc._id) {
-      payload._id = existingTierDoc._id;
+      payload._id = findId(existingTierDoc._id);
     }
     
     return payload;
@@ -850,7 +948,7 @@ const PackagePricing = ({ pkg }) => {
               value={activeTierId}
               onChange={(e) => setActiveTierId(e.target.value)}
             >
-              <option value="">Choose Tier...</option>
+              <option value="">All Tiers</option>
               {pkg.tiers?.map((t) => {
                 const actualTierId = resolveTierId(t, allTiersList);
                 return (
@@ -1000,17 +1098,22 @@ const PackagePricing = ({ pkg }) => {
             </div>
 
             {/* Services pricing input rows */}
-            {activeTierId && activeLocIds.length > 0 ? (
+            {activeLocIds.length > 0 ? (
               <>
                 <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "12px", fontSize: "12px", color: "#718096" }}>
                   SET SERVICES PRICING
                 </label>
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "24px" }}>
                   {allMappedServices
-                    .filter((s) => findId(s.tierId) === findId(activeTierId))
+                    .filter((s) => !activeTierId || findId(s.tierId) === findId(activeTierId))
                     .map((s) => {
                       const sId = findId(s.serviceId) || findId(s);
-                      const activeType = priceTypes[sId] || "FIXED";
+                      const actualTierId = findId(s.tierId);
+                      const compositeKey = `${actualTierId}_${sId}`;
+                      const activeType = priceTypes[compositeKey] || "FIXED";
+                      
+                      // Determine Tier Name for badge
+                      const tierName = !activeTierId ? (allTiersList.find(t => findId(t) === actualTierId)?.name || "Tier") : null;
                       
                       return (
                         <div
@@ -1023,17 +1126,23 @@ const PackagePricing = ({ pkg }) => {
                           }}
                         >
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-                            <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px", flex: 1 }}>
-                              {s.name}
-                            </span>
+                            <div>
+                              <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px", flex: 1 }}>
+                                {s.name}
+                              </span>
+                              {tierName && (
+                                <span style={{ marginLeft: "8px", fontSize: "10px", background: "#f1f5f9", color: "#475569", padding: "2px 6px", borderRadius: "4px", fontWeight: 600, border: "1px solid #cbd5e1" }}>
+                                  {tierName}
+                                </span>
+                              )}
+                            </div>
                             
                             <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
-                              {/* Pricing Type selection: FIXED or DISCOUNT */}
                               <select
                                 className={styles.priceInput}
                                 style={{ width: "130px", height: "36px", padding: "6px 8px", fontSize: "12px", borderRadius: "6px" }}
                                 value={activeType}
-                                onChange={(e) => setPriceTypes(prev => ({ ...prev, [sId]: e.target.value }))}
+                                onChange={(e) => setPriceTypes(prev => ({ ...prev, [compositeKey]: e.target.value }))}
                               >
                                 <option value="FIXED">Fixed Price</option>
                                 <option value="DISCOUNT">Discount (%)</option>
@@ -1047,14 +1156,14 @@ const PackagePricing = ({ pkg }) => {
                                   <input
                                     type="number"
                                     className={styles.priceInput}
-                                    style={{ width: "100px", padding: "6px 8px", fontSize: "13px", borderRadius: "6px", height: "36px", border: activeType === "DISCOUNT" && Number(prices[sId]) > 100 ? "1px solid #ef4444" : "1px solid #e2e8f0" }}
-                                    value={prices[sId] !== undefined ? prices[sId] : ""}
-                                    onChange={(e) => setPrices(prev => ({ ...prev, [sId]: e.target.value }))}
+                                    style={{ width: "100px", padding: "6px 8px", fontSize: "13px", borderRadius: "6px", height: "36px", border: activeType === "DISCOUNT" && Number(prices[compositeKey]) > 100 ? "1px solid #ef4444" : "1px solid #e2e8f0" }}
+                                    value={prices[compositeKey] !== undefined ? prices[compositeKey] : ""}
+                                    onChange={(e) => setPrices(prev => ({ ...prev, [compositeKey]: e.target.value }))}
                                     placeholder="0"
                                     min="0"
                                   />
                                 </div>
-                                {activeType === "DISCOUNT" && Number(prices[sId]) > 100 && (
+                                {activeType === "DISCOUNT" && Number(prices[compositeKey]) > 100 && (
                                   <span style={{ position: "absolute", bottom: "-14px", right: "2px", color: "#ef4444", fontSize: "10px", whiteSpace: "nowrap" }}>Max 100 allowed</span>
                                 )}
                               </div>
@@ -1063,7 +1172,7 @@ const PackagePricing = ({ pkg }) => {
                         </div>
                       );
                     })}
-                  {allMappedServices.filter((s) => findId(s.tierId) === findId(activeTierId)).length === 0 && (
+                  {allMappedServices.filter((s) => !activeTierId || findId(s.tierId) === findId(activeTierId)).length === 0 && (
                     <p style={{ fontSize: "12px", color: "#a3aed0", fontStyle: "italic", textAlign: "center", padding: "12px" }}>
                       No services mapped to this tier. Please map services first.
                     </p>
@@ -1079,10 +1188,10 @@ const PackagePricing = ({ pkg }) => {
                   </button>
                   <button
                     className={styles.addNewBtn}
-                    disabled={pricingMutation.isPending}
+                    disabled={isSavingBulkPrices}
                     onClick={handleSavePricing}
                   >
-                    {pricingMutation.isPending ? (
+                    {isSavingBulkPrices ? (
                       <Loader2 className="gx-spin" size={18} />
                     ) : (
                       "Save Changes"

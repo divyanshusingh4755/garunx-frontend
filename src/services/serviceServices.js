@@ -216,22 +216,22 @@ export const fetchServiceDiagnostics = async (serviceId) => {
 };
 
 // 8. Toggle Service Status (Active/Inactive)
-export const toggleServiceStatus = async (id, currentStatus) => {
-  const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating service..." : "Deactivating service...",
-  );
+export const updateServiceStatusAPI = async (id, payload, isChecking = false) => {
+  const tid = isChecking 
+    ? toast.loading("Checking impact...") 
+    : toast.loading("Updating service status...");
 
   try {
     const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_SERVICE_STATUS(id),
-      { isActive: newStatus },
+      payload,
     );
 
-    toast.success(
-      `Service ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    if (isChecking) {
+       toast.dismiss(tid);
+    } else {
+      toast.success("Service status updated successfully", { id: tid });
+    }
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update service status");
@@ -303,27 +303,27 @@ export const removeServiceTier = async (serviceId, tierId) => {
 };
 
 // 13. Bulk Create Service Components
-export const bulkCreateServiceComponents = async (data) => {
-  const tid = toast.loading("Saving service components...");
+export const bulkCreateServiceComponents = async (data, isDelete = false) => {
+  const tid = toast.loading(isDelete ? "Removing component..." : "Saving service components...");
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_COMPONENTS, data);
-    toast.success("Service components saved successfully!", { id: tid });
+    toast.success(isDelete ? "Component removed!" : "Service components saved successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Failed to save components"), { id: tid });
+    toast.error(handleError(error, isDelete ? "Failed to remove component" : "Failed to save components"), { id: tid });
     throw error;
   }
 };
 
 // 14. Bulk Update Service Pricing
-export const bulkUpdateServicePricing = async (data) => {
-  const tid = toast.loading("Updating service pricing...");
+export const bulkUpdateServicePricing = async (data, isDelete = false) => {
+  const tid = toast.loading(isDelete ? "Removing pricing..." : "Updating service pricing...");
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_PRICING, data);
-    toast.success("Service pricing updated successfully!", { id: tid });
+    toast.success(isDelete ? "Pricing removed!" : "Service pricing updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Failed to update pricing"), { id: tid });
+    toast.error(handleError(error, isDelete ? "Failed to remove pricing" : "Failed to update pricing"), { id: tid });
     throw error;
   }
 };

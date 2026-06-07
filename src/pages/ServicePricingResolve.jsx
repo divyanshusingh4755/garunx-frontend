@@ -1,209 +1,285 @@
-import React, { useState } from "react";
-import { useLocation } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchServiceFullPricing, bulkUpdateServicePricing, fetchServiceComponentsByTier } from "../services/serviceServices";
-
+import {
+  fetchServiceFullPricing,
+  bulkUpdateServicePricing,
+  fetchServiceComponentsByTier,
+  fetchServiceDetail
+} from "../services/serviceServices";
 import { fetchComponents } from "../services/productServices";
-import { findId } from "../utils/helpers"; // assuming exported helper
+import { fetchTiers } from "../services/tierServices";
+import { findId } from "../utils/helpers";
 import Modal from "../components/UI/Modal/Modal";
-import Table from "../components/UI/Table/Table";
 import { toast } from "react-hot-toast";
 import styles from "./servicePricingResolve.module.css";
+
+const resolveTierId = (t, allTiersList) => {
+  const id = findId(t);
+  if (!id) return null;
+  if (id.length === 24 && /^[0-9a-fA-F]{24}$/.test(id)) return id;
+  const normalizedId = String(id).toLowerCase();
+  const found = allTiersList?.find(
+    (at) =>
+      (at.name || "").toLowerCase() === normalizedId ||
+      (at.tierName || "").toLowerCase() === normalizedId
+  );
+  return findId(found) || id;
+};
 
 const ServicePricingResolve = () => {
   const query = useLocation().search;
   const params = new URLSearchParams(query);
   const serviceId = params.get("serviceId");
-  const tierId = params.get("tierId");
-  const locationId = params.get("locationId");
-
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: fullPricingRes, isLoading, isError } = useQuery({
-    queryKey: ["serviceFullPricing", serviceId],
-    queryFn: async () => fetchServiceFullPricing(serviceId),
-    enabled: !!serviceId,
-  });
-  // Extract current location pricing
-  const currentPricing = fullPricingRes?.data?.pricing?.find(p => p.locationId === locationId) || {};
-  const components = currentPricing.components || [];
-
-  // Fetch components for tier to populate dropdown in modal
-  const { data: tierComponentsRes } = useQuery({
-    queryKey: ["tierComponents", serviceId, tierId],
-    queryFn: () => fetchServiceComponentsByTier(serviceId, tierId),
-    enabled: !!serviceId && !!tierId,
-  });
-
-  const allComponents = tierComponentsRes?.data || [];
+  // Selected State
+  const [selectedTierId, setSelectedTierId] = useState("");
+  const [selectedLocId, setSelectedLocId] = useState("");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCompId, setSelectedCompId] = useState("");
   const [priceInput, setPriceInput] = useState("");
 
+  // 1. Fetch Service Details (to get tiers and locations)
+  const { data: serviceDetailRes, isLoading: isServiceLoading } = useQuery({
+    queryKey: ["serviceDetail", serviceId],
+    queryFn: () => fetchServiceDetail(serviceId),
+    enabled: !!serviceId,
+  });
+  const serviceData = serviceDetailRes?.data || serviceDetailRes || {};
+
+  // 2. Fetch All Tiers (to resolve IDs)
+  const { data: allTiersRes } = useQuery({
+    queryKey: ["allTiersForSelection"],
+    queryFn: fetchTiers,
+  });
+  const allTiersList = allTiersRes?.data || allTiersRes || [];
+
+  // 3. Fetch Full Pricing
+  const { data: fullPricingRes, isLoading: isPricingLoading } = useQuery({
+    queryKey: ["serviceFullPricing", serviceId],
+    queryFn: () => fetchServiceFullPricing(serviceId),
+    enabled: !!serviceId,
+  });
+  const fullPricingData = fullPricingRes?.data || fullPricingRes || {};
+
+  // Auto-select first tier and location
+  useEffect(() => {
+    if (serviceData.tiers?.length > 0 && allTiersList.length > 0 && !selectedTierId) {
+      setSelectedTierId(resolveTierId(serviceData.tiers[0], allTiersList));
+    }
+    if (serviceData.locations?.length > 0 && !selectedLocId) {
+      setSelectedLocId(findId(serviceData.locations[0]));
+    }
+  }, [serviceData.tiers, serviceData.locations, allTiersList, selectedTierId, selectedLocId]);
+
+  // Fetch components for selected tier to populate dropdown in modal
+  const { data: tierComponentsRes } = useQuery({
+    queryKey: ["tierComponents", serviceId, selectedTierId],
+    queryFn: () => fetchServiceComponentsByTier(serviceId, selectedTierId),
+    enabled: !!serviceId && !!selectedTierId,
+  });
+  const allTierComponents = tierComponentsRes?.data || tierComponentsRes || [];
+
+  // Extract components and pricing for selected tier & location
+  const tierGroup = fullPricingData.components?.[selectedTierId]?.components || [];
+  const currentComponents = [];
+  tierGroup.forEach(c => {
+    const compId = findId(c.componentId);
+    const locPricing = (c.pricing || []).find(p => findId(p.locationId) === selectedLocId);
+    if (locPricing && locPricing.price != null) {
+      currentComponents.push({
+        componentId: compId,
+        price: locPricing.price,
+        name: c.name || compId
+      });
+    }
+  });
 
   const addPricingMutation = useMutation({
     mutationFn: (payload) => bulkUpdateServicePricing(payload),
-    onSuccess: (data, variables) => {
-        toast.success("Pricing updated");
-        // Optimistically replace the entire pricing array with the payload we sent
-        queryClient.setQueryData(["serviceFullPricing", serviceId], (old) => {
-          if (!old) return old;
-          const updatedPricing = variables.pricing;
-          return { ...old, data: { ...old.data, pricing: updatedPricing } };
-        });
-        // Close modal and reset selections
-        setIsModalOpen(false);
-        setSelectedCompId("");
-        setPriceInput("");
-        queryClient.invalidateQueries({ queryKey: ["serviceFullPricing", serviceId] });
-      },
+    onSuccess: () => {
+      toast.success("Pricing updated");
+      setIsModalOpen(false);
+      setSelectedCompId("");
+      setPriceInput("");
+      queryClient.invalidateQueries({ queryKey: ["serviceFullPricing", serviceId] });
+    },
     onError: (err) => toast.error(err.message || "Failed to update pricing"),
   });
 
-  // Prefill price when a component is selected
-  React.useEffect(() => {
+  useEffect(() => {
     if (selectedCompId) {
-      const existing = components.find(c => c.componentId === selectedCompId);
+      const existing = currentComponents.find(c => c.componentId === selectedCompId);
       setPriceInput(existing ? String(existing.price) : "");
     } else {
       setPriceInput("");
     }
-  }, [selectedCompId, components]);
+  }, [selectedCompId]); // Remove currentComponents from deps to avoid resetting input when typing
 
   const handleUpdatePricing = () => {
-  if (!selectedCompId || !priceInput) {
-    toast.error("Select component and price");
-    return;
-  }
-  // Update existing component or add new for current location
-  const filteredComponents = components.filter(c => c.componentId !== selectedCompId);
-  const newComponents = [...filteredComponents, { componentId: selectedCompId, price: Number(priceInput) }];
-  // Build full pricing array preserving other locations
-  const existingPricing = fullPricingRes?.data?.pricing || [];
-  const updatedPricing = existingPricing.map(p =>
-    p.locationId === locationId ? { ...p, components: newComponents } : p
-  );
-  const payload = {
-    serviceId,
-    tierId,
-    pricing: updatedPricing,
-  };
-  addPricingMutation.mutate(payload);
-};
-   // Delete component from pricing – preserve other locations
-   const handleDeletePricing = (compId) => {
-     const filteredComponents = components.filter(c => c.componentId !== compId);
-     // Build full pricing array preserving other locations
-     const existingPricing = fullPricingRes?.data?.pricing || [];
-     const updatedPricing = existingPricing.map(p =>
-       p.locationId === locationId ? { ...p, components: filteredComponents } : p
-     );
-     const payload = {
-       serviceId,
-       tierId,
-       pricing: updatedPricing,
-     };
-     addPricingMutation.mutate(payload);
-   };
-  if (isLoading) return <div className={styles.loader}>Loading...</div>;
-  if (isError) return <div className={styles.error}>Failed to load pricing.</div>;
+    if (!selectedCompId || !priceInput) {
+      toast.error("Select component and price");
+      return;
+    }
 
-  // Extract full response fields
-  const service = fullPricingRes?.data?.service || {};
-  const tier = fullPricingRes?.data?.tier || {};
-  const location = fullPricingRes?.data?.location || {};
-  // components are derived from currentPricing above
-  const summary = fullPricingRes?.data?.summary || {};
+    const locCompMap = {};
+    tierGroup.forEach((comp) => {
+      const cId = findId(comp.componentId);
+      (comp.pricing || []).forEach((p) => {
+        const lId = findId(p.locationId);
+        if (!locCompMap[lId]) locCompMap[lId] = {};
+        locCompMap[lId][cId] = Number(p.price);
+      });
+    });
+
+    if (!locCompMap[selectedLocId]) locCompMap[selectedLocId] = {};
+    locCompMap[selectedLocId][selectedCompId] = Number(priceInput);
+
+    const pricingArray = Object.entries(locCompMap).map(([lId, compMap]) => {
+      const components = Object.entries(compMap).map(([cId, price]) => ({ componentId: cId, price }));
+      return { locationId: lId, components };
+    });
+
+    addPricingMutation.mutate({
+      serviceId,
+      tierId: selectedTierId,
+      pricing: pricingArray,
+    });
+  };
+
+  const handleDeletePricing = (compId) => {
+    const locCompMap = {};
+    tierGroup.forEach((comp) => {
+      const cId = findId(comp.componentId);
+      (comp.pricing || []).forEach((p) => {
+        const lId = findId(p.locationId);
+        if (!locCompMap[lId]) locCompMap[lId] = {};
+        locCompMap[lId][cId] = Number(p.price);
+      });
+    });
+
+    if (locCompMap[selectedLocId]) {
+      delete locCompMap[selectedLocId][compId];
+    }
+
+    const pricingArray = Object.entries(locCompMap).map(([lId, compMap]) => {
+      const components = Object.entries(compMap).map(([cId, price]) => ({ componentId: cId, price }));
+      return { locationId: lId, components };
+    });
+
+    addPricingMutation.mutate({
+      serviceId,
+      tierId: selectedTierId,
+      pricing: pricingArray,
+    });
+  };
+
+  if (isServiceLoading || isPricingLoading) return <div className={styles.loader}>Loading...</div>;
 
   return (
     <div className={styles.container}>
-      <h2 className={styles.title}>Pricing Details</h2>
-      {/* Service / Tier / Location Info */}
-      <div className={styles.infoBox}>
-        <p><strong>Service:</strong> {service.name || "-"}</p>
-        <p><strong>Tier:</strong> {tier.name || "-"}</p>
-        <p><strong>Location:</strong> {location.name || "-"}</p>
-      {/* Add Component button */}
-      <button className={styles.addBtn} onClick={() => { setSelectedCompId(""); setIsModalOpen(true); }}>Add Component</button>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h2 className={styles.title}>Service Pricing ({serviceData.name || "Loading..."})</h2>
+      </div>
+      
+      {/* Tier / Location Selection */}
+      <div style={{ display: "flex", gap: "20px", marginBottom: "20px", background: "#f8fafc", padding: "16px", borderRadius: "8px" }}>
+        <div style={{ flex: 1 }}>
+          <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px", fontWeight: 600 }}>1. SELECT TIER</label>
+          <select 
+            style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            value={selectedTierId}
+            onChange={e => setSelectedTierId(e.target.value)}
+          >
+            <option value="">Select Tier</option>
+            {(serviceData.tiers || []).map(t => {
+              const actualId = resolveTierId(t, allTiersList);
+              return <option key={actualId} value={actualId}>{t.name || t.tierName || "Tier"}</option>
+            })}
+          </select>
+        </div>
+        <div style={{ flex: 1 }}>
+          <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px", fontWeight: 600 }}>2. SELECT LOCATION</label>
+          <select 
+            style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            value={selectedLocId}
+            onChange={e => setSelectedLocId(e.target.value)}
+          >
+            <option value="">Select Location</option>
+            {(serviceData.locations || []).map(loc => (
+              <option key={findId(loc)} value={findId(loc)}>{loc.name || loc.cityName}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
-// Render components table with edit/delete actions
-{components.length > 0 ? (
-  <table className={styles.table}>
-    <thead>
-      <tr>
-        <th>Component</th>
-        <th>Price (₹)</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {components.map(c => {
-        const compName = allComponents.find(ac => findId(ac) === c.componentId)?.name || c.componentId;
-        return (
-          <tr key={c.componentId}>
-            <td>{compName}</td>
-            <td>{c.price}</td>
-            <td>
-              <button className={styles.editBtn} onClick={() => { setSelectedCompId(c.componentId); setIsModalOpen(true); }}>Edit</button>
-              <button className={styles.deleteBtn} onClick={() => handleDeletePricing(c.componentId)}>Delete</button>
-            </td>
-          </tr>
-        );
-      })}
-    </tbody>
-  </table>
-) : (
-  <p>No pricing set for this tier/location.</p>
-)}
+      <div className={styles.infoBox} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <p>Manage Component Pricing for selected Tier & Location.</p>
+        <button className={styles.addBtn} onClick={() => { setSelectedCompId(""); setIsModalOpen(true); }} disabled={!selectedTierId || !selectedLocId}>
+          Add / Edit Price
+        </button>
+      </div>
 
-// Removed the Add Price button
-
-
-      {/* Summary */}
-      {summary && Object.keys(summary).length > 0 && (
-        <div className={styles.summaryBox}>
-          <h3>Summary</h3>
-          <p><strong>Total Components:</strong> {summary.totalComponents}</p>
-          <p><strong>Required Components:</strong> {summary.requiredComponentCount}</p>
-          <p><strong>Optional Components:</strong> {summary.optionalComponentCount}</p>
-          <p><strong>Starting Price:</strong> {summary.startingPrice}</p>
-          <p><strong>Available:</strong> {summary.isAvailable ? "Yes" : "No"}</p>
-        </div>
+      {currentComponents.length > 0 ? (
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Component Name</th>
+              <th>Price (₹)</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {currentComponents.map(c => {
+              const compObj = allTierComponents.find(ac => findId(ac.componentId || ac) === c.componentId);
+              const compName = compObj?.name || c.name || c.componentId;
+              return (
+                <tr key={c.componentId}>
+                  <td>{compName}</td>
+                  <td>{c.price}</td>
+                  <td>
+                    <button className={styles.editBtn} onClick={() => { setSelectedCompId(c.componentId); setIsModalOpen(true); }}>Edit</button>
+                    <button className={styles.deleteBtn} onClick={() => handleDeletePricing(c.componentId)}>Delete</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p style={{ textAlign: "center", padding: "20px", color: "#94a3b8" }}>No pricing set for this Tier & Location.</p>
       )}
-
-      {/* Removed the Set Price button */}
-      {/* The edit button now opens the modal for both add and edit */}
-
 
       {/* Add Pricing Modal */}
       {isModalOpen && (
         <Modal isOpen={true} onClose={() => setIsModalOpen(false)} title="Set Component Price">
           <div className={styles.modalContent}>
-            <label className={styles.fieldLabel}>Component (Unpriced)</label>
+            <label className={styles.fieldLabel}>Component</label>
             <select
               className={styles.select}
               value={selectedCompId}
               onChange={e => setSelectedCompId(e.target.value)}
             >
               <option value="">Select component to set price</option>
-              {allComponents
-                .filter(comp => !components.find(c => c.componentId === findId(comp)))
-                .map(comp => (
-                  <option key={findId(comp)} value={findId(comp)}>{comp.name}</option>
-              ))}
+              {allTierComponents.map(comp => {
+                const cId = findId(comp.componentId || comp);
+                return <option key={cId} value={cId}>{comp.name || cId}</option>
+              })}
             </select>
-            <label className={styles.fieldLabel}>Price (₹)</label>
+            <label className={styles.fieldLabel} style={{ marginTop: "12px" }}>Price (₹)</label>
             <input
               type="number"
               className={styles.input}
               value={priceInput}
               onChange={e => setPriceInput(e.target.value)}
+              placeholder="Enter price"
             />
-            <div className={styles.actions}>
+            <div className={styles.actions} style={{ marginTop: "20px" }}>
               <button className={styles.backBtn} onClick={() => setIsModalOpen(false)}>Cancel</button>
-              <button className={styles.saveBtn} onClick={handleUpdatePricing}>Update</button>
+              <button className={styles.saveBtn} onClick={handleUpdatePricing}>Save</button>
             </div>
           </div>
         </Modal>

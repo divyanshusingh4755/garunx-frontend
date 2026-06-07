@@ -9,6 +9,7 @@ import { createPackage } from "../../services/packageServices";
 import { fetchCategories } from "../../services/categoryServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import RichTextEditor from "../../components/UI/RichTextEditor";
+import Loader from "../../components/UI/Loader/Loader";
 
 import styles from "../Service/addServicePage.module.css"; // Reuse styling from service
 
@@ -28,7 +29,7 @@ const AddPackagePage = () => {
   });
 
   // --- Data Fetching ---
-  const { data: categoriesRes } = useQuery({
+  const { data: categoriesRes, isLoading: isCategoriesLoading } = useQuery({
     queryKey: ["allCategoriesForPackageAdd"],
     queryFn: () => fetchCategories({ type: "service", isActive: true }),
   });
@@ -118,6 +119,7 @@ const AddPackagePage = () => {
 
   return (
     <div className={styles.pageContainer}>
+      {isCategoriesLoading && <Loader fullPage={true} text="Loading Categories..." />}
       <div className={styles.header}>
         <button
           onClick={() => navigate("/manage-package")}

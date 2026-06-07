@@ -1,134 +1,1103 @@
-import React, { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { updatePackage } from "../../../../services/packageServices";
-import { Pencil, Check, X } from "lucide-react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { PlusCircle, Search, Loader2, X, Plus, Pencil, Check, Trash2 } from "lucide-react";
+import Modal from "../../../../components/UI/Modal/Modal";
+import Table from "../../../../components/UI/Table/Table";
+import { fetchPackageFullDetails, bulkSavePackagePricing } from "../../../../services/packageServices";
+import { fetchTiers } from "../../../../services/tierServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
 
+const findId = (obj) => {
+  if (!obj) return null;
+  if (typeof obj === "string") return obj;
+  const val =
+    obj._id ||
+    obj.id ||
+    obj.serviceId ||
+    obj.tierId ||
+    obj.locationId ||
+    obj;
+
+  if (!val) return null;
+  if (typeof val === "string") return val;
+  if (typeof val === "object") {
+    if (val.$oid) return String(val.$oid);
+    if (typeof val.toString === "function") {
+      const str = val.toString();
+      if (str && str !== "[object Object]") return str;
+    }
+  }
+  return String(val);
+};
+
+const resolveTierId = (t, allTiersList) => {
+  const id = findId(t);
+  if (!id) return null;
+
+  // If it's already a valid hex ID, return it
+  if (id.length === 24 && /^[0-9a-fA-F]{24}$/.test(id)) return id;
+
+  // Otherwise, try to find the actual tier object in allTiersList by name (case-insensitive)
+  const normalizedId = String(id).toLowerCase();
+  const found = allTiersList?.find(
+    (at) =>
+      (at.name || "").toLowerCase() === normalizedId ||
+      (at.tierName || "").toLowerCase() === normalizedId ||
+      (at.tierReference || "").toLowerCase() === normalizedId ||
+      (at.tierReference || "").toLowerCase() ===
+        normalizedId.replace(/\s+/g, "_"),
+  );
+
+  return findId(found) || id;
+};
+
 const PackagePricing = ({ pkg }) => {
   const queryClient = useQueryClient();
-  const [editingField, setEditingField] = useState(null);
-  const [editValue, setEditValue] = useState("");
+  const pkgId = findId(pkg);
 
-  const updateMutation = useMutation({
-    mutationFn: (payload) => updatePackage(pkg._id || pkg.id, payload),
+  // Main UI States
+  const [selectedPricingTierId, setSelectedPricingTierId] = useState(null);
+  const [selectedPricingLocIds, setSelectedPricingLocIds] = useState([]);
+  const [isLocPricingDropdownOpen, setIsLocPricingDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  // Modal States
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+  const [activeTierId, setActiveTierId] = useState("");
+  const [activeLocIds, setActiveLocIds] = useState([]);
+  const [isModalLocDropdownOpen, setIsModalLocDropdownOpen] = useState(false);
+  const modalDropdownRef = useRef(null);
+
+  // Single cell edit state
+  const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
+  const [singleTierId, setSingleTierId] = useState("");
+  const [singleServiceId, setSingleServiceId] = useState("");
+  const [singleLocId, setSingleLocId] = useState("");
+  const [singlePrice, setSinglePrice] = useState("");
+  const [singlePriceType, setSinglePriceType] = useState("FIXED");
+
+  const [prices, setPrices] = useState({}); // { [serviceId]: price_value }
+  const [priceTypes, setPriceTypes] = useState({}); // { [serviceId]: 'FIXED' | 'DISCOUNT' }
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsLocPricingDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // Close modal dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (modalDropdownRef.current && !modalDropdownRef.current.contains(e.target)) {
+        setIsModalLocDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // --- 📡 FETCH DATA ---
+  const { data: allTiersRes } = useQuery({
+    queryKey: ["allTiersForSelection"],
+    queryFn: fetchTiers,
+  });
+  const allTiersList = useMemo(
+    () => allTiersRes?.data || allTiersRes || [],
+    [allTiersRes]
+  );
+
+  // Fetch full package details containing mappings and pricing
+  const { data: packageFullRes, isFetching: isFetchingPricing } = useQuery({
+    queryKey: ["packageFullDetails", pkgId],
+    queryFn: () => fetchPackageFullDetails(pkgId),
+    enabled: !!pkgId,
+  });
+
+  const fullPackageData = useMemo(() => {
+    return packageFullRes?.data || packageFullRes || {};
+  }, [packageFullRes]);
+
+  // Extract mapped services dynamically from package full details mappings object
+  const allMappedServices = useMemo(() => {
+    if (!fullPackageData) return [];
+    
+    const sourceObj = fullPackageData.services || fullPackageData.mappings;
+    if (!sourceObj) return [];
+    
+    return Object.entries(sourceObj).flatMap(([tId, mapObj]) => {
+      const tierObj = pkg.tiers?.find(t => resolveTierId(t, allTiersList) === tId);
+      const tierName = tierObj?.name || tierObj?.tierName || "Tier";
+      
+      const services = Array.isArray(mapObj?.services) ? mapObj.services : [];
+      return services.map(s => ({
+        ...s,
+        tierId: tId,
+        tierName: tierName
+      }));
+    });
+  }, [fullPackageData, pkg.tiers, allTiersList]);
+
+  // Helper: extract existing location price for a service mapping from fullPackageData
+  const getPricingFromDoc = (serviceId, tierId, locId) => {
+    if (!fullPackageData) return null;
+    
+    // 1. Check in the new "services" structure
+    if (fullPackageData.services) {
+      const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
+      if (tierObj && Array.isArray(tierObj.services)) {
+        const sObj = tierObj.services.find(s => findId(s.serviceId) === findId(serviceId));
+        if (sObj && Array.isArray(sObj.pricing)) {
+          const lPricing = sObj.pricing.find(p => findId(p.locationId) === findId(locId));
+          if (lPricing) return lPricing;
+        }
+      }
+    }
+
+    // 2. Fallback to older "pricing" structure
+    let tierDoc = null;
+    if (fullPackageData.pricing) {
+      if (Array.isArray(fullPackageData.pricing)) {
+        tierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tierId));
+      } else {
+        tierDoc = fullPackageData.pricing[findId(tierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tierId));
+      }
+    }
+
+    if (!tierDoc) {
+      return null;
+    }
+    
+    if (tierDoc.pricing && Array.isArray(tierDoc.pricing)) {
+      const locPricing = tierDoc.pricing.find(lp => findId(lp.locationId) === findId(locId));
+      if (locPricing && locPricing.services && Array.isArray(locPricing.services)) {
+        const sPricing = locPricing.services.find(s => findId(s.serviceId) === findId(serviceId));
+        if (sPricing) return sPricing;
+      }
+    }
+    
+    if (findId(tierDoc.locationId) === findId(locId) && findId(tierDoc.serviceId) === findId(serviceId)) {
+      return {
+        fixedPrice: tierDoc.fixedPrice,
+        discountPercent: tierDoc.discountPercent
+      };
+    }
+    
+    return null;
+  };
+
+  // Tiers and Locations are no longer auto-selected, leaving them empty means "All"
+
+  // Sync modal pricing inputs when active tier, active location, or existing pricing changes
+  useEffect(() => {
+    if (activeTierId && activeLocIds.length > 0 && isPricingModalOpen) {
+      const locIdToSync = activeLocIds[0]; // just use the first selected location to populate initial form values
+      const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(activeTierId));
+
+      const initialPrices = {};
+      const initialTypes = {};
+
+      tierServices.forEach((s) => {
+        const sId = findId(s.serviceId) || findId(s);
+        const sPricing = getPricingFromDoc(sId, activeTierId, locIdToSync);
+
+        if (sPricing) {
+          if (sPricing.fixedPrice !== undefined && sPricing.fixedPrice !== null) {
+            initialPrices[sId] = sPricing.fixedPrice;
+            initialTypes[sId] = "FIXED";
+          } else if (sPricing.discountPercent !== undefined && sPricing.discountPercent !== null) {
+            initialPrices[sId] = sPricing.discountPercent;
+            initialTypes[sId] = "DISCOUNT";
+          }
+        } else {
+          initialPrices[sId] = "";
+          initialTypes[sId] = "FIXED";
+        }
+      });
+
+      setPrices(initialPrices);
+      setPriceTypes(initialTypes);
+    }
+  }, [activeTierId, activeLocIds, allMappedServices, isPricingModalOpen, fullPackageData]);
+
+  // --- 🧬 MUTATIONS ---
+  const pricingMutation = useMutation({
+    mutationFn: bulkSavePackagePricing,
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
-      queryClient.invalidateQueries(["packages"]);
-      setEditingField(null);
-      toast.success("Pricing updated!");
+      queryClient.invalidateQueries(["packageFullDetails", pkgId]);
+      setIsPricingModalOpen(false);
+      setIsSingleModalOpen(false);
+      setPrices({});
+      setPriceTypes({});
+      setActiveTierId("");
+      setActiveLocIds([]);
+      setSingleTierId("");
+      setSingleServiceId("");
+      setSingleLocId("");
+      setSinglePrice("");
     }
   });
 
-  const startEditing = (field, value) => {
-    setEditingField(field);
-    setEditValue(value || "");
+  // --- ⚙️ EVENT HANDLERS ---
+  const handleOpenModal = () => {
+    setActiveTierId(selectedPricingTierId || "");
+    setActiveLocIds(selectedPricingLocIds.length > 0 ? [...selectedPricingLocIds] : []);
+    setIsPricingModalOpen(true);
   };
 
-  const handleSave = () => {
-    const basePricing = pkg.pricing || { type: "FIXED", fixedPrice: 0, discountPercentage: 0 };
-    let updatedPricing = { ...basePricing };
+  const handleSavePricing = () => {
+    if (!activeTierId) return toast.error("Please select a Tier.");
+    if (activeLocIds.length === 0) return toast.error("Please select at least one Location.");
 
-    if (editingField === "pricing.type") {
-      updatedPricing.type = editValue;
-    } else if (editingField === "pricing.fixedPrice") {
-      updatedPricing.fixedPrice = parseInt(editValue) || 0;
-    } else if (editingField === "pricing.discountPercentage") {
-      updatedPricing.discountPercentage = parseInt(editValue) || 0;
+    const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(activeTierId));
+
+    const newServicesArray = tierServices.map((s) => {
+      const sId = findId(s.serviceId) || findId(s);
+      const val = Number(prices[sId]);
+      const type = priceTypes[sId] || "FIXED";
+      const item = { serviceId: sId };
+      if (prices[sId] !== "" && !isNaN(val)) {
+        if (type === "FIXED") item.fixedPrice = val;
+        else item.discountPercent = val;
+      }
+      return item;
+    }).filter(s => s.fixedPrice !== undefined || s.discountPercent !== undefined);
+
+    const invalidDiscounts = newServicesArray.filter(s => s.discountPercent !== undefined && s.discountPercent > 100);
+    if (invalidDiscounts.length > 0) {
+      return toast.error("Discount cannot exceed 100%.");
     }
 
-    updateMutation.mutate({ pricing: updatedPricing });
+    let existingTierDoc = null;
+    let existingPricingArray = [];
+
+    // Extract existing pricing either from the new 'services' structure or fallback to 'pricing'
+    if (fullPackageData && fullPackageData.services) {
+      const tierObj = fullPackageData.services[findId(activeTierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(activeTierId));
+      if (tierObj && Array.isArray(tierObj.services)) {
+        const locMap = {};
+        tierObj.services.forEach(s => {
+          const sId = findId(s.serviceId);
+          if (Array.isArray(s.pricing)) {
+            s.pricing.forEach(p => {
+              const lId = findId(p.locationId);
+              if (!locMap[lId]) locMap[lId] = [];
+              const item = { serviceId: sId };
+              if (p.fixedPrice !== undefined && p.fixedPrice !== null) item.fixedPrice = p.fixedPrice;
+              if (p.discountPercent !== undefined && p.discountPercent !== null) item.discountPercent = p.discountPercent;
+              locMap[lId].push(item);
+            });
+          }
+        });
+        existingPricingArray = Object.keys(locMap).map(lId => ({ locationId: lId, services: locMap[lId] }));
+      }
+    } else if (fullPackageData && fullPackageData.pricing) {
+      if (Array.isArray(fullPackageData.pricing)) {
+        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(activeTierId));
+      } else {
+        existingTierDoc = fullPackageData.pricing[findId(activeTierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(activeTierId));
+      }
+      existingPricingArray = existingTierDoc && Array.isArray(existingTierDoc.pricing) ? existingTierDoc.pricing : [];
+    }
+
+    const newPricingArray = pkg.locations.map(loc => {
+      const locId = findId(loc);
+      if (activeLocIds.includes(locId)) {
+        return { locationId: locId, services: newServicesArray };
+      } else {
+        const existingLocPricing = existingPricingArray.find(lp => findId(lp.locationId) === locId);
+        if (existingLocPricing && Array.isArray(existingLocPricing.services) && existingLocPricing.services.length > 0) {
+          return { locationId: locId, services: existingLocPricing.services };
+        }
+        return null;
+      }
+    }).filter(item => item !== null);
+
+    const payload = {
+      packageId: pkgId,
+      tierId: activeTierId,
+      pricing: newPricingArray
+    };
+
+    if (existingTierDoc && existingTierDoc._id) {
+      payload._id = existingTierDoc._id;
+    }
+
+    pricingMutation.mutate(payload);
+  };
+
+  // --- 📊 PRICING DATA COMPILER FOR DISPLAY ---
+  const displayPricingData = useMemo(() => {
+    const rows = [];
+    
+    // Determine which tiers to show
+    let tierServices = [];
+    if (selectedPricingTierId) {
+      tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(selectedPricingTierId));
+    } else {
+      tierServices = allMappedServices; // show all
+    }
+
+    // Determine which locations to show
+    let locsToIterate = [];
+    if (selectedPricingLocIds.length > 0) {
+      locsToIterate = pkg.locations?.filter(l => selectedPricingLocIds.includes(findId(l))) || [];
+    } else {
+      locsToIterate = pkg.locations || []; // show all
+    }
+
+    locsToIterate.forEach((locObj) => {
+      const locId = findId(locObj);
+      const locName = locObj?.name || locObj?.cityName || "Location";
+
+      tierServices.forEach((s) => {
+        const sId = findId(s.serviceId) || findId(s);
+        const tId = findId(s.tierId);
+        const sPricing = getPricingFromDoc(sId, tId, locId);
+
+        let pricingStr = "—";
+        if (sPricing) {
+          if (sPricing.fixedPrice !== undefined && sPricing.fixedPrice !== null) {
+            pricingStr = `Fixed Price: ₹${sPricing.fixedPrice}`;
+          } else if (sPricing.discountPercent !== undefined && sPricing.discountPercent !== null) {
+            pricingStr = `Discount: ${sPricing.discountPercent}%`;
+          }
+        }
+
+        rows.push({
+          id: `${tId}-${locId}-${sId}`,
+          tierId: tId,
+          tierName: s.tierName,
+          serviceId: sId,
+          locationId: locId,
+          serviceName: s.name,
+          locationName: locName,
+          pricingDetail: pricingStr,
+          rawPricing: sPricing || null
+        });
+      });
+    });
+
+    return rows;
+  }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, pkg.locations, fullPackageData]);
+
+  const handleOpenSingleEdit = (tId, sId, locId, existingPricing) => {
+    setSingleTierId(tId);
+    setSingleServiceId(sId);
+    setSingleLocId(locId);
+    if (existingPricing) {
+      if (existingPricing.fixedPrice != null) {
+        setSinglePrice(existingPricing.fixedPrice);
+        setSinglePriceType("FIXED");
+      } else if (existingPricing.discountPercent != null) {
+        setSinglePrice(existingPricing.discountPercent);
+        setSinglePriceType("DISCOUNT");
+      }
+    } else {
+      setSinglePrice("");
+      setSinglePriceType("FIXED");
+    }
+    setIsSingleModalOpen(true);
+  };
+
+  const handleSaveSinglePricing = () => {
+    if (!singlePrice || isNaN(Number(singlePrice))) return toast.error("Enter a valid price.");
+    if (singlePriceType === "DISCOUNT" && Number(singlePrice) > 100) return toast.error("Discount cannot exceed 100%.");
+    
+    // Build payload to update only the specific service in the specific location for the selected tier
+    const payload = buildPayloadForCell(singleTierId, singleLocId, singleServiceId, {
+      [singlePriceType === "FIXED" ? "fixedPrice" : "discountPercent"]: Number(singlePrice)
+    });
+
+    pricingMutation.mutate(payload);
+  };
+
+  const handleDeleteSinglePricing = (tId, sId, locId) => {
+    if (!window.confirm("Are you sure you want to delete this pricing?")) return;
+    
+    // Build payload to remove the specific service from the specific location for the selected tier
+    const payload = buildPayloadForCell(tId, locId, sId, null);
+    
+    pricingMutation.mutate(payload);
+  };
+
+  // Helper to construct the payload when editing/deleting a single cell
+  const buildPayloadForCell = (tierId, locIdToChange, serviceIdToChange, newValue) => {
+    let existingTierDoc = null;
+    let existingPricingArray = [];
+
+    if (fullPackageData && fullPackageData.services) {
+      const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
+      if (tierObj && Array.isArray(tierObj.services)) {
+        const locMap = {};
+        tierObj.services.forEach(s => {
+          const sId = findId(s.serviceId);
+          if (Array.isArray(s.pricing)) {
+            s.pricing.forEach(p => {
+              const lId = findId(p.locationId);
+              if (!locMap[lId]) locMap[lId] = [];
+              const item = { serviceId: sId };
+              if (p.fixedPrice != null) item.fixedPrice = p.fixedPrice;
+              if (p.discountPercent != null) item.discountPercent = p.discountPercent;
+              locMap[lId].push(item);
+            });
+          }
+        });
+        existingPricingArray = Object.keys(locMap).map(lId => ({ locationId: lId, services: locMap[lId] }));
+      }
+    } else if (fullPackageData && fullPackageData.pricing) {
+      if (Array.isArray(fullPackageData.pricing)) {
+        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tierId));
+      } else {
+        existingTierDoc = fullPackageData.pricing[findId(tierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tierId));
+      }
+      existingPricingArray = existingTierDoc && Array.isArray(existingTierDoc.pricing) ? existingTierDoc.pricing : [];
+    }
+
+    const newPricingArray = pkg.locations.map(loc => {
+      const currentLocId = findId(loc);
+      let existingLocPricing = existingPricingArray.find(lp => findId(lp.locationId) === currentLocId);
+      let servicesForLoc = existingLocPricing && Array.isArray(existingLocPricing.services) ? [...existingLocPricing.services] : [];
+
+      if (currentLocId === locIdToChange) {
+        // We are modifying this location
+        const serviceIndex = servicesForLoc.findIndex(s => findId(s.serviceId) === serviceIdToChange);
+        if (newValue === null) {
+          // Delete
+          if (serviceIndex > -1) servicesForLoc.splice(serviceIndex, 1);
+        } else {
+          // Update or Add
+          const newItem = { serviceId: serviceIdToChange, ...newValue };
+          if (serviceIndex > -1) {
+            servicesForLoc[serviceIndex] = newItem;
+          } else {
+            servicesForLoc.push(newItem);
+          }
+        }
+      }
+
+      if (servicesForLoc.length > 0) {
+        return { locationId: currentLocId, services: servicesForLoc };
+      }
+      return null;
+    }).filter(item => item !== null);
+
+    const payload = {
+      packageId: pkgId,
+      tierId: tierId,
+      pricing: newPricingArray
+    };
+
+    if (existingTierDoc && existingTierDoc._id) {
+      payload._id = existingTierDoc._id;
+    }
+    
+    return payload;
   };
 
   return (
-    <div className={styles.detailsGridContainer}>
-      <div className={styles.detailColumn}>
-         <EditableRow 
-            label="Pricing Type" 
-            field="pricing.type" 
-            value={pkg.pricing?.type || "FIXED"} 
-            isEditing={editingField === "pricing.type"}
-            editValue={editValue}
-            setEditValue={setEditValue}
-            onStart={() => startEditing("pricing.type", pkg.pricing?.type)}
-            onSave={handleSave}
-            onCancel={() => setEditingField(null)}
-            type="select"
-            options={["FIXED", "DERIVED"]}
-         />
-         {pkg.pricing?.type === "FIXED" && (
-            <EditableRow 
-               label="Fixed Price (₹)" 
-               field="pricing.fixedPrice" 
-               value={pkg.pricing?.fixedPrice} 
-               isEditing={editingField === "pricing.fixedPrice"}
-               editValue={editValue}
-               setEditValue={setEditValue}
-               onStart={() => startEditing("pricing.fixedPrice", pkg.pricing?.fixedPrice)}
-               onSave={handleSave}
-               onCancel={() => setEditingField(null)}
-               type="number"
-            />
-         )}
-         <EditableRow 
-            label="Discount (%)" 
-            field="pricing.discountPercentage" 
-            value={pkg.pricing?.discountPercentage || 0} 
-            isEditing={editingField === "pricing.discountPercentage"}
-            editValue={editValue}
-            setEditValue={setEditValue}
-            onStart={() => startEditing("pricing.discountPercentage", pkg.pricing?.discountPercentage || 0)}
-            onSave={handleSave}
-            onCancel={() => setEditingField(null)}
-            type="number"
-         />
+    <div className={styles.tableWrapper}>
+      <div className={styles.subSectionHeader}>
+        <h3 className={styles.subSectionTitle}>Package Tier Pricing</h3>
+        <button className={styles.addNewBtn} onClick={handleOpenModal}>
+          <PlusCircle size={16} /> Add / Update Pricing
+        </button>
       </div>
-    </div>
-  );
-};
 
-const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart, onSave, onCancel, type = "text", options = [], canEdit = true }) => {
-  return (
-    <div className={styles.detailRow}>
-      <label className={styles.fieldLabel}>{label}</label>
-      <div className={styles.fieldValueContainer}>
-         {isEditing ? (
-           <div className={styles.editInputGroup}>
-              {type === "select" ? (
-                <select 
-                   className={styles.inlineSelect}
-                   value={editValue}
-                   onChange={(e) => setEditValue(e.target.value)}
-                   autoFocus
-                >
-                   {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                </select>
+      {/* Tier & Location Selector Row */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gap: "24px",
+          marginBottom: "32px",
+          borderBottom: "1px solid #edf2f7",
+          paddingBottom: "24px",
+        }}
+      >
+        {/* Tier Selector */}
+        <div>
+          <label className={styles.fieldLabel} style={{ marginBottom: "8px", fontSize: "12px", color: "#718096", display: "block" }}>
+            1. SELECT TIER
+          </label>
+          <select
+            className={styles.priceInput}
+            style={{ width: "100%", height: "42px", borderRadius: "10px", fontSize: "14px" }}
+            value={selectedPricingTierId || ""}
+            onChange={(e) => setSelectedPricingTierId(e.target.value)}
+          >
+            <option value="">All Tiers</option>
+            {pkg.tiers?.map((t) => {
+              const actualTierId = resolveTierId(t, allTiersList);
+              return (
+                <option key={findId(t)} value={actualTierId}>
+                  {t.name || t.tierName || "Tier"}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        {/* Location Dropdown Selector */}
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+            <label className={styles.fieldLabel} style={{ marginBottom: 0, fontSize: "12px", color: "#718096" }}>
+              2. SELECT LOCATIONS
+            </label>
+            <button
+              style={{ fontSize: "10px", color: "#1089cb", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+              onClick={() => {
+                if (selectedPricingLocIds.length === (pkg.locations || []).length) {
+                  setSelectedPricingLocIds([]);
+                } else {
+                  setSelectedPricingLocIds((pkg.locations || []).map((l) => findId(l)));
+                }
+              }}
+            >
+              {selectedPricingLocIds.length === (pkg.locations || []).length ? "Deselect All" : "Select All"}
+            </button>
+          </div>
+          <div style={{ position: "relative" }} ref={dropdownRef}>
+            <div
+              className={styles.priceInput}
+              style={{
+                width: "100%",
+                height: "auto",
+                minHeight: "42px",
+                borderRadius: "10px",
+                fontSize: "13px",
+                padding: "8px 12px",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "4px",
+                cursor: "pointer",
+                background: "#fff",
+                border: isLocPricingDropdownOpen ? "1px solid #1089cb" : "1px solid #e2e8f0",
+              }}
+              onClick={() => setIsLocPricingDropdownOpen(!isLocPricingDropdownOpen)}
+            >
+              {selectedPricingLocIds.length === 0 ? (
+                <span style={{ color: "#94a3b8" }}>All Locations</span>
               ) : (
-                <input 
-                  type={type}
-                  className={styles.inlineInput}
-                  value={editValue}
-                  onChange={(e) => setEditValue(e.target.value)}
-                  autoFocus
-                />
+                selectedPricingLocIds.map((locId) => {
+                  const loc = pkg.locations?.find((l) => findId(l) === locId);
+                  return (
+                    <span
+                      key={locId}
+                      style={{
+                        background: "#f0fdf4",
+                        color: "#05cd99",
+                        padding: "2px 8px",
+                        borderRadius: "4px",
+                        fontSize: "11px",
+                        border: "1px solid #bcf0da",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "4px",
+                      }}
+                    >
+                      {loc?.name || loc?.cityName || "Loc"}
+                      <X
+                        size={10}
+                        style={{ cursor: "pointer" }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedPricingLocIds((prev) => prev.filter((p) => p !== locId));
+                        }}
+                      />
+                    </span>
+                  );
+                })
+              )}
+            </div>
+            {isLocPricingDropdownOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "100%",
+                  left: 0,
+                  right: 0,
+                  background: "#fff",
+                  boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)",
+                  borderRadius: "10px",
+                  marginTop: "4px",
+                  zIndex: 100,
+                  maxHeight: "250px",
+                  overflowY: "auto",
+                  border: "1px solid #e2e8f0",
+                }}
+              >
+                <div
+                  style={{
+                    padding: "8px 12px",
+                    borderBottom: "1px solid #f1f5f9",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    background: "#f8fafc",
+                  }}
+                >
+                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#64748b" }}>Select Multiple</span>
+                  <button
+                    onClick={() => setIsLocPricingDropdownOpen(false)}
+                    style={{
+                      background: "#1089cb",
+                      color: "#fff",
+                      border: "none",
+                      padding: "2px 8px",
+                      borderRadius: "4px",
+                      fontSize: "10px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Done
+                  </button>
+                </div>
+                {pkg.locations?.map((loc) => {
+                  const locId = findId(loc);
+                  const isSelected = selectedPricingLocIds.includes(locId);
+                  return (
+                    <div
+                      key={locId}
+                      style={{
+                        padding: "8px 12px",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        background: isSelected ? "#f8fafc" : "transparent",
+                        fontSize: "13px",
+                      }}
+                      onClick={() => {
+                        setSelectedPricingLocIds((prev) =>
+                          prev.includes(locId) ? prev.filter((p) => p !== locId) : [...prev, locId]
+                        );
+                      }}
+                    >
+                      <input type="checkbox" checked={isSelected} readOnly style={{ cursor: "pointer" }} />
+                      <span>{loc.name || loc.cityName}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Single Pricing Edit Modal */}
+      <Modal
+        isOpen={isSingleModalOpen}
+        onClose={() => setIsSingleModalOpen(false)}
+        title="Edit Pricing"
+        size="md"
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "8px 0" }}>
+          <div style={{ display: "flex", gap: "12px", alignItems: "flex-end" }}>
+            <div style={{ flex: 1 }}>
+              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>Type</label>
+              <select
+                className={styles.priceInput}
+                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                value={singlePriceType}
+                onChange={(e) => setSinglePriceType(e.target.value)}
+              >
+                <option value="FIXED">Fixed Price (₹)</option>
+                <option value="DISCOUNT">Discount (%)</option>
+              </select>
+            </div>
+            <div style={{ flex: 1, position: "relative" }}>
+              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>
+                Value {singlePriceType === "FIXED" ? "(₹)" : "(%)"}
+              </label>
+              <input
+                type="number"
+                className={styles.priceInput}
+                placeholder={singlePriceType === "FIXED" ? "e.g. 5000" : "e.g. 10"}
+                value={singlePrice}
+                onChange={(e) => setSinglePrice(e.target.value)}
+                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: singlePriceType === "DISCOUNT" && Number(singlePrice) > 100 ? "1px solid #ef4444" : "1px solid #e2e8f0" }}
+              />
+              {singlePriceType === "DISCOUNT" && Number(singlePrice) > 100 && (
+                <span style={{ position: "absolute", bottom: "-16px", right: "2px", color: "#ef4444", fontSize: "10px" }}>Max 100 allowed</span>
+              )}
+            </div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "16px" }}>
+            <button
+              onClick={() => setIsSingleModalOpen(false)}
+              style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid #e2e8f0", background: "white", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSaveSinglePricing}
+              disabled={pricingMutation.isPending}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "8px",
+                border: "none",
+                background: "#05cd99",
+                color: "white",
+                fontWeight: 600,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px"
+              }}
+            >
+              {pricingMutation.isPending ? <Loader2 size={16} className={styles.spin} /> : <Check size={16} />}
+              Save
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Main Pricing Display Table */}
+      {displayPricingData.length > 0 ? (
+        <Table
+          loading={isFetchingPricing}
+          columns={[
+            {
+              header: "Service",
+              key: "serviceName",
+              render: (row) => <span style={{ fontWeight: 600, color: "#1e293b" }}>{row.serviceName}</span>
+            },
+            {
+              header: "Tier",
+              key: "tierName",
+              render: (row) => <span style={{ color: "#475569" }}>{row.tierName}</span>
+            },
+            {
+              header: "Location",
+              key: "locationName",
+              render: (row) => <span style={{ color: "#475569" }}>{row.locationName}</span>
+            },
+            {
+              header: "Pricing Details",
+              key: "pricingDetail",
+              render: (row) => {
+                const isNotSet = row.pricingDetail === "—";
+                return (
+                  <span
+                    style={{
+                      display: "inline-block",
+                      padding: isNotSet ? "2px 0px" : "4px 10px",
+                      background: isNotSet ? "none" : "#f0f9ff",
+                      color: isNotSet ? "#a3aed0" : "#1089cb",
+                      borderRadius: "6px",
+                      fontSize: "12px",
+                      fontWeight: isNotSet ? 400 : 600,
+                    }}
+                  >
+                    {isNotSet ? "Not set" : row.pricingDetail}
+                  </span>
+                );
+              }
+            },
+            {
+              header: "Action",
+              key: "actions",
+              render: (row) => (
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  {row.rawPricing && (
+                    <>
+                      <button 
+                        onClick={() => handleOpenSingleEdit(row.tierId, row.serviceId, row.locationId, row.rawPricing)} 
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#3182ce', padding: '4px' }}
+                        title="Edit Price"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteSinglePricing(row.tierId, row.serviceId, row.locationId)} 
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#e53e3e', padding: '4px' }}
+                        title="Delete Price"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </>
+                  )}
+                </div>
               )
             }
-              <div className={styles.editActions}>
-                 <button className={styles.saveBtn} onClick={onSave}><Check size={16} /></button>
-                 <button className={styles.cancelBtn} onClick={onCancel}><X size={16} /></button>
-              </div>
-           </div>
-         ) : (
-           <div className={styles.displayValueGroup}>
-              <span className={styles.fieldDisplayValue}>{value || (value === 0 ? "0" : "Not Set")}</span>
-              {canEdit && (
-                <button className={styles.inlineEditBtn} onClick={onStart}>
-                  <Pencil size={14} />
+          ]}
+          data={displayPricingData}
+        />
+      ) : (
+        <div className={styles.noDataState} style={{ height: "200px" }}>
+          <p>No pricing details found. Check your mapped services.</p>
+        </div>
+      )}
+
+      {/* Pricing Input Modal Popup */}
+      {isPricingModalOpen && (
+        <Modal isOpen={true} onClose={() => setIsPricingModalOpen(false)} title="Add / Update Services Pricing">
+          <div className={styles.modalContent} style={{ padding: "24px", minWidth: "520px", maxHeight: "80vh", overflowY: "auto" }}>
+            
+            {/* Modal Tier Selection */}
+            <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "6px", fontSize: "12px", color: "#718096" }}>
+              SELECT TIER
+            </label>
+            <select
+              className={styles.priceInput}
+              style={{ width: "100%", height: "42px", borderRadius: "10px", fontSize: "14px", marginBottom: "20px" }}
+              value={activeTierId}
+              onChange={(e) => setActiveTierId(e.target.value)}
+            >
+              <option value="">Choose Tier...</option>
+              {pkg.tiers?.map((t) => {
+                const actualTierId = resolveTierId(t, allTiersList);
+                return (
+                  <option key={findId(t)} value={actualTierId}>
+                    {t.name || t.tierName || "Tier"}
+                  </option>
+                );
+              })}
+            </select>
+
+            {/* Modal Location Selection */}
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                <label className={styles.fieldLabel} style={{ marginBottom: 0, fontSize: "12px", color: "#718096" }}>
+                  SELECT LOCATIONS
+                </label>
+                <button
+                  style={{ fontSize: "10px", color: "#1089cb", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+                  onClick={() => {
+                    if (activeLocIds.length === (pkg.locations || []).length) {
+                      setActiveLocIds([]);
+                    } else {
+                      setActiveLocIds((pkg.locations || []).map((l) => findId(l)));
+                    }
+                  }}
+                >
+                  {activeLocIds.length === (pkg.locations || []).length ? "Deselect All" : "Select All"}
                 </button>
-              )}
-           </div>
-         )}
-      </div>
+              </div>
+              <div style={{ position: "relative", marginBottom: "24px" }} ref={modalDropdownRef}>
+                <div
+                  className={styles.priceInput}
+                  style={{
+                    width: "100%",
+                    height: "auto",
+                    minHeight: "42px",
+                    borderRadius: "10px",
+                    fontSize: "13px",
+                    padding: "8px 12px",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "4px",
+                    cursor: "pointer",
+                    background: "#fff",
+                    border: isModalLocDropdownOpen ? "1px solid #1089cb" : "1px solid #e2e8f0",
+                  }}
+                  onClick={() => setIsModalLocDropdownOpen(!isModalLocDropdownOpen)}
+                >
+                  {activeLocIds.length === 0 ? (
+                    <span style={{ color: "#94a3b8" }}>Select Locations...</span>
+                  ) : (
+                    activeLocIds.map((locId) => {
+                      const loc = pkg.locations?.find((l) => findId(l) === locId);
+                      return (
+                        <span
+                          key={locId}
+                          style={{
+                            background: "#f0fdf4",
+                            color: "#05cd99",
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            fontSize: "11px",
+                            border: "1px solid #bcf0da",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "4px",
+                          }}
+                        >
+                          {loc?.name || loc?.cityName || "Loc"}
+                          <X
+                            size={10}
+                            style={{ cursor: "pointer" }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveLocIds((prev) => prev.filter((p) => p !== locId));
+                            }}
+                          />
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+                {isModalLocDropdownOpen && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      width: "100%",
+                      background: "#fff",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: "8px",
+                      marginTop: "4px",
+                      zIndex: 10,
+                      maxHeight: "200px",
+                      overflowY: "auto",
+                      boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: "8px 12px",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        background: "#f8fafc",
+                        borderBottom: "1px solid #e2e8f0"
+                      }}
+                    >
+                      <span style={{ fontSize: "11px", fontWeight: 600, color: "#64748b" }}>Select Multiple</span>
+                      <button
+                        onClick={() => setIsModalLocDropdownOpen(false)}
+                        style={{ background: "#1089cb", color: "#fff", border: "none", padding: "2px 8px", borderRadius: "4px", fontSize: "10px", cursor: "pointer" }}
+                      >
+                        Done
+                      </button>
+                    </div>
+                    {pkg.locations?.map((loc) => {
+                      const locId = findId(loc);
+                      const isSelected = activeLocIds.includes(locId);
+                      return (
+                        <div
+                          key={locId}
+                          style={{
+                            padding: "8px 12px",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            background: isSelected ? "#f8fafc" : "transparent",
+                            fontSize: "13px",
+                          }}
+                          onClick={() => {
+                            setActiveLocIds((prev) =>
+                              prev.includes(locId) ? prev.filter((p) => p !== locId) : [...prev, locId]
+                            );
+                          }}
+                        >
+                          <input type="checkbox" checked={isSelected} readOnly style={{ cursor: "pointer" }} />
+                          <span>{loc.name || loc.cityName}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Services pricing input rows */}
+            {activeTierId && activeLocIds.length > 0 ? (
+              <>
+                <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "12px", fontSize: "12px", color: "#718096" }}>
+                  SET SERVICES PRICING
+                </label>
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "24px" }}>
+                  {allMappedServices
+                    .filter((s) => findId(s.tierId) === findId(activeTierId))
+                    .map((s) => {
+                      const sId = findId(s.serviceId) || findId(s);
+                      const activeType = priceTypes[sId] || "FIXED";
+                      
+                      return (
+                        <div
+                          key={sId}
+                          style={{
+                            background: "#f8fafc",
+                            borderRadius: "10px",
+                            padding: "12px 14px",
+                            border: "1px solid #e2e8f0"
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+                            <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px", flex: 1 }}>
+                              {s.name}
+                            </span>
+                            
+                            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
+                              {/* Pricing Type selection: FIXED or DISCOUNT */}
+                              <select
+                                className={styles.priceInput}
+                                style={{ width: "130px", height: "36px", padding: "6px 8px", fontSize: "12px", borderRadius: "6px" }}
+                                value={activeType}
+                                onChange={(e) => setPriceTypes(prev => ({ ...prev, [sId]: e.target.value }))}
+                              >
+                                <option value="FIXED">Fixed Price</option>
+                                <option value="DISCOUNT">Discount (%)</option>
+                              </select>
+
+                              <div style={{ display: "flex", flexDirection: "column", gap: "2px", alignItems: "flex-end", position: "relative" }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                                  <span style={{ color: "#94a3b8", fontWeight: 600, fontSize: "13px" }}>
+                                    {activeType === "FIXED" ? "₹" : "%"}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    className={styles.priceInput}
+                                    style={{ width: "100px", padding: "6px 8px", fontSize: "13px", borderRadius: "6px", height: "36px", border: activeType === "DISCOUNT" && Number(prices[sId]) > 100 ? "1px solid #ef4444" : "1px solid #e2e8f0" }}
+                                    value={prices[sId] !== undefined ? prices[sId] : ""}
+                                    onChange={(e) => setPrices(prev => ({ ...prev, [sId]: e.target.value }))}
+                                    placeholder="0"
+                                    min="0"
+                                  />
+                                </div>
+                                {activeType === "DISCOUNT" && Number(prices[sId]) > 100 && (
+                                  <span style={{ position: "absolute", bottom: "-14px", right: "2px", color: "#ef4444", fontSize: "10px", whiteSpace: "nowrap" }}>Max 100 allowed</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {allMappedServices.filter((s) => findId(s.tierId) === findId(activeTierId)).length === 0 && (
+                    <p style={{ fontSize: "12px", color: "#a3aed0", fontStyle: "italic", textAlign: "center", padding: "12px" }}>
+                      No services mapped to this tier. Please map services first.
+                    </p>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
+                  <button
+                    className={styles.modalCancelBtn}
+                    onClick={() => setIsPricingModalOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className={styles.addNewBtn}
+                    disabled={pricingMutation.isPending}
+                    onClick={handleSavePricing}
+                  >
+                    {pricingMutation.isPending ? (
+                      <Loader2 className="gx-spin" size={18} />
+                    ) : (
+                      "Save Changes"
+                    )}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div style={{ textAlign: "center", padding: "24px", color: "#cbd5e1", fontSize: "13px" }}>
+                Select a Tier and Location above to set pricing.
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

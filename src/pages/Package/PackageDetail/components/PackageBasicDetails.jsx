@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useRef, useEffect, useMemo } from "react";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { updatePackage } from "../../../../services/packageServices";
+import { fetchCategories } from "../../../../services/categoryServices";
 import { Pencil, Check, X, Upload, Bold, Type, List, ListOrdered, Package as PackageIcon } from "lucide-react";
 import { uploadLocationImage } from "../../../../services/locationServices";
 import styles from "../../packageDetail.module.css";
@@ -10,6 +11,28 @@ const PackageBasicDetails = ({ pkg }) => {
   const queryClient = useQueryClient();
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
+
+  const { data: categoriesRes } = useQuery({
+    queryKey: ["allCategoriesForPackageDetail"],
+    queryFn: () => fetchCategories({ type: "service", isActive: true }),
+  });
+
+  const categoriesList = useMemo(() => {
+    if (!categoriesRes) return [];
+    const raw = categoriesRes.categories || categoriesRes.data || categoriesRes;
+    let list = [];
+    if (Array.isArray(raw)) {
+      list = raw;
+    } else if (raw?.data && Array.isArray(raw.data)) {
+      list = raw.data;
+    } else if (typeof raw === "object" && raw !== null) {
+      const possibleKeys = Object.keys(raw).filter((k) =>
+        Array.isArray(raw[k]),
+      );
+      if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
+    }
+    return list;
+  }, [categoriesRes]);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updatePackage(pkg._id || pkg.id, payload),
@@ -46,6 +69,17 @@ const PackageBasicDetails = ({ pkg }) => {
     }
   };
 
+  // Resolve category name from object or plain ID string
+  const getCategoryName = () => {
+    const cat = pkg.category || pkg.categoryId;
+    if (!cat) return "Not Set";
+    if (typeof cat === "object" && (cat.name || cat.label)) return cat.name || cat.label;
+    // cat is a plain ID string — look it up in fetched list
+    const catId = typeof cat === "object" ? (cat._id || cat.id) : cat;
+    const found = categoriesList.find(c => (c._id || c.id) === catId);
+    return found?.name || found?.label || found?.value || catId || "Not Set";
+  };
+
   return (
     <div className={styles.detailsGridContainer}>
       {/* Left Column */}
@@ -64,9 +98,18 @@ const PackageBasicDetails = ({ pkg }) => {
          <EditableRow 
             label="Category" 
             field="categoryId" 
-            value={pkg.categoryId || pkg.category || "Not Set"} 
-            isEditing={false}
-            canEdit={false}
+            value={getCategoryName()} 
+            isEditing={editingField === "categoryId"}
+            editValue={editValue}
+            setEditValue={setEditValue}
+            onStart={() => startEditing("categoryId", pkg.categoryId || (typeof pkg.category === 'object' ? pkg.category?._id || pkg.category?.id : pkg.category))}
+            onSave={handleSave}
+            onCancel={() => setEditingField(null)}
+            type="select"
+            options={[
+              { value: "", label: "Select Category" },
+              ...categoriesList.map(c => ({ value: c._id || c.id, label: c.name || c.label || c.value }))
+            ]}
          />
       </div>
 
@@ -102,8 +145,8 @@ const PackageBasicDetails = ({ pkg }) => {
          />
       </div>
 
-      <div className={styles.imageSectionBottom} style={{ gridColumn: '1 / -1', display: 'flex', gap: '20px' }}>
-        <div>
+      <div className={styles.imageSectionBottom} style={{ gridColumn: '1 / -1', display: 'flex', gap: '20px', width: '100%' }}>
+        <div style={{ flex: 1 }}>
           <label className={styles.fieldLabel}>Thumbnail Image</label>
           <div 
             className={styles.detailImageContainer}
@@ -137,7 +180,7 @@ const PackageBasicDetails = ({ pkg }) => {
           </div>
         </div>
 
-        <div>
+        <div style={{ flex: 1 }}>
           <label className={styles.fieldLabel}>Banner Image</label>
           <div 
             className={styles.detailImageContainer}
@@ -220,7 +263,11 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
                    onChange={(e) => setEditValue(e.target.value)}
                    autoFocus
                 >
-                   {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                   {options.map(opt => {
+                     const val = typeof opt === 'object' ? opt.value : opt;
+                     const label = typeof opt === 'object' ? opt.label : opt;
+                     return <option key={val} value={val}>{label}</option>;
+                   })}
                 </select>
               ) : (
                 <input 

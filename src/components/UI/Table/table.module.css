@@ -1,12 +1,8 @@
 /* Container for the entire table */
 .tableWrapper {
   width: 100%;
-  overflow-x: auto; /* Horizontal scroll yahan se aayega */
   background: #ffffff;
   border-radius: 16px;
-  /* Scrollbar ko custom style de sakte ho taaki responsive dikhe */
-  scrollbar-width: thin; 
-  scrollbar-color: #cbd5e0 #f1f1f1;
 }
 
 /* Base Table Styling */
@@ -15,8 +11,6 @@
   border-collapse: collapse !important;
   border-spacing: 0;
   text-align: left;
-  /* Ye line important hai responsive ke liye: */
-  min-width: 900px; 
 }
 
 /* --- Headers (TH) --- */

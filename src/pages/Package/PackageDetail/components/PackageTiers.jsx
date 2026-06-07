@@ -4,7 +4,7 @@ import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "luc
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchTiers } from "../../../../services/tierServices";
-import { updatePackage } from "../../../../services/packageServices";
+import { updatePackage, addPackageTiers } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
 
@@ -47,17 +47,16 @@ const PackageTiers = ({ pkg }) => {
   }, []);
 
   const saveTiersMutation = useMutation({
-    mutationFn: async (tierIds) => {
+    mutationFn: async ({ tierIds, isDelete }) => {
       const tierObjects = tierIds.map((id) => {
         const t = allTiersList.find((at) => findId(at) === id) || {};
         return {
           name: t.name || t.tierName || "",
-          tierId: id,
-          isActive: true,
+          tierId: id
         };
       });
       const pkgId = pkg._id || pkg.id;
-      return updatePackage(pkgId, { tiers: tierObjects });
+      return addPackageTiers(pkgId, tierObjects, isDelete);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
@@ -83,6 +82,14 @@ const PackageTiers = ({ pkg }) => {
     setSelectedTierIds((prev) =>
       prev.includes(tierId) ? prev.filter((i) => i !== tierId) : [...prev, tierId]
     );
+  };
+
+  const handleDeleteTier = (tier) => {
+    if (!window.confirm("Are you sure you want to remove this tier from the package?")) return;
+    const tierId = findId(tier);
+    const currentIds = mappedTiers.map(t => findId(t));
+    const newIds = currentIds.filter(id => id !== tierId);
+    saveTiersMutation.mutate({ tierIds: newIds, isDelete: true });
   };
 
   const filteredList = useMemo(
@@ -143,25 +150,18 @@ const PackageTiers = ({ pkg }) => {
           {
             header: "Actions",
             key: "actions",
-            render: (t) => {
-              const tId = t.tierId || findId(t);
-              return (
+            render: (tier) => (
+              <div style={{ display: "flex", gap: "8px" }}>
                 <button
                   className={styles.deleteBtnTable}
                   title="Remove Tier"
-                  onClick={() => {
-                    if (!window.confirm("Remove this tier?")) return;
-                    const newIds = mappedTiers
-                      .map((mt) => mt.tierId || findId(mt))
-                      .filter((id) => id !== tId);
-                    saveTiersMutation.mutate(newIds);
-                  }}
+                  onClick={() => handleDeleteTier(tier)}
                 >
                   <Trash2 size={16} />
                 </button>
-              );
-            },
-          },
+              </div>
+            ),
+          }
         ]}
         data={mappedTiers}
       />
@@ -405,7 +405,7 @@ const PackageTiers = ({ pkg }) => {
                 className={styles.addNewBtn}
                 style={{ padding: "10px 30px", borderRadius: "10px", minWidth: "120px" }}
                 disabled={saveTiersMutation.isPending}
-                onClick={() => saveTiersMutation.mutate(selectedTierIds)}
+                onClick={() => saveTiersMutation.mutate({ tierIds: selectedTierIds, isDelete: false })}
               >
                 {saveTiersMutation.isPending ? (
                   <Loader2 className="gx-spin" size={18} />

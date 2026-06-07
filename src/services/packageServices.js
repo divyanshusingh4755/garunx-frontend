@@ -9,8 +9,21 @@ const handleError = (error, defaultMessage) => {
 const findId = (obj) => {
   if (!obj) return null;
   if (typeof obj === "string") return obj;
-  if (typeof obj === "object" && obj.$oid) return obj.$oid;
-  return obj._id || obj.id;
+  const val =
+    obj._id ||
+    obj.id ||
+    obj;
+
+  if (!val) return null;
+  if (typeof val === "string") return val;
+  if (typeof val === "object") {
+    if (val.$oid) return String(val.$oid);
+    if (typeof val.toString === "function") {
+      const str = val.toString();
+      if (str && str !== "[object Object]") return str;
+    }
+  }
+  return String(val);
 };
 
 // 1. Fetch All Packages (with Query Params)
@@ -90,15 +103,48 @@ export const updatePackageStatus = async (id, isActive) => {
   }
 };
 
+// 7. Fetch Package Diagnostics
+export const fetchPackageDiagnostics = async (id) => {
+  const packageId = findId(id);
+  try {
+    const response = await axiosInstance.get(`/package/${packageId}/diagnostics`);
+    return response.data?.data || response.data;
+  } catch (error) {
+    console.error("Fetch Package Diagnostics Error:", error);
+    throw error;
+  }
+};
+
 // 7. Add Locations to Package (POST /package/:id/locations)
-export const addPackageLocations = async (id, locations) => {
-  const tid = toast.loading("Adding locations...");
+export const addPackageLocations = async (id, locations, isDelete = false) => {
+  const loadingMsg = isDelete ? "Removing location..." : "Adding locations...";
+  const successMsg = isDelete ? "Location removed successfully!" : "Locations added successfully!";
+  const errorMsg = isDelete ? "Failed to remove location" : "Failed to add locations";
+
+  const tid = toast.loading(loadingMsg);
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.ADD_PACKAGE_LOCATIONS(id), { locations });
-    toast.success("Locations added successfully!", { id: tid });
+    toast.success(successMsg, { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Failed to add locations"), { id: tid });
+    toast.error(handleError(error, errorMsg), { id: tid });
+    throw error;
+  }
+};
+
+// Add Tiers to Package (POST /package/:id/tiers)
+export const addPackageTiers = async (id, tiers, isDelete = false) => {
+  const loadingMsg = isDelete ? "Removing tier..." : "Adding tiers...";
+  const successMsg = isDelete ? "Tier removed successfully!" : "Tiers added successfully!";
+  const errorMsg = isDelete ? "Failed to remove tier" : "Failed to add tiers";
+
+  const tid = toast.loading(loadingMsg);
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.ADD_PACKAGE_TIERS(id), { tiers });
+    toast.success(successMsg, { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, errorMsg), { id: tid });
     throw error;
   }
 };
@@ -112,6 +158,84 @@ export const removePackageLocation = async (id, locations) => {
     return response.data;
   } catch (error) {
     toast.error(handleError(error, "Failed to remove location"), { id: tid });
+    throw error;
+  }
+};
+
+// 9. Bulk Save Package Tier Services Map (POST /package-tier-map/bulk)
+export const bulkSavePackageTierMap = async ({ payload, isDelete = false }) => {
+  const loadingMsg = isDelete ? "Removing service mapping..." : "Saving package services...";
+  const successMsg = isDelete ? "Service mapping removed successfully!" : "Package services saved successfully!";
+  const errorMsg = isDelete ? "Failed to remove service mapping" : "Failed to save package services";
+
+  const tid = toast.loading(loadingMsg);
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.BULK_PACKAGE_TIER_MAP, payload);
+    toast.success(successMsg, { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, errorMsg), { id: tid });
+    throw error;
+  }
+};
+
+// 10. Fetch Package Services Mapped to Tier (GET /package-tier-map/:packageId/:tierId)
+export const fetchPackageServicesByTier = async (packageId, tierId) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_TIER_MAP(packageId, tierId));
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    console.error("Fetch Package Services by Tier Error:", error);
+    throw error;
+  }
+};
+
+// 11. Delete Package Tier Map (DELETE /package-tier-map/:packageId/:tierId)
+export const deletePackageTierMap = async (packageId, tierId) => {
+  const tid = toast.loading("Removing service mapping...");
+  try {
+    const response = await axiosInstance.delete(API_ENDPOINTS.DELETE_PACKAGE_TIER_MAP(packageId, tierId));
+    toast.success("Service mapping removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove service mapping"), { id: tid });
+    throw error;
+  }
+};
+
+// 11. Bulk Save Package Tier Services Pricing (POST /package-tier-pricing/bulk)
+export const bulkSavePackagePricing = async (payload) => {
+  const tid = toast.loading("Saving package pricing...");
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.BULK_PACKAGE_TIER_PRICING, payload);
+    toast.success("Package pricing saved successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to save package pricing"), { id: tid });
+    throw error;
+  }
+};
+
+// 12. Fetch Package Pricing by Tier (GET /package-tier-pricing/resolve?packageId=...&tierId=...)
+export const fetchPackagePricingByTier = async (packageId, tierId) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_TIER_PRICING, {
+      params: { packageId, tierId }
+    });
+    return response.data?.data || response.data || [];
+  } catch (error) {
+    console.error("Fetch Package Pricing Error:", error);
+    throw error;
+  }
+};
+
+// 13. Fetch Package Full Details (GET /package/:id/full)
+export const fetchPackageFullDetails = async (id, customHeaders = {}) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_FULL(id), { headers: customHeaders });
+    return response.data?.data || response.data;
+  } catch (error) {
+    console.error("Fetch Package Full Details Error:", error);
     throw error;
   }
 };

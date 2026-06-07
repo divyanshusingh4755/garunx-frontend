@@ -17,13 +17,16 @@ import {
   MoreVertical,
   ChevronLeft,
   ChevronRight,
-  UserCheck
+  UserCheck,
+  Loader2,
+  AlertTriangle,
+  CheckCircle
 } from "lucide-react";
 import {
   fetchServices,
   removeService,
   updateService,
-  toggleServiceStatus
+  updateServiceStatusAPI
 } from "../../services/serviceServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
@@ -33,9 +36,10 @@ import ServiceForm from "./ServiceForm";
 import SubserviceForm from "./SubserviceForm";
 import styles from "./manageService.module.css";
 import usersStyles from "../Users/users.module.css";
+import locationStyles from "../Location/locationList.module.css";
 import { fetchCategories } from "../../services/categoryServices";
+import { fetchPackages } from "../../services/packageServices";
 import { toast } from "react-hot-toast";
-
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -66,6 +70,12 @@ const ManageService = () => {
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubModalOpen, setIsSubModalOpen] = useState(false);
+  
+  // Deactivation Diagnosis States
+  const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
+  const [diagnosisData, setDiagnosisData] = useState(null);
+  const [serviceToDeactivate, setServiceToDeactivate] = useState(null);
+  const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
   const [editingSubservice, setEditingSubservice] = useState(null);
 
   const [showFilters, setShowFilters] = useState(false);
@@ -127,6 +137,49 @@ const ManageService = () => {
     placeholderData: (previousData) => previousData,
   });
 
+  // Fetch packages for mapping IDs in impact diagnosis
+  const { data: packagesRes } = useQuery({
+    queryKey: ["packagesMapping"],
+    queryFn: () => fetchPackages({ limit: 1000 }),
+  });
+  const allPackagesList = useMemo(() => {
+    if (!packagesRes) return [];
+    const raw = packagesRes.packages || packagesRes.data || packagesRes;
+    if (Array.isArray(raw)) return raw;
+    if (raw?.data && Array.isArray(raw.data)) return raw.data;
+    return [];
+  }, [packagesRes]);
+
+  // Helper to resolve impact IDs to Names
+  const resolveImpactName = (item, parentKey) => {
+    if (typeof item === "object" && item !== null) {
+      return item.name || item.title || item.tierName || null;
+    }
+    const val = String(item);
+    
+    // Attempt to map from context if it looks like an ID
+    if (val.length === 24) {
+      if (parentKey.toLowerCase().includes("package")) {
+        const p = allPackagesList.find(x => findId(x) === val);
+        if (p) return p.name || p.title;
+      }
+      if (parentKey.toLowerCase().includes("category")) {
+        const c = categoriesList.find(x => findId(x) === val);
+        if (c) return c.name;
+      }
+      if (parentKey.toLowerCase().includes("service")) {
+        const s = services?.data?.find(x => findId(x) === val);
+        if (s) return s.name;
+      }
+      return null; // Hide raw IDs completely
+    }
+
+    // Hide raw numbers (like counts) or raw primitives
+    if (!isNaN(val)) return null;
+    
+    return val;
+  };
+
   // Switch to full API based logic with live search
   const displayServices = useMemo(() => {
     let filtered = Array.isArray(services?.data) ? services.data : [];
@@ -177,9 +230,36 @@ const ManageService = () => {
     },
   });
   const statusMutation = useMutation({
-    mutationFn: ({ id, currentStatus }) => toggleServiceStatus(id, currentStatus),
-    onSuccess: () => queryClient.invalidateQueries(["services"]),
+    mutationFn: ({ id, payload }) => updateServiceStatusAPI(id, payload, false),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["services"]);
+      setDiagnosisModalOpen(false);
+    },
   });
+
+  const handleToggleStatus = async (row) => {
+    if (row.isActive) {
+      // Deactivating -> Needs diagnosis first
+      try {
+        setIsCheckingDiagnosis(true);
+        // Step 1: Send exact payload user requested for diagnosis
+        const res = await updateServiceStatusAPI(findId(row), { isActive: false, confirmed: false }, true);
+        setDiagnosisData(res.data || res);
+        setServiceToDeactivate(row);
+        setDiagnosisModalOpen(true);
+      } catch (err) {
+        // Error handled in API utility
+      } finally {
+        setIsCheckingDiagnosis(false);
+      }
+    } else {
+      // Activating -> direct confirmation
+      if (window.confirm("Are you sure you want to activate this service?")) {
+        // Assume activation payload if they decide to activate
+        statusMutation.mutate({ id: findId(row), payload: { isActive: true, confirmed: true } });
+      }
+    }
+  };
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -297,9 +377,9 @@ const ManageService = () => {
     header: "ACTIONS",
     key: "actions",
     render: (row) => (
-      <div className={usersStyles.actionGroup}>
+      <div className={usersStyles.actionGroup} style={{ gap: '12px' }}>
         <button
-          className={usersStyles.deleteBtn}
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
           onClick={() => {
             const loc = row.locations?.[0];
             const locName = typeof loc === 'string' ? loc : (loc?.name || loc?.cityName || "");
@@ -307,21 +387,20 @@ const ManageService = () => {
           }}
           title="Edit Details"
         >
-          <Pencil size={20} color="#0E87C9" />
+          <Pencil size={16} color="#1089cb" />
         </button>
         <button
-          className={usersStyles.deleteBtn}
-          onClick={() => {
-            if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this service?`)) {
-              statusMutation.mutate({ id: findId(row), currentStatus: row.isActive });
-            }
-          }}
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+          onClick={() => handleToggleStatus(row)}
           title={row.isActive ? "Deactivate" : "Activate"}
+          disabled={isCheckingDiagnosis}
         >
-          {row.isActive ? (
-            <Trash2 size={20} color="#ee5d50" />
+          {isCheckingDiagnosis && serviceToDeactivate && findId(serviceToDeactivate) === findId(row) ? (
+            <Loader2 size={16} className="gx-spin" color="#ee5d50" />
+          ) : row.isActive ? (
+            <Trash2 size={16} color="#ee5d50" />
           ) : (
-            <UserCheck size={20} color="#1089CB" />
+            <UserCheck size={16} color="#1089CB" />
           )}
         </button>
       </div>
@@ -405,7 +484,7 @@ const ManageService = () => {
             )}
           </div>
 
-          <button className={usersStyles.secondaryBtn} onClick={() => exportToCSV(displayServices, "services_export")}>
+          <button className={usersStyles.secondaryBtn} onClick={() => exportToCSV(displayServices, "services_export", visibleKeys)}>
             <Download size={14} /> Export
           </button>
 
@@ -474,33 +553,201 @@ const ManageService = () => {
           <Table columns={columns} data={displayServices} />
         </div>
 
-        {/* Pagination Footer - Fixed Design */}
+        {/* Global Pagination Footer - Fixed Design */}
         {(services?.pagination?.totalResults > 10 || services?.totalResults > 10 || (services?.data?.length === 10)) && (
-          <div className={usersStyles.footer}>
-            <span className={usersStyles.entryText}>
+          <div className={locationStyles.paginationStickyBar}>
+            <div className={locationStyles.paginationInfo}>
               Showing <b>{displayServices.length}</b> services
-            </span>
-            <div className={usersStyles.pagination}>
+            </div>
+            <div className={locationStyles.paginationControls}>
               <button
+                className={locationStyles.pageBtn}
                 disabled={page === 1}
-                onClick={() => setPage((p) => p - 1)}
+                onClick={() => {
+                  setPage((p) => p - 1);
+                  window.scrollTo(0, 0);
+                }}
               >
-                <ChevronLeft size={20} />
+                <ChevronLeft size={18} />
               </button>
-              <span className={usersStyles.pageInfo}>
+              <span className={locationStyles.pageNumber}>
                 Page <b>{page}</b> of{" "}
                 <b>{services?.pagination?.pages || 1}</b>
               </span>
               <button
+                className={locationStyles.pageBtn}
                 disabled={page >= (services?.pagination?.pages || 1)}
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => {
+                  setPage((p) => p + 1);
+                  window.scrollTo(0, 0);
+                }}
               >
-                <ChevronRight size={20} />
+                <ChevronRight size={18} />
               </button>
             </div>
           </div>
         )}
       </div>
+
+      {/* Deactivate Diagnosis Modal */}
+      {diagnosisModalOpen && serviceToDeactivate && (
+        <Modal
+          isOpen={true}
+          onClose={() => setDiagnosisModalOpen(false)}
+          title="Deactivate Service Confirmation"
+        >
+          <div style={{ padding: "24px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", background: "#fef2f2", padding: "16px", borderRadius: "10px", border: "1px solid #fecaca" }}>
+              <div style={{ background: "#fee2e2", padding: "8px", borderRadius: "50%" }}>
+                <AlertTriangle size={24} color="#ef4444" />
+              </div>
+              <div>
+                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                  Warning: Action Required
+                </h3>
+                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                  Deactivating this service will affect other dependent records. Please review the impact below.
+                </p>
+              </div>
+            </div>
+            
+            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                Dependency Impact Analysis
+              </h4>
+              
+              {diagnosisData ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {Object.entries(diagnosisData)
+                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                    .map(([key, val]) => {
+                      // Pre-check to hide empty keys or keys with only nulls
+                      const lowerKey = key.toLowerCase();
+                      if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
+                      
+                      let hasContent = false;
+                      if (Array.isArray(val)) {
+                         hasContent = val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0;
+                      } else if (typeof val === 'object' && val !== null) {
+                         const objEntries = Object.entries(val).filter(([subKey]) => {
+                           const lk = subKey.toLowerCase();
+                           return !lk.includes("count") && !lk.includes("pricing");
+                         });
+                         hasContent = objEntries.some(([subKey, subVal]) => {
+                           if (Array.isArray(subVal)) return subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean).length > 0;
+                           return !!resolveImpactName(subVal, subKey);
+                         });
+                      }
+                      if (!hasContent) return null;
+
+                      return (
+                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                        {!Array.isArray(val) && typeof val !== 'object' && (
+                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                        )}
+                      </div>
+                      
+                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                           {Array.isArray(val) ? (
+                             val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0 ? (
+                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                 {val.map(item => resolveImpactName(item, key)).filter(Boolean).map((resolved, i) => (
+                                   <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
+                                 ))}
+                               </ul>
+                             ) : (
+                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                             )
+                           ) : (
+                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                               {Object.entries(val).map(([subKey, subVal]) => {
+                                 const lk = subKey.toLowerCase();
+                                 if (lk.includes("count") || lk.includes("pricing")) return null;
+                                 
+                                 if (Array.isArray(subVal)) {
+                                   const resolvedArr = subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean);
+                                   if (resolvedArr.length === 0) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                          {resolvedArr.map((resolved, i) => (
+                                            <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
+                                          ))}
+                                        </ul>
+                                     </li>
+                                   );
+                                 } else {
+                                   const resolved = resolveImpactName(subVal, subKey);
+                                   if (!resolved) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <span style={{marginLeft: "8px"}}>{resolved}</span>
+                                     </li>
+                                   );
+                                 }
+                               }).filter(Boolean)}
+                               {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                             </ul>
+                           )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                 })}
+                  {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
+                    <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                      <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
+                      <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                  <Loader2 className="gx-spin" size={24} style={{ margin: "0 auto 10px" }} />
+                  <p>Loading impact data...</p>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+              <button
+                className={usersStyles.secondaryBtn}
+                onClick={() => setDiagnosisModalOpen(false)}
+                style={{ padding: "8px 24px" }}
+              >
+                Cancel
+              </button>
+              <button
+                className={usersStyles.addNewBtn}
+                style={{ 
+                  background: "#dc2626", 
+                  color: "white", 
+                  padding: "8px 24px",
+                  borderRadius: "6px",
+                  fontWeight: "500",
+                  transition: "background 0.2s"
+                }}
+                onMouseOver={(e) => e.target.style.background = "#b91c1c"}
+                onMouseOut={(e) => e.target.style.background = "#dc2626"}
+                onClick={() => {
+                  statusMutation.mutate({
+                    id: findId(serviceToDeactivate),
+                    payload: { isActive: false, confirmed: true }
+                  });
+                }}
+                disabled={statusMutation.isPending}
+              >
+                {statusMutation.isPending ? <Loader2 size={16} className="gx-spin" /> : "Deactivate"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {isModalOpen && (
         <Modal

@@ -7,4 +7,10 @@ export const API_ENDPOINTS = {
   UPDATE_STATUS: (id) => `/package/${id}/status`,
   ADD_PACKAGE_LOCATIONS: (id) => `/package/${id}/locations`,
   ADD_PACKAGE_TIERS: (id) => `/package/${id}/tiers`,
+  BULK_PACKAGE_TIER_MAP: "/package-tier-map/bulk",
+  GET_PACKAGE_TIER_MAP: (packageId, tierId) => `/package-tier-map/${packageId}/${tierId}`,
+  DELETE_PACKAGE_TIER_MAP: (packageId, tierId) => `/package-tier-map/${packageId}/${tierId}`,
+  BULK_PACKAGE_TIER_PRICING: "/package-tier-pricing/bulk",
+  GET_PACKAGE_TIER_PRICING: "/package-tier-pricing/resolve",
+  GET_PACKAGE_FULL: (id) => `/package/${id}/full`,
 };

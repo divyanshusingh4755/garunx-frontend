@@ -13,6 +13,7 @@ import {
   X
 } from "lucide-react";
 import { fetchPackages as fetchPkgs, createPackage as createPkg, updatePackage as updatePkg, updatePackageStatus } from "../../services/packageServices";
+import { fetchCategories } from "../../services/categoryServices";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -26,7 +27,6 @@ const MASTER_COLUMN_CONFIGS = {
   category: { header: "CATEGORY", key: "category", sortable: true },
   locations: { header: "LOCATIONS", key: "locations" },
   tiers: { header: "TIERS", key: "tiers" },
-  services: { header: "SERVICES", key: "services" },
   isActive: { header: "STATUS", key: "isActive" },
 };
 
@@ -41,7 +41,7 @@ const ManagePackage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState(""); // "", "true", "false"
-  const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "services", "isActive"]);
+  const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "isActive"]);
 
   // --- Debounce Search ---
   useEffect(() => {
@@ -71,6 +71,29 @@ const ManagePackage = () => {
     }
     return list;
   }, [packagesRes, activeFilter]);
+
+  const { data: categoriesRes } = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => fetchCategories(),
+  });
+  const categoriesList = useMemo(() => {
+    if (!categoriesRes) return [];
+    
+    // Check all possible response structures
+    const raw = categoriesRes.categories || categoriesRes.data || categoriesRes;
+    let list = [];
+    
+    if (Array.isArray(raw)) {
+      list = raw;
+    } else if (raw?.data && Array.isArray(raw.data)) {
+      list = raw.data;
+    } else if (typeof raw === 'object' && raw !== null) {
+      const possibleKeys = Object.keys(raw).filter(k => Array.isArray(raw[k]));
+      if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
+    }
+    
+    return list;
+  }, [categoriesRes]);
 
   // --- Mutations ---
 
@@ -117,8 +140,6 @@ const ManagePackage = () => {
 
       if (key === "pricing") {
         config.render = (row) => <span>{row.pricing?.type || "N/A"}</span>;
-      } else if (key === "services") {
-        config.render = (row) => <span>{row.services?.length || 0} Services</span>;
       } else if (key === "isActive") {
         config.render = (row) => (
           <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
@@ -179,8 +200,10 @@ const ManagePackage = () => {
       } else if (key === "category") {
          config.render = (row) => {
             const cat = row.category || row.categoryId;
-            const catName = typeof cat === 'object' ? cat?.name : cat;
-            return <span style={{ fontSize: "14px", color: "#1B2559" }}>{catName || "—"}</span>;
+            const catId = typeof cat === 'object' ? cat?._id || cat?.id : cat;
+            const catObj = categoriesList.find(c => (c._id || c.id) === catId);
+            const catName = typeof cat === 'object' && cat?.name ? cat.name : (catObj?.name || catObj?.label || catObj?.value || "—");
+            return <span style={{ fontSize: "14px", color: "#1B2559" }}>{catName}</span>;
          };
       }
       cols.push(config);
@@ -191,16 +214,16 @@ const ManagePackage = () => {
       header: "ACTIONS",
       key: "actions",
       render: (row) => (
-        <div className={usersStyles.actionGroup}>
+        <div className={usersStyles.actionGroup} style={{ gap: '12px' }}>
           <button
-            className={usersStyles.deleteBtn}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
             onClick={() => navigate(`/packages/${row._id || row.id}`)}
             title="Edit Details"
           >
-            <Pencil size={20} color="#0E87C9" />
+            <Pencil size={16} color="#1089cb" />
           </button>
           <button
-            className={usersStyles.deleteBtn}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
             onClick={() => {
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this package?`)) {
                 statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive });
@@ -209,9 +232,9 @@ const ManagePackage = () => {
             title={row.isActive ? "Deactivate" : "Activate"}
           >
             {row.isActive ? (
-              <Trash2 size={20} color="#EE5D50" />
+              <Trash2 size={16} color="#EE5D50" />
             ) : (
-              <UserCheck size={20} color="#1089CB" />
+              <UserCheck size={16} color="#1089CB" />
             )}
           </button>
         </div>
@@ -359,7 +382,7 @@ const ManagePackage = () => {
           <Table
             columns={dynamicColumns}
             data={filteredData}
-            isLoading={isLoading}
+            loading={isLoading}
           />
         </div>
       </div>

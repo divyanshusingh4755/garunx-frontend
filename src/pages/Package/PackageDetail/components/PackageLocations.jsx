@@ -47,7 +47,7 @@ const PackageLocations = ({ pkg }) => {
   }, []);
 
   const saveLocationsMutation = useMutation({
-    mutationFn: async (locIds) => {
+    mutationFn: async ({ locIds, isDelete }) => {
       const locationObjects = locIds.map((id) => {
         const loc = allLocationsList.find((l) => findId(l) === id) || {};
         return {
@@ -57,7 +57,7 @@ const PackageLocations = ({ pkg }) => {
         };
       });
       const pkgId = pkg._id || pkg.id;
-      return addPackageLocations(pkgId, locationObjects);
+      return addPackageLocations(pkgId, locationObjects, isDelete);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
@@ -83,6 +83,14 @@ const PackageLocations = ({ pkg }) => {
     setSelectedLocIds((prev) =>
       prev.includes(locId) ? prev.filter((i) => i !== locId) : [...prev, locId]
     );
+  };
+
+  const handleDeleteLocation = (loc) => {
+    if (!window.confirm("Are you sure you want to remove this location from the package?")) return;
+    const locId = findId(loc);
+    const currentIds = mappedLocations.map(l => findId(l));
+    const newIds = currentIds.filter(id => id !== locId);
+    saveLocationsMutation.mutate({ locIds: newIds, isDelete: true });
   };
 
   const filteredList = useMemo(
@@ -135,38 +143,18 @@ const PackageLocations = ({ pkg }) => {
           {
             header: "Actions",
             key: "actions",
-            render: (loc) => {
-              const locId = loc.locationId || findId(loc);
-              return (
+            render: (loc) => (
+              <div style={{ display: "flex", gap: "8px" }}>
                 <button
                   className={styles.deleteBtnTable}
                   title="Remove Location"
-                  onClick={() => {
-                    if (!window.confirm("Remove this location?")) return;
-                    const newIds = mappedLocations
-                      .map((l) => l.locationId || findId(l))
-                      .filter((id) => id !== locId);
-                    const locationObjects = newIds.map((id) => {
-                      const l =
-                        mappedLocations.find(
-                          (ml) => (ml.locationId || findId(ml)) === id
-                        ) || {};
-                      return {
-                        name: l.name || l.cityName || "",
-                        locationId: id,
-                        isActive: true,
-                      };
-                    });
-                    saveLocationsMutation.mutate(newIds, {
-                      // Pass full objects via override
-                    });
-                  }}
+                  onClick={() => handleDeleteLocation(loc)}
                 >
                   <Trash2 size={16} />
                 </button>
-              );
-            },
-          },
+              </div>
+            ),
+          }
         ]}
         data={mappedLocations}
       />
@@ -412,7 +400,7 @@ const PackageLocations = ({ pkg }) => {
                 className={styles.addNewBtn}
                 style={{ padding: "10px 30px", borderRadius: "10px", minWidth: "120px" }}
                 disabled={saveLocationsMutation.isPending}
-                onClick={() => saveLocationsMutation.mutate(selectedLocIds)}
+                onClick={() => saveLocationsMutation.mutate({ locIds: selectedLocIds, isDelete: false })}
               >
                 {saveLocationsMutation.isPending ? (
                   <Loader2 className="gx-spin" size={18} />

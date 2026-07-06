@@ -149,6 +149,32 @@ export const addPackageTiers = async (id, tiers, isDelete = false) => {
   }
 };
 
+// Delete Location from Package (DELETE /package/:id/locations/:locId)
+export const deletePackageLocation = async (packageId, locId) => {
+  const tid = toast.loading("Removing location...");
+  try {
+    const response = await axiosInstance.delete(API_ENDPOINTS.REMOVE_PACKAGE_LOCATION(packageId, locId));
+    toast.success("Location removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove location"), { id: tid });
+    throw error;
+  }
+};
+
+// Delete Tier from Package (DELETE /package/:id/tiers/:tierId)
+export const deletePackageTier = async (packageId, tierId) => {
+  const tid = toast.loading("Removing tier...");
+  try {
+    const response = await axiosInstance.delete(API_ENDPOINTS.REMOVE_PACKAGE_TIER(packageId, tierId));
+    toast.success("Tier removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to remove tier"), { id: tid });
+    throw error;
+  }
+};
+
 // 8. Remove Location from Package (PATCH /package/:id - update full array)
 export const removePackageLocation = async (id, locations) => {
   const tid = toast.loading("Removing location...");

@@ -154,6 +154,7 @@ const PackageServices = ({ pkg }) => {
             serviceId: "",
             name: "",
             isRequired: true,
+            isRelatable: false,
           }
         ]);
       } catch (err) {
@@ -164,6 +165,7 @@ const PackageServices = ({ pkg }) => {
             serviceId: "",
             name: "",
             isRequired: true,
+            isRelated: false,
           }
         ]);
       }
@@ -179,6 +181,7 @@ const PackageServices = ({ pkg }) => {
         serviceId: "",
         name: "",
         isRequired: true,
+        isRelated: false,
       }
     ]);
   };
@@ -202,12 +205,14 @@ const PackageServices = ({ pkg }) => {
       ...existingServices.map((e) => ({
         serviceId: findId(e.serviceId) || findId(e),
         name: e.name || "",
-        isRequired: e.isRequired ?? true,
+        isRequired: e.isRequired === true,
+        isRelated: e.isRelated === true,
       })),
       ...tempServices.map((t) => ({
         serviceId: t.serviceId,
         name: t.name || "",
-        isRequired: t.isRequired,
+        isRequired: t.isRequired === true,
+        isRelated: t.isRelated === true,
       }))
     ];
 
@@ -244,7 +249,8 @@ const PackageServices = ({ pkg }) => {
         setTempServices([{
           serviceId: findId(editingService.serviceId) || findId(editingService),
           name: editingService.name || "",
-          isRequired: editingService.isRequired ?? true,
+          isRequired: editingService.isRequired === true,
+          isRelated: editingService.isRelated === true,
         }]);
       } else {
         setTempServices([]);
@@ -264,10 +270,7 @@ const PackageServices = ({ pkg }) => {
       const currentTierServices = allMappedServices.filter(s => s.tierId === row.tierId);
       const serviceIdToRemove = findId(row.serviceId) || findId(row);
 
-      if (currentTierServices.length <= 1) {
-        toast.error("At least one service is required in a tier.");
-        return;
-      }
+
 
       // Filter out the deleted service mapping
       const filtered = currentTierServices.filter((e) => {
@@ -281,7 +284,8 @@ const PackageServices = ({ pkg }) => {
         services: filtered.map((e) => ({
           serviceId: findId(e.serviceId) || findId(e),
           name: e.name || "",
-          isRequired: e.isRequired ?? true,
+          isRequired: e.isRequired === true,
+          isRelated: e.isRelated === true,
         })),
       };
 
@@ -317,6 +321,11 @@ const PackageServices = ({ pkg }) => {
                 {s.isRequired && (
                   <span style={{ fontSize: "10px", color: "#ef4444", background: "#fef2f2", padding: "2px 6px", borderRadius: "4px", border: "1px solid #fecaca" }}>
                     Required
+                  </span>
+                )}
+                {s.isRelated && (
+                  <span style={{ fontSize: "10px", color: "#eab308", background: "#fefce8", padding: "2px 6px", borderRadius: "4px", border: "1px solid #fef08a", marginLeft: "4px" }}>
+                    Related
                   </span>
                 )}
               </div>
@@ -493,30 +502,56 @@ const PackageServices = ({ pkg }) => {
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "8px",
+                        gap: "16px",
                         marginTop: "30px",
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        id={`req-${idx}`}
-                        checked={row.isRequired}
-                        onChange={(e) => {
-                          const newServices = [...tempServices];
-                          newServices[idx].isRequired = e.target.checked;
-                          setTempServices(newServices);
-                        }}
-                      />
-                      <label
-                        htmlFor={`req-${idx}`}
-                        style={{
-                          fontSize: "13px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Is Required
-                      </label>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <input
+                          type="checkbox"
+                          id={`req-${idx}`}
+                          checked={row.isRequired}
+                          onChange={(e) => {
+                            const newServices = [...tempServices];
+                            newServices[idx].isRequired = e.target.checked;
+                            if (e.target.checked) newServices[idx].isRelated = false;
+                            setTempServices(newServices);
+                          }}
+                        />
+                        <label
+                          htmlFor={`req-${idx}`}
+                          style={{
+                            fontSize: "13px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Is Required
+                        </label>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <input
+                          type="checkbox"
+                          id={`rel-${idx}`}
+                          checked={row.isRelated || false}
+                          onChange={(e) => {
+                            const newServices = [...tempServices];
+                            newServices[idx].isRelated = e.target.checked;
+                            if (e.target.checked) newServices[idx].isRequired = false;
+                            setTempServices(newServices);
+                          }}
+                        />
+                        <label
+                          htmlFor={`rel-${idx}`}
+                          style={{
+                            fontSize: "13px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Is Related
+                        </label>
+                      </div>
                     </div>
                   </div>
                 </div>

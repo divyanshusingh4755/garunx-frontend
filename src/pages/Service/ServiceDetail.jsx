@@ -1461,10 +1461,7 @@ const ServiceDetail = () => {
                                 return String(existingCompId) !== String(compIdToRemove);
                               });
 
-                              if (filtered.length === 0) {
-                                toast.error("At least one component is necessary in a tier. You cannot remove the last component.");
-                                return;
-                              }
+
                               
                               const payload = {
                                 serviceId: id,
@@ -1841,13 +1838,7 @@ const ServiceDetail = () => {
                               >
                                 <Pencil size={16} />
                               </button>
-                              <button 
-                                onClick={() => handleDeleteSinglePricing(row.tierId, row.componentId, row.locationId)} 
-                                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#e53e3e', padding: '4px' }}
-                                title="Delete Price"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+
                             </>
                           )}
                         </div>

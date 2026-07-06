@@ -1,0 +1,247 @@
+.container {
+  padding: 20px;
+  width: 100%;
+  font-family: inherit;
+  color: #333;
+}
+
+/* Header Section */
+.headerCard {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.headerTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.bookingIdBadge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-weight: 600;
+  color: #2B3674;
+  font-size: 16px;
+}
+
+.bookingIdBadge svg {
+  color: #015F9D;
+}
+
+.editBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: #015F9D;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.editBtn:hover {
+  text-decoration: underline;
+}
+
+/* Progress Bar */
+.progressWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.progressSteps {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  position: relative;
+}
+
+.stepContainer {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.stepPill {
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.stepCompleted {
+  background-color: #05A660;
+  color: white;
+}
+
+.stepActive {
+  background-color: #015F9D;
+  color: white;
+}
+
+.stepInactive {
+  background-color: #F4F7FE;
+  color: #A3AED0;
+  border: 1px solid #E2E8F0;
+}
+
+.stepLine {
+  flex: 1;
+  height: 2px;
+  background-color: #E2E8F0;
+  margin: 0 10px;
+}
+
+.stepLineActive {
+  background-color: #05A660;
+}
+
+.markCompleteBtn {
+  background-color: #015F9D;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 8px 24px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: 20px;
+  white-space: nowrap;
+}
+
+/* Tabs Navigation */
+.tabsContainer {
+  display: flex;
+  gap: 30px;
+  border-bottom: 2px solid #E2E8F0;
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+
+.tabBtn {
+  background: none;
+  border: none;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #A3AED0;
+  cursor: pointer;
+  position: relative;
+}
+
+.tabBtnActive {
+  color: #2B3674;
+  font-weight: 700;
+}
+
+.tabBtnActive::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: #2B3674;
+}
+
+/* Accordion Styles */
+.accordion {
+  background: #ffffff;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.accordionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  background-color: #F8FAFC;
+  cursor: pointer;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.accordionTitle {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2B3674;
+  margin: 0;
+}
+
+.accordionIcon {
+  color: #A3AED0;
+  transition: transform 0.2s ease;
+}
+
+.accordionIconOpen {
+  transform: rotate(180deg);
+}
+
+.accordionContent {
+  padding: 16px 20px;
+}
+
+.grid2Col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 12px;
+  column-gap: 30px;
+}
+
+.infoRow {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  border-bottom: 1px solid #F1F5F9;
+  padding-bottom: 6px;
+}
+
+.infoLabel {
+  width: 40%;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.infoValue {
+  width: 60%;
+  color: #2B3674;
+  font-weight: 500;
+}
+
+.infoLink {
+  color: #015F9D;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.infoLink:hover {
+  text-decoration: underline;
+}
+
+.errorState {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 50vh;
+  font-size: 18px;
+  color: #ef4444;
+  font-weight: 600;
+}

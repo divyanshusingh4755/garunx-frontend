@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import {
   fetchAllStates,
-  removeState,
   updateState,
   toggleStateStatus,
 } from "../../../services/locationServices";
@@ -134,10 +133,6 @@ const AddState = () => {
     return list;
   }, [data, activeStatus]);
 
-  const deleteMutation = useMutation({
-    mutationFn: removeState,
-    onSuccess: () => queryClient.invalidateQueries(["states"]),
-  });
 
   const updateMutation = useMutation({
     mutationFn: (payload) =>
@@ -196,10 +191,6 @@ const AddState = () => {
     };
     updateMutation.mutate(payload);
   };
-
-  const filteredData = useMemo(() => {
-    return Array.isArray(states) ? states : [];
-  }, [states]);
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -298,7 +289,7 @@ const AddState = () => {
     });
 
     return cols;
-  }, [visibleKeys, deleteMutation]);
+  }, [visibleKeys, statusMutation]);
 
   if (view === "detail" && selectedState) {
     return (

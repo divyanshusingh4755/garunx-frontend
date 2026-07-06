@@ -24,6 +24,7 @@ import {
   Palette,
   ChevronDown,
   Layers,
+  Image,
 } from "lucide-react";
 import logo from "../../../assets/images/gx-logo.png";
 import styles from "./sidebar.module.css";
@@ -38,13 +39,12 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       icon: <LayoutDashboard size={20} />,
       path: "/dashboard",
     },
-    { name: "Booking", icon: <BookOpen size={20} />, path: "/bookings" },
+    { name: "Users", icon: <UsersIcon size={20} />, path: "/users" },
     {
-      name: "Theme Setting",
-      icon: <Palette size={20} />, // Colors aur themes ke liye sabse best
-      path: "/theme-setting",
+      name: "Coordinators",
+      icon: <UserCheck size={20} />,
+      path: "/coordinators",
     },
-    // { name: "Create Roles", icon: <UserPlus size={20} />, path: "/roles" },
     {
       name: "Locations",
       icon: <MapPin size={20} />,
@@ -56,14 +56,9 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       ],
     },
     {
-      name: "Products",
-      icon: <Package size={20} />,
-      path: "/products",
-    },
-    {
-      name: "Items",
-      icon: <Layers size={20} />,
-      path: "/manage-items",
+      name: "Tiers",
+      icon: <ShieldCheck size={20} />,
+      path: "/manage-tier",
     },
     {
       name: "Categories",
@@ -71,14 +66,18 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/categories",
     },
     {
-      name: "Coordinators",
-      icon: <UserCheck size={20} />,
-      path: "/coordinators",
+      name: "Items",
+      icon: <Layers size={20} />,
+      path: "/manage-items",
     },
-    { name: "Users", icon: <UsersIcon size={20} />, path: "/users" },
+    {
+      name: "Products",
+      icon: <Package size={20} />,
+      path: "/products",
+    },
     {
       name: "Services",
-      icon: <Layers size={20} />, // Changed to Layers for service differentiation
+      icon: <Layers size={20} />, 
       path: "/services",
     },
     {
@@ -86,31 +85,39 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       icon: <Package size={20} />,
       path: "/manage-package",
     },
-    {
-      name: "Tiers",
-      icon: <ShieldCheck size={20} />,
-      path: "/manage-tier",
-    },
-    {
-      name: "Content Management",
-      icon: <FileText size={20} />,
-      path: "/content",
-    },
-    { name: "Coupons & Offers", icon: <Tag size={20} />, path: "/coupons" },
-    { name: "Tax Management", icon: <Settings size={20} />, path: "/tax" },
+    { name: "Booking", icon: <BookOpen size={20} />, path: "/bookings" },
     {
       name: "Family Tree",
       icon: <TreeDeciduous size={20} />,
       path: "/family-tree",
     },
-    { name: "Payments", icon: <CreditCard size={20} />, path: "/payments" },
-    { name: "Reviews", icon: <Star size={20} />, path: "/reviews" },
+    {
+      name: "Banner Management",
+      icon: <Image size={20} />,
+      path: "/banner",
+    },
     {
       name: "Policies Management",
       icon: <ShieldCheck size={20} />,
-      path: "/policies",
+      path: "/policy",
     },
+    { name: "Coupons & Offers", icon: <Tag size={20} />, path: "/coupons" },
+    { name: "Tax Management", icon: <Settings size={20} />, path: "/tax" },
+    { name: "Reviews", icon: <Star size={20} />, path: "/reviews" },
     { name: "Queries", icon: <HelpCircle size={20} />, path: "/queries" },
+    {
+      name: "Theme Setting",
+      icon: <Palette size={20} />, 
+      path: "/theme-setting",
+    },
+    // Remaining items not in the requested list
+    {
+      name: "Content Management",
+      icon: <FileText size={20} />,
+      path: "/content",
+    },
+    { name: "Payments", icon: <CreditCard size={20} />, path: "/payments" },
+    { name: "FAQs", icon: <HelpCircle size={20} />, path: "/faq" },
     { name: "Notifications", icon: <Bell size={20} />, path: "/notifications" },
   ];
 

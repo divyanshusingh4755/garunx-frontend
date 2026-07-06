@@ -1,0 +1,87 @@
+import axiosInstance from "../api/axiosInstance";
+import { POLICY_ENDPOINTS } from "../api/endpoints/policy";
+import { toast } from "react-hot-toast";
+
+const handleError = (error, defaultMsg) => {
+  return error.response?.data?.message || error.message || defaultMsg;
+};
+
+export const createPolicy = async (policyData) => {
+  const tid = toast.loading("Creating new policy...");
+  try {
+    const response = await axiosInstance.post(
+      POLICY_ENDPOINTS.CREATE_POLICY,
+      policyData
+    );
+    toast.success("Policy created successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to create policy"), { id: tid });
+    throw error;
+  }
+};
+
+export const fetchPolicies = async (params = {}) => {
+  try {
+    const response = await axiosInstance.get(POLICY_ENDPOINTS.GET_ALL_POLICIES, {
+      params,
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Fetch Policies Error:", error);
+    throw error;
+  }
+};
+
+export const updatePolicy = async (id, data) => {
+  const tid = toast.loading("Updating policy...");
+  try {
+    const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+    const response = await axiosInstance.put(
+      POLICY_ENDPOINTS.UPDATE_POLICY(id),
+      restOfData
+    );
+    toast.success("Policy updated successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Update failed"), { id: tid });
+    throw error;
+  }
+};
+
+export const togglePolicyStatus = async (id, currentStatus) => {
+  const newStatus = !currentStatus;
+  const tid = toast.loading(
+    newStatus ? "Activating policy..." : "Deactivating policy..."
+  );
+
+  try {
+    const response = await axiosInstance.patch(
+      POLICY_ENDPOINTS.UPDATE_POLICY_STATUS(id),
+      { isActive: newStatus }
+    );
+
+    toast.success(
+      `Policy ${newStatus ? "activated" : "deactivated"} successfully`,
+      { id: tid }
+    );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update policy status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+
+export const removePolicy = async (id) => {
+  const tid = toast.loading("Removing policy...");
+  try {
+    const response = await axiosInstance.delete(POLICY_ENDPOINTS.DELETE_POLICY(id));
+    toast.success("Policy removed successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to delete policy");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};

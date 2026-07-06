@@ -136,7 +136,7 @@ const PackagePricing = ({ pkg }) => {
       const tierName = tierObj?.name || tierObj?.tierName || "Tier";
       
       const services = Array.isArray(mapObj?.services) ? mapObj.services : [];
-      return services.map(s => ({
+      return services.filter(s => !s.isRelated).map(s => ({
         ...s,
         tierId: tId,
         tierName: tierName
@@ -912,13 +912,7 @@ const PackagePricing = ({ pkg }) => {
                       >
                         <Pencil size={16} />
                       </button>
-                      <button 
-                        onClick={() => handleDeleteSinglePricing(row.tierId, row.serviceId, row.locationId)} 
-                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#e53e3e', padding: '4px' }}
-                        title="Delete Price"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+
                     </>
                   )}
                 </div>

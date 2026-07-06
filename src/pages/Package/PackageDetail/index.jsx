@@ -17,6 +17,7 @@ import PackageLocations from "./components/PackageLocations";
 import PackageTiers from "./components/PackageTiers";
 import PackageServices from "./components/PackageServices";
 import PackagePricing from "./components/PackagePricing";
+import RelatedPackagePricing from "./components/RelatedPackagePricing";
 
 const PackageDetail = () => {
   const { id } = useParams();
@@ -83,7 +84,7 @@ const PackageDetail = () => {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
           <div className={styles.tabNav} style={{ borderBottom: 'none', marginBottom: 0 }}>
-            {["Package Details", "Location", "Tier", "Services", "Pricing"].map(
+            {["Package Details", "Location", "Tier", "Services", "Pricing", "Related Pricing"].map(
               (tab) => (
                 <span
                   key={tab}
@@ -146,6 +147,7 @@ const PackageDetail = () => {
           {activeTab === "Tier" && <PackageTiers pkg={pkg} />}
           {activeTab === "Services" && <PackageServices pkg={pkg} />}
           {activeTab === "Pricing" && <PackagePricing pkg={pkg} />}
+          {activeTab === "Related Pricing" && <RelatedPackagePricing pkg={pkg} />}
         </div>
       </div>
     </div>

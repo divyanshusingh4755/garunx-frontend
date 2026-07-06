@@ -17,7 +17,6 @@ import {
 import {
   fetchAllCities,
   fetchAllStates,
-  removeCity,
   updateCity,
   toggleCityStatus,
 } from "../../../services/locationServices";
@@ -128,14 +127,9 @@ const AddCity = () => {
   });
 
   // Fetch states for filter dropdown
-  const { data: statesList = [], isLoading: statesLoading } = useQuery({
+  const { data: statesList = [] } = useQuery({
     queryKey: ["allStates"],
     queryFn: fetchAllStates,
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: removeCity,
-    onSuccess: () => queryClient.invalidateQueries(["cities"]),
   });
 
   const updateMutation = useMutation({
@@ -301,7 +295,7 @@ const AddCity = () => {
     });
 
     return cols;
-  }, [visibleKeys, deleteMutation]);
+  }, [visibleKeys, statusMutation]);
 
   if (view === "detail" && selectedCity) {
     return (
@@ -343,7 +337,7 @@ const AddCity = () => {
                           autoFocus
                         >
                           <option value="">Select State</option>
-                          {states.map((s) => (
+                          {statesList.map((s) => (
                             <option key={s._id} value={s.state}>
                               {s.state}
                             </option>

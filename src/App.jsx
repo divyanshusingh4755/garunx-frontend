@@ -36,6 +36,12 @@ import AddPackagePage from "./pages/Package/AddPackagePage";
 import PackageDetail from "./pages/Package/PackageDetail";
 import ManageTier from "./pages/Tier/ManageTier";
 import ManageItems from "./pages/Item/ManageItems";
+import BookingList from "./pages/Booking/BookingList";
+import BookingDetail from "./pages/Booking/BookingDetail";
+import ManagePolicy from "./pages/Policy/ManagePolicy";
+import ManageBanner from "./pages/Banner/ManageBanner";
+import ManageCoupon from "./pages/Coupon/ManageCoupon";
+import ManageFAQ from "./pages/FAQ/ManageFAQ";
 
 function App() {
   const { token, role } = useAuth();
@@ -88,7 +94,8 @@ function App() {
           <Route path="/coordinators" element={<Agents />} />
           <Route path="/coordinators/:id" element={<AgentDetail />} />
           <Route path="/users/:id" element={<UserDetail />} />
-          <Route path="/bookings" element={<Dashboard />} />
+          <Route path="/bookings" element={<BookingList />} />
+          <Route path="/booking/:id" element={<BookingDetail />} />
           <Route path="/theme-setting" element={<ThemeSettings />} />
           <Route path="/roles" element={<Dashboard />} />
           <Route path="/services" element={<ManageService />} />
@@ -107,6 +114,10 @@ function App() {
           <Route path="/packages/:id" element={<PackageDetail />} />
           <Route path="/manage-tier" element={<ManageTier />} />
           <Route path="/agents" element={<Dashboard />} />
+          <Route path="/policy" element={<ManagePolicy />} />
+          <Route path="/banner" element={<ManageBanner />} />
+          <Route path="/coupons" element={<ManageCoupon />} />
+          <Route path="/faq" element={<ManageFAQ />} />
         </Route>
 
         {/* Global Redirect */}

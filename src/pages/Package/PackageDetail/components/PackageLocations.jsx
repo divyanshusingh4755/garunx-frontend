@@ -4,7 +4,7 @@ import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "luc
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchLocations } from "../../../../services/locationServices";
-import { addPackageLocations } from "../../../../services/packageServices";
+import { addPackageLocations, deletePackageLocation } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
 
@@ -68,6 +68,16 @@ const PackageLocations = ({ pkg }) => {
     },
   });
 
+  const deleteLocationMutation = useMutation({
+    mutationFn: async (locId) => {
+      const pkgId = pkg._id || pkg.id;
+      return deletePackageLocation(pkgId, locId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
+    },
+  });
+
   const handleOpenModal = () => {
     // Pre-fill with currently mapped locations
     const currentIds = mappedLocations.map(
@@ -88,9 +98,7 @@ const PackageLocations = ({ pkg }) => {
   const handleDeleteLocation = (loc) => {
     if (!window.confirm("Are you sure you want to remove this location from the package?")) return;
     const locId = findId(loc);
-    const currentIds = mappedLocations.map(l => findId(l));
-    const newIds = currentIds.filter(id => id !== locId);
-    saveLocationsMutation.mutate({ locIds: newIds, isDelete: true });
+    deleteLocationMutation.mutate(locId);
   };
 
   const filteredList = useMemo(

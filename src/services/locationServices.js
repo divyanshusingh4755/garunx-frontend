@@ -198,6 +198,30 @@ export const toggleLocationStatus = async (id, currentStatus) => {
   }
 };
 
+export const updateLocationStatusAPI = async (id, payload, isChecking = false) => {
+  const tid = isChecking 
+    ? toast.loading("Checking impact...") 
+    : toast.loading("Updating location status...");
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_LOCATION_STATUS(id),
+      payload,
+    );
+
+    if (isChecking) {
+       toast.dismiss(tid);
+    } else {
+      toast.success("Location status updated successfully", { id: tid });
+    }
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update location status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+
 // 6. Create City
 export const createCity = async (cityData) => {
   const tid = toast.loading("Creating new city...");
@@ -318,6 +342,30 @@ export const toggleCityStatus = async (id, currentStatus) => {
       `City ${newStatus ? "activated" : "deactivated"} successfully`,
       { id: tid },
     );
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update city status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};
+
+export const updateCityStatusAPI = async (id, payload, isChecking = false) => {
+  const tid = isChecking 
+    ? toast.loading("Checking impact...") 
+    : toast.loading("Updating city status...");
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_CITY_STATUS(id),
+      payload,
+    );
+
+    if (isChecking) {
+       toast.dismiss(tid);
+    } else {
+      toast.success("City status updated successfully", { id: tid });
+    }
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update city status");

@@ -14,12 +14,15 @@ import {
   ChevronRight,
   ArrowLeft,
   Check,
+  AlertTriangle,
+  Loader2
 } from "lucide-react";
 import {
   fetchTiers,
   removeTier,
   updateTier,
   toggleTierStatus,
+  updateTierStatusAPI
 } from "../../services/tierServices";
 import usersStyles from "../Users/users.module.css";
 import { exportToCSV } from "../../utils/exportUtils";
@@ -32,8 +35,8 @@ import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
-  name: { header: "Tier Name", key: "name", sortable: true },
   tierReference: { header: "Reference", key: "tierReference", sortable: true },
+  name: { header: "Tier Name", key: "name", sortable: true },
   _id: { header: "ID", key: "_id" },
   isActive: { header: "Status", key: "isActive" },
   createdAt: { header: "Created At", key: "createdAt" },
@@ -53,6 +56,12 @@ const ManageTier = () => {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Diagnosis Modal states
+  const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
+  const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
+  const [diagnosisData, setDiagnosisData] = useState(null);
+  const [tierToDeactivate, setTierToDeactivate] = useState(null);
+
   // Debounce Search Logic
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
@@ -67,8 +76,8 @@ const ManageTier = () => {
   const [editValue, setEditValue] = useState("");
 
   const [visibleKeys, setVisibleKeys] = useState([
-    "name",
     "tierReference",
+    "name",
     "isActive",
     "createdAt",
   ]);
@@ -121,11 +130,16 @@ const ManageTier = () => {
     }
   });
 
+
+
   const statusMutation = useMutation({
-    mutationFn: ({ id, currentStatus }) => toggleTierStatus(id, currentStatus),
+    mutationFn: ({ id, payload }) => updateTierStatusAPI(id, payload, false),
     onSuccess: () => {
       queryClient.invalidateQueries(["tiers"]);
     },
+    onError: (err) => {
+      console.error("Status update failed:", err);
+    }
   });
 
   const handleEdit = (item) => {
@@ -212,15 +226,32 @@ const ManageTier = () => {
           </button>
           <button
             className={styles.deleteBtn}
-            title={row.isActive ? "Deactivate" : "Activate"}
-            onClick={() => {
+            onClick={async () => {
               const id = row._id?.$oid || row._id;
-              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this tier?`)) {
-                statusMutation.mutate({ id, currentStatus: row.isActive });
+              if (row.isActive) {
+                // Deactivating -> Needs diagnosis
+                setTierToDeactivate(row);
+                setIsCheckingDiagnosis(true);
+                try {
+                  const res = await updateTierStatusAPI(id, { status: false, isActive: false, confirmed: false }, true);
+                  setDiagnosisData(res.data || res);
+                  setDiagnosisModalOpen(true);
+                } catch (err) {
+                  console.error("Diagnosis failed", err);
+                } finally {
+                  setIsCheckingDiagnosis(false);
+                }
+              } else {
+                // Activating -> Direct confirm
+                if (window.confirm("Are you sure you want to activate this tier?")) {
+                  statusMutation.mutate({ id, payload: { isActive: true, confirmed: true } });
+                }
               }
             }}
           >
-            {row.isActive ? (
+            {statusMutation.isPending && statusMutation.variables?.id === (row._id?.$oid || row._id) ? (
+              <Loader2 size={16} className={usersStyles.spin} />
+            ) : row.isActive ? (
               <Trash2 size={16} />
             ) : (
               <UserCheck size={16} color="#1089CB" />
@@ -232,7 +263,7 @@ const ManageTier = () => {
     });
 
     return cols;
-  }, [visibleKeys, statusMutation]);
+  }, [visibleKeys, queryClient]);
 
   if (view === "detail" && selectedTier) {
     return (
@@ -456,7 +487,7 @@ const ManageTier = () => {
           setIsModalOpen(false);
           setSelectedTier(null);
         }}
-        title={selectedTier ? "Update Tier" : "Add New Tier"}
+        title={selectedTier ? "Edit Tier" : "Add New Tier"}
       >
         <TierForm
           editData={selectedTier}
@@ -467,6 +498,169 @@ const ManageTier = () => {
           onSuccess={() => queryClient.invalidateQueries(["tiers"])}
         />
       </Modal>
+
+      {/* Diagnosis Modal */}
+      {diagnosisModalOpen && tierToDeactivate && (
+        <Modal
+          isOpen={diagnosisModalOpen}
+          onClose={() => setDiagnosisModalOpen(false)}
+          title="Deactivation Impact Analysis"
+        >
+          <div style={{ padding: "16px 24px", maxWidth: "650px", width: "100%" }}>
+            <div style={{ display: "flex", gap: "16px", marginBottom: "20px", alignItems: "flex-start", background: "#fef2f2", padding: "16px", borderRadius: "12px", border: "1px solid #fee2e2" }}>
+              <div style={{ background: "#fee2e2", padding: "10px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <AlertTriangle size={24} color="#ef4444" />
+              </div>
+              <div>
+                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                  Warning: Action Required
+                </h3>
+                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                  Deactivating this tier will affect other dependent records. Please review the impact below.
+                </p>
+              </div>
+            </div>
+            
+            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                Dependency Impact Analysis
+              </h4>
+              
+              {diagnosisData ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {Object.entries(diagnosisData)
+                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                    .map(([key, val]) => {
+                      const lowerKey = key.toLowerCase();
+                      if (lowerKey.includes("count")) return null;
+                      
+                      const renderItem = (item) => {
+                        if (typeof item === 'string' || typeof item === 'number') return item;
+                        if (typeof item === 'object' && item !== null) {
+                          return item.name || item.title || item.firstName || item.serviceName || item.packageName || item.tierName || item.city || item.location || item._id || JSON.stringify(item);
+                        }
+                        return String(item);
+                      };
+
+                      let hasContent = false;
+                      if (Array.isArray(val)) {
+                         hasContent = val.length > 0;
+                      } else if (typeof val === 'object' && val !== null) {
+                         const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                         hasContent = objEntries.some(([subKey, subVal]) => {
+                           if (Array.isArray(subVal)) return subVal.length > 0;
+                           return !!subVal;
+                         });
+                      }
+                      if (!hasContent) return null;
+
+                      return (
+                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                        {!Array.isArray(val) && typeof val !== 'object' && (
+                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                        )}
+                      </div>
+                      
+                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                           {Array.isArray(val) ? (
+                             val.length > 0 ? (
+                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                 {val.map((item, i) => (
+                                   <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                 ))}
+                               </ul>
+                             ) : (
+                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                             )
+                           ) : (
+                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                               {Object.entries(val).map(([subKey, subVal]) => {
+                                 const lk = subKey.toLowerCase();
+                                 if (lk.includes("count")) return null;
+                                 
+                                 if (Array.isArray(subVal)) {
+                                   if (subVal.length === 0) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
+                                          {subVal.map((item, i) => (
+                                            <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                          ))}
+                                        </ul>
+                                     </li>
+                                   );
+                                 }
+                                 return (
+                                   <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
+                                     <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
+                                   </li>
+                                 );
+                               })}
+                             </ul>
+                           )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                  })}
+                </div>
+              ) : (
+                <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
+                  <Loader2 className={usersStyles.spin} size={24} color="#94a3b8" />
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", borderTop: "1px solid #e2e8f0", paddingTop: "16px" }}>
+              <button
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  background: "#fff",
+                  color: "#475569",
+                  fontWeight: 600,
+                  cursor: "pointer"
+                }}
+                onClick={() => setDiagnosisModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "none",
+                  background: (!diagnosisData) ? "#fca5a5" : "#ef4444",
+                  color: "#fff",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px"
+                }}
+                disabled={!diagnosisData || isCheckingDiagnosis}
+                onClick={async () => {
+                  try {
+                    const id = tierToDeactivate._id?.$oid || tierToDeactivate._id;
+                    await updateTierStatusAPI(id, { status: false, isActive: false, confirmed: true }, false);
+                    queryClient.invalidateQueries(["tiers"]);
+                    setDiagnosisModalOpen(false);
+                  } catch (err) {
+                    console.error("Deactivation failed", err);
+                  }
+                }}
+              >
+                {isCheckingDiagnosis ? <Loader2 size={18} className={usersStyles.spin} /> : "Proceed with Deactivation"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

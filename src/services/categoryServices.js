@@ -97,3 +97,27 @@ export const toggleCategoryStatus = async (id, currentStatus) => {
     throw error;
   }
 };
+
+export const updateCategoryStatusAPI = async (id, payload, isChecking = false) => {
+  const tid = isChecking 
+    ? toast.loading("Checking impact...") 
+    : toast.loading("Updating category status...");
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_CATEGORY_STATUS(id),
+      payload,
+    );
+
+    if (isChecking) {
+       toast.dismiss(tid);
+    } else {
+      toast.success("Category status updated successfully", { id: tid });
+    }
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update category status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};

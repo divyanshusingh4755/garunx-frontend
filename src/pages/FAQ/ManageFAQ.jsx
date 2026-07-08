@@ -28,8 +28,8 @@ import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
-  name: { header: "FAQ Category", key: "name", sortable: true },
   question: { header: "Question", key: "question", sortable: true },
+  faqType: { header: "Type", key: "faqType", sortable: true },
   displayOrder: { header: "Display Order", key: "displayOrder", sortable: true },
   _id: { header: "ID", key: "_id" },
   isActive: { header: "Status", key: "isActive" },
@@ -63,8 +63,8 @@ const ManageFAQ = () => {
   const [editValue, setEditValue] = useState("");
 
   const [visibleKeys, setVisibleKeys] = useState([
-    "name",
     "question",
+    "faqType",
     "displayOrder",
     "isActive",
   ]);
@@ -135,13 +135,23 @@ const ManageFAQ = () => {
   };
 
   const handleInlineUpdate = (key) => {
-    if (editValue === undefined || editValue === null || !editValue.toString().trim()) {
-      return toast.error("Value cannot be empty");
+    if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
+
+    if (key === "displayOrder") {
+      const orderNum = Number(editValue);
+      if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
+      const isDuplicate = faqs.some(
+        (item) => item.displayOrder === orderNum && (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id)
+      );
+      if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned.`);
+      
+      updateMutation.mutate({ ...selectedFAQ, displayOrder: orderNum });
+      return;
     }
 
     const payload = {
       ...selectedFAQ,
-      [key]: key === 'displayOrder' ? Number(editValue) : editValue
+      [key]: editValue
     };
 
     updateMutation.mutate(payload);
@@ -164,19 +174,27 @@ const ManageFAQ = () => {
             {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
           </span>
         );
-      } else if (key === "name") {
+      } else if (key === "question") {
         config.render = (row) => (
           <span
             className={styles.tierNameLink}
             onClick={() => handleEdit(row)}
+            title={row.question}
           >
-            {row.name}
+            {row.question.length > 50 ? row.question.substring(0, 50) + "..." : row.question}
           </span>
         );
-      } else if (key === "question") {
+      } else if (key === "faqType") {
         config.render = (row) => (
-          <span title={row.question}>
-            {row.question.length > 50 ? row.question.substring(0, 50) + "..." : row.question}
+          <span style={{ 
+            padding: "4px 8px", 
+            borderRadius: "4px", 
+            fontSize: "12px",
+            fontWeight: "600",
+            background: row.faqType === "Coordinator" ? "#fef3c7" : "#e0f2fe",
+            color: row.faqType === "Coordinator" ? "#92400e" : "#0369a1"
+          }}>
+            {row.faqType || "User"}
           </span>
         );
       } else if (key === "isActive") {
@@ -282,8 +300,8 @@ const ManageFAQ = () => {
             >
               {/* Basic Fields */}
               {[
-                { label: "Category / Name", key: "name", value: selectedFAQ.name },
                 { label: "Display Order", key: "displayOrder", value: selectedFAQ.displayOrder },
+                { label: "Type", key: "faqType", value: selectedFAQ.faqType || "User" },
                 { label: "Question", key: "question", value: selectedFAQ.question },
                 { label: "Answer", key: "answer", value: selectedFAQ.answer },
               ].map((field) => (
@@ -293,7 +311,7 @@ const ManageFAQ = () => {
                     <div className={locationStyles.fieldValueWrapper} style={{ flex: 1 }}>
                       {editingField === field.key ? (
                         <div className={locationStyles.editInputGroup} style={{ width: "100%", maxWidth: field.key === "answer" || field.key === "question" ? "100%" : "300px" }}>
-                          {field.key === "answer" || field.key === "question" ? (
+                           {field.key === "answer" || field.key === "question" ? (
                              <textarea
                                className={locationStyles.inlineInput}
                                style={{ width: "100%", maxWidth: "100%", minHeight: field.key === "answer" ? "100px" : "50px", resize: "vertical" }}
@@ -301,10 +319,20 @@ const ManageFAQ = () => {
                                onChange={(e) => setEditValue(e.target.value)}
                                autoFocus
                              />
+                          ) : field.key === "faqType" ? (
+                             <select
+                               className={locationStyles.inlineInput}
+                               value={editValue}
+                               onChange={(e) => setEditValue(e.target.value)}
+                               autoFocus
+                             >
+                               <option value="User">User</option>
+                               <option value="Coordinator">Coordinator</option>
+                             </select>
                           ) : (
                              <input
                                className={locationStyles.inlineInput}
-                               type={field.key === 'displayOrder' ? 'number' : 'text'}
+                               type={field.key === "displayOrder" ? "number" : "text"}
                                value={editValue}
                                onChange={(e) => setEditValue(e.target.value)}
                                autoFocus
@@ -330,6 +358,7 @@ const ManageFAQ = () => {
                           <Pencil
                             size={14}
                             className={locationStyles.editIconSmall}
+                            style={{ flexShrink: 0 }}
                             onClick={() => {
                               setEditingField(field.key);
                               setEditValue(selectedFAQ[field.key]);
@@ -469,6 +498,7 @@ const ManageFAQ = () => {
       >
         <FAQForm
           editData={selectedFAQ}
+          existingData={faqs}
           onClose={() => {
             setIsModalOpen(false);
             setSelectedFAQ(null);

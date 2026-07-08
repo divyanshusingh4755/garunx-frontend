@@ -441,7 +441,6 @@ const ManageCoupon = () => {
                             }}
                             autoFocus
                           >
-                            <option value="ALL">All</option>
                             <option value="SERVICE">Service</option>
                             <option value="PACKAGE">Package</option>
                           </select>
@@ -675,50 +674,7 @@ const ManageCoupon = () => {
                 </div>
               </div>
 
-              <div className={locationStyles.detailRow}>
-                <div className={locationStyles.inlineRowWrapper}>
-                  <label className={locationStyles.fieldLabel}>FIRST ORDER ONLY</label>
-                  <div className={locationStyles.fieldValueWrapper}>
-                    {editingField === "isFirstUserOnly" ? (
-                      <div className={locationStyles.editInputGroup}>
-                        <select
-                          className={locationStyles.inlineInput}
-                          value={editValue ? "true" : "false"}
-                          onChange={(e) => setEditValue(e.target.value === "true")}
-                          autoFocus
-                        >
-                          <option value="true">Yes</option>
-                          <option value="false">No</option>
-                        </select>
-                        <Check
-                          size={16}
-                          className={locationStyles.saveIcon}
-                          onClick={() => handleInlineUpdate("isFirstUserOnly")}
-                        />
-                        <X
-                          size={16}
-                          className={locationStyles.cancelIcon}
-                          onClick={() => setEditingField(null)}
-                        />
-                      </div>
-                    ) : (
-                      <div className={locationStyles.valueWithIcon}>
-                        <span className={locationStyles.fieldValue}>
-                          {selectedCoupon.isFirstUserOnly ? "Yes" : "No"}
-                        </span>
-                        <Pencil
-                          size={14}
-                          className={locationStyles.editIconSmall}
-                          onClick={() => {
-                            setEditingField("isFirstUserOnly");
-                            setEditValue(selectedCoupon.isFirstUserOnly === true);
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+
               <div className={locationStyles.detailRow}>
                 <div className={locationStyles.inlineRowWrapper}>
                   <label className={locationStyles.fieldLabel}>Valid Till</label>

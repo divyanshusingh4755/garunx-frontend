@@ -111,11 +111,6 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/theme-setting",
     },
     // Remaining items not in the requested list
-    {
-      name: "Content Management",
-      icon: <FileText size={20} />,
-      path: "/content",
-    },
     { name: "Payments", icon: <CreditCard size={20} />, path: "/payments" },
     { name: "FAQs", icon: <HelpCircle size={20} />, path: "/faq" },
     { name: "Notifications", icon: <Bell size={20} />, path: "/notifications" },

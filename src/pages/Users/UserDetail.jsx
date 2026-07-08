@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getUserById } from "../../services/userServices";
+import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
 import { Pencil, ChevronUp, ChevronDown, User } from "lucide-react";
 import Loader from "../../components/UI/Loader/Loader";
 import styles from "./userDetail.module.css";
@@ -20,6 +21,39 @@ const UserDetail = () => {
     queryFn: () => getUserById(id),
     enabled: !!id,
   });
+
+  const { data: locationsData } = useQuery({
+    queryKey: ["locations"],
+    queryFn: () => fetchLocations({ limit: 1000 }),
+  });
+
+  const { data: citiesData } = useQuery({
+    queryKey: ["cities"],
+    queryFn: () => fetchAllCities({ limit: 1000 }),
+  });
+
+  const { data: statesData } = useQuery({
+    queryKey: ["states"],
+    queryFn: () => fetchAllStates({ limit: 1000 }),
+  });
+  
+  const locations = Array.isArray(locationsData) ? locationsData : (locationsData?.data || []);
+  const cities = Array.isArray(citiesData) ? citiesData : (citiesData?.data || []);
+  const states = Array.isArray(statesData) ? statesData : (statesData?.data || []);
+
+  const getLocationName = (locId) => {
+    if (!locId) return "Unknown";
+    let loc = locations.find(l => l.id === locId || l._id === locId);
+    if (loc) return loc.name || loc.city || loc.state || locId;
+
+    loc = cities.find(c => c.id === locId || c._id === locId);
+    if (loc) return loc.city || loc.name || locId;
+
+    loc = states.find(s => s.id === locId || s._id === locId);
+    if (loc) return loc.state || loc.name || locId;
+
+    return locId;
+  };
 
   const userData = apiResponse?.data || apiResponse;
 
@@ -75,44 +109,28 @@ const UserDetail = () => {
                 <span>{id}</span>
               </div>
               <div className={styles.field}>
-                <label>Booking Id</label>
-                <div className={styles.editableField}>
-                  <span className={styles.linkText}>
-                    {userData?.bookingId || "N/A"}
-                  </span>
-                </div>
-              </div>
-              <div className={styles.field}>
                 <label>Email</label>
                 <div className={styles.editableField}>
                   <span>{userData?.email || "N/A"}</span>
                 </div>
               </div>
               <div className={styles.field}>
-                <label>Occupation</label>
+                <label>Saved Location</label>
                 <div className={styles.editableField}>
-                  <span>{userData?.occupation || "N/A"}</span>
+                  <span>
+                    {userData?.savedLocations && userData.savedLocations.length > 0
+                      ? userData.savedLocations.map(locId => getLocationName(locId)).join(", ")
+                      : "N/A"}
+                  </span>
                 </div>
               </div>
             </div>
 
             <div className={styles.column}>
               <div className={styles.field}>
-                <label>Owner</label>
-                <span className={styles.linkText}>
-                  {userData?.ownerName || "N/A"}
-                </span>
-              </div>
-              <div className={styles.field}>
-                <label>First Name</label>
+                <label>Full Name</label>
                 <div className={styles.editableField}>
-                  <span>{userData?.fullName?.split(" ")[0] || "N/A"}</span>
-                </div>
-              </div>
-              <div className={styles.field}>
-                <label>Last Name</label>
-                <div className={styles.editableField}>
-                  <span>{userData?.fullName?.split(" ")[1] || "N/A"}</span>
+                  <span>{userData?.fullName || "N/A"}</span>
                 </div>
               </div>
               <div className={styles.field}>
@@ -178,7 +196,7 @@ const UserDetail = () => {
           )}
         </div>
 
-        {/* Address Section with N/A */}
+        {/* Address Section hidden for now
         <div className={styles.collapsibleCard}>
           <div
             className={styles.sectionHeader}
@@ -236,6 +254,7 @@ const UserDetail = () => {
             </div>
           )}
         </div>
+        */}
       </div>
     </div>
   );

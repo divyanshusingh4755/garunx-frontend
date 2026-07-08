@@ -34,7 +34,10 @@ import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
+  image: { header: "Image", key: "image", sortable: false },
   name: { header: "Name", key: "name", sortable: true },
+  description: { header: "Description", key: "description", sortable: true },
+  buttonText: { header: "Button Text", key: "buttonText", sortable: true },
   placement: { header: "Placement", key: "placement", sortable: true },
   format: { header: "Format", key: "format" },
   displayOrder: { header: "Display Order", key: "displayOrder", sortable: true },
@@ -68,11 +71,11 @@ const ManageBanner = () => {
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
-  const [tempSelections, setTempSelections] = useState([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
   const [visibleKeys, setVisibleKeys] = useState([
+    "image",
     "name",
     "placement",
     "format",
@@ -88,15 +91,18 @@ const ManageBanner = () => {
   // --- Fetch Data ---
   const { data, isLoading } = useQuery({
     queryKey: ["banners", appliedSearch, sortConfig, activeStatusFilter, currentPage],
-    queryFn: () =>
-      fetchBanners({
+    queryFn: () => {
+      const params = {
         search: appliedSearch || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
-        isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
         page: currentPage,
         limit: 10
-      }),
+      };
+      if (activeStatusFilter === "Active") params.isActive = true;
+      if (activeStatusFilter === "Inactive") params.isActive = false;
+      return fetchBanners(params);
+    },
   });
 
   const banners = useMemo(() => {
@@ -117,7 +123,6 @@ const ManageBanner = () => {
       const newData = updatedData.data || updatedData;
       setSelectedBanner(newData);
       setEditingField(null);
-      setTempSelections([]);
     }
   });
 
@@ -149,21 +154,33 @@ const ManageBanner = () => {
   };
 
   const handleInlineUpdate = (key) => {
-    if (key === "images") {
-      if (tempSelections.length === 0) return toast.error("Please upload at least one image");
-      const payload = {
-        ...selectedBanner,
-        images: tempSelections
-      };
-      updateMutation.mutate(payload);
+    if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
+
+    if (key === "displayOrder") {
+      const orderNum = Number(editValue);
+      if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
+      const isDuplicate = banners.some(
+        (item) => item.displayOrder === orderNum && (item._id?.$oid || item._id) !== (selectedBanner._id?.$oid || selectedBanner._id)
+      );
+      if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned.`);
+      
+      updateMutation.mutate({ ...selectedBanner, displayOrder: orderNum });
       return;
     }
 
-    if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
+    if (key === "redirect.type") {
+      updateMutation.mutate({
+        ...selectedBanner,
+        redirect: {
+          type: editValue
+        }
+      });
+      return;
+    }
 
     const payload = {
       ...selectedBanner,
-      [key]: key === "displayOrder" ? Number(editValue) : editValue
+      [key]: editValue
     };
 
     updateMutation.mutate(payload);
@@ -185,6 +202,14 @@ const ManageBanner = () => {
           <span className={styles.idText}>
             {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
           </span>
+        );
+      } else if (key === "image") {
+        config.render = (row) => (
+          row.image ? (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", margin: "4px 0" }}>
+              <img src={row.image} alt={row.name} style={{ width: "32px", height: "32px", borderRadius: "50%", objectFit: "cover", border: "1px solid #e0e5f2" }} />
+            </div>
+          ) : <span>-</span>
         );
       } else if (key === "name") {
         config.render = (row) => (
@@ -281,29 +306,6 @@ const ManageBanner = () => {
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={locationStyles.tableTitle}>Banner Detail</h2>
-            
-            <button
-              style={{
-                marginLeft: "auto",
-                background: "#ee5d50",
-                color: "white",
-                border: "none",
-                padding: "8px 12px",
-                borderRadius: "8px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-              }}
-              onClick={() => {
-                const id = selectedBanner._id?.$oid || selectedBanner._id;
-                if (window.confirm("Are you sure you want to delete this banner permanently?")) {
-                  deleteMutation.mutate(id);
-                }
-              }}
-            >
-              <Trash2 size={16} /> Delete Banner
-            </button>
           </div>
 
           <div className={locationStyles.tabNav}>
@@ -322,8 +324,11 @@ const ManageBanner = () => {
             >
               {[
                 { label: "Banner Name", key: "name", value: selectedBanner.name },
+                { label: "Description", key: "description", value: selectedBanner.description },
+                { label: "Button Text", key: "buttonText", value: selectedBanner.buttonText },
                 { label: "Placement", key: "placement", value: selectedBanner.placement },
                 { label: "Format", key: "format", value: selectedBanner.format },
+                { label: "Redirect Type", key: "redirect.type", value: selectedBanner.redirect?.type || "SERVICE" },
                 { label: "Display Order", key: "displayOrder", value: selectedBanner.displayOrder },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
@@ -354,18 +359,17 @@ const ManageBanner = () => {
                             >
                               <option value="WEB">Web</option>
                               <option value="MOBILE">Mobile</option>
-                              <option value="BOTH">Both</option>
                             </select>
-                          ) : (
-                            <input
-                              className={locationStyles.inlineInput}
-                              value={editValue}
-                              type={field.key === "displayOrder" ? "number" : "text"}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              autoFocus
-                              onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
-                            />
-                          )}
+                          ) : editingField === field.key && field.key !== "redirect.type" ? (
+                              <input
+                                className={locationStyles.inlineInput}
+                                value={editValue}
+                                type={field.key === "displayOrder" ? "number" : "text"}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                autoFocus
+                                onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
+                              />
+                            ) : null}
                           <Check
                             size={16}
                             className={locationStyles.saveIcon}
@@ -382,14 +386,16 @@ const ManageBanner = () => {
                           <span className={locationStyles.fieldValue}>
                             {field.value || "---"}
                           </span>
-                          <Pencil
-                            size={14}
-                            className={locationStyles.editIconSmall}
-                            onClick={() => {
-                              setEditingField(field.key);
-                              setEditValue(selectedBanner[field.key]);
-                            }}
-                          />
+                          {field.key !== "redirect.type" && (
+                            <Pencil
+                              size={14}
+                              className={locationStyles.editIconSmall}
+                              onClick={() => {
+                                setEditingField(field.key);
+                                setEditValue(selectedBanner[field.key] || selectedBanner.redirect?.type || "");
+                              }}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
@@ -399,113 +405,38 @@ const ManageBanner = () => {
               
               <div className={locationStyles.detailRow} style={{ gridColumn: "1 / -1" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
-                  <label className={locationStyles.fieldLabel} style={{ textAlign: "left" }}>Images</label>
+                  <label className={locationStyles.fieldLabel} style={{ textAlign: "left" }}>Image</label>
                   <div className={styles.imagePreviewWrapper} style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "flex-start" }}>
-                      {Array.isArray(selectedBanner.images) && selectedBanner.images.map((imgUrl, i) => (
-                        <div key={i} style={{ position: "relative", display: "inline-block" }}>
-                          <label 
-                            style={{ position: "relative", display: "inline-block", cursor: "pointer", margin: 0 }}
-                            onMouseEnter={() => setHoveredIndex(i)}
-                            onMouseLeave={() => setHoveredIndex(null)}
-                          >
-                            <img 
-                              src={imgUrl} 
-                              alt={`Banner ${i}`} 
-                              className={styles.previewImage}
-                              style={{ width: "150px", height: "90px", objectFit: "cover", borderRadius: "8px", opacity: isUploadingImage === i ? 0.5 : 1 }}
-                            />
-                            <div style={{
-                              position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: "8px", opacity: hoveredIndex === i ? 1 : 0, transition: "opacity 0.2s"
-                            }}>
-                              {isUploadingImage === i ? <span style={{color: "white", fontSize: "12px"}}>Uploading...</span> : <>
-                                <Upload color="white" size={24} />
-                                <span style={{color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500"}}>Update</span>
-                              </>}
-                            </div>
-                            <input type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
-                              const file = e.target.files[0];
-                              if (!file) return;
-                              setIsUploadingImage(i);
-                              try {
-                                const res = await uploadLocationImage(file);
-                                const imageUrl = res.url || res.data?.url;
-                                if (imageUrl) {
-                                  const newImages = [...selectedBanner.images];
-                                  newImages[i] = imageUrl;
-                                  updateMutation.mutate({ ...selectedBanner, images: newImages });
-                                }
-                              } catch (err) {
-                                toast.error("Image upload failed");
-                              } finally {
-                                setIsUploadingImage(false);
-                                e.target.value = "";
-                              }
-                            }} />
-                          </label>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              if(selectedBanner.images.length === 1) return toast.error("At least one image is required");
-                              if (window.confirm("Are you sure you want to delete this image?")) {
-                                const newImages = selectedBanner.images.filter((_, idx) => idx !== i);
-                                updateMutation.mutate({ ...selectedBanner, images: newImages });
-                              }
-                            }}
-                            style={{
-                              position: "absolute",
-                              top: "-6px",
-                              right: "-6px",
-                              background: "#ee5d50",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "50%",
-                              width: "20px",
-                              height: "20px",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              cursor: "pointer",
-                              padding: 0,
-                              boxShadow: "0 2px 4px rgba(238,93,80,0.3)",
-                              zIndex: 10
-                            }}
-                          >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
-                      
-                      <div style={{ display: "flex", alignItems: "center", height: "90px" }}>
-                        <label style={{ 
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          padding: "8px 16px",
-                          background: "#f4f7fe",
-                          color: "#0F88CA",
-                          border: "1px solid #0F88CA",
-                          borderRadius: "8px",
-                          cursor: isUploadingImage === "new" ? "not-allowed" : "pointer",
-                          fontSize: "13px",
-                          fontWeight: "600",
-                          transition: "all 0.2s ease"
-                        }}>
-                          {isUploadingImage === "new" ? <span style={{fontSize: "12px"}}>Uploading...</span> : <>
-                            <Plus size={16} />
-                            Add More
-                          </>}
-                          <input type="file" style={{ display: "none" }} accept="image/*" disabled={isUploadingImage === "new"} onChange={async (e) => {
+                    {selectedBanner.image ? (
+                      <div style={{ position: "relative", display: "inline-block" }}>
+                        <label 
+                          style={{ position: "relative", display: "inline-block", cursor: "pointer", margin: 0 }}
+                          onMouseEnter={() => setHoveredIndex(0)}
+                          onMouseLeave={() => setHoveredIndex(null)}
+                        >
+                          <img 
+                            src={selectedBanner.image} 
+                            alt="Banner" 
+                            className={styles.previewImage}
+                            style={{ width: "200px", height: "120px", objectFit: "cover", borderRadius: "8px", opacity: isUploadingImage ? 0.5 : 1 }}
+                          />
+                          <div style={{
+                            position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: "8px", opacity: hoveredIndex === 0 ? 1 : 0, transition: "opacity 0.2s"
+                          }}>
+                            {isUploadingImage ? <span style={{color: "white", fontSize: "12px"}}>Uploading...</span> : <>
+                              <Upload color="white" size={24} />
+                              <span style={{color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500"}}>Update</span>
+                            </>}
+                          </div>
+                          <input type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
                             const file = e.target.files[0];
                             if (!file) return;
-                            setIsUploadingImage("new");
+                            setIsUploadingImage(true);
                             try {
                               const res = await uploadLocationImage(file);
                               const imageUrl = res.url || res.data?.url;
                               if (imageUrl) {
-                                const newImages = [...(selectedBanner.images || []), imageUrl];
-                                updateMutation.mutate({ ...selectedBanner, images: newImages });
+                                updateMutation.mutate({ ...selectedBanner, image: imageUrl });
                               }
                             } catch (err) {
                               toast.error("Image upload failed");
@@ -516,6 +447,46 @@ const ManageBanner = () => {
                           }} />
                         </label>
                       </div>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", height: "120px" }}>
+                        <label style={{ 
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          padding: "8px 16px",
+                          background: "#f4f7fe",
+                          color: "#0F88CA",
+                          border: "1px solid #0F88CA",
+                          borderRadius: "8px",
+                          cursor: isUploadingImage ? "not-allowed" : "pointer",
+                          fontSize: "13px",
+                          fontWeight: "600",
+                          transition: "all 0.2s ease"
+                        }}>
+                          {isUploadingImage ? <span style={{fontSize: "12px"}}>Uploading...</span> : <>
+                            <Upload size={16} />
+                            Upload Image
+                          </>}
+                          <input type="file" style={{ display: "none" }} accept="image/*" disabled={isUploadingImage} onChange={async (e) => {
+                            const file = e.target.files[0];
+                            if (!file) return;
+                            setIsUploadingImage(true);
+                            try {
+                              const res = await uploadLocationImage(file);
+                              const imageUrl = res.url || res.data?.url;
+                              if (imageUrl) {
+                                updateMutation.mutate({ ...selectedBanner, image: imageUrl });
+                              }
+                            } catch (err) {
+                              toast.error("Image upload failed");
+                            } finally {
+                              setIsUploadingImage(false);
+                              e.target.value = "";
+                            }
+                          }} />
+                        </label>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -647,6 +618,7 @@ const ManageBanner = () => {
       >
         <BannerForm
           editData={selectedBanner}
+          existingData={banners}
           onClose={() => {
             setIsModalOpen(false);
             setSelectedBanner(null);

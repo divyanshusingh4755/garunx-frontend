@@ -5,14 +5,15 @@ import { createFAQ, updateFAQ } from "../../services/faqServices";
 import styles from "../Coupon/coupon.module.css";
 import { toast } from "react-hot-toast";
 
-const FAQForm = ({ editData, onClose, onSuccess }) => {
+const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
-    name: editData?.name || "",
+    name: "garunx",
     question: editData?.question || "",
     answer: editData?.answer || "",
-    displayOrder: editData?.displayOrder || 1,
+    faqType: editData?.faqType || "User",
+    displayOrder: editData?.displayOrder || "",
     isActive: editData?.isActive !== undefined ? editData.isActive : true,
   });
 
@@ -42,11 +43,24 @@ const FAQForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) return toast.error("FAQ category/name is required");
     if (!formData.question.trim()) return toast.error("Question is required");
     if (!formData.answer.trim()) return toast.error("Answer is required");
+    if (!formData.displayOrder) return toast.error("Display order is required");
     
-    mutation.mutate(formData);
+    const orderNum = Number(formData.displayOrder);
+    if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
+    
+    const isDuplicate = existingData?.some(
+      (item) => item.displayOrder === orderNum && item._id !== editData?._id
+    );
+    if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another FAQ.`);
+    
+    const payload = {
+      ...formData,
+      displayOrder: orderNum,
+    };
+    
+    mutation.mutate(payload);
   };
 
   return (
@@ -57,16 +71,17 @@ const FAQForm = ({ editData, onClose, onSuccess }) => {
           <div style={{ display: "flex", gap: "15px" }}>
             <div className={styles.field} style={{ flex: 1 }}>
               <label>
-                <Tag size={14} /> FAQ NAME (CATEGORY) *
+                <Tag size={14} /> FAQ TYPE *
               </label>
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
+              <select
+                name="faqType"
+                value={formData.faqType}
                 onChange={handleChange}
-                placeholder="e.g. Order Cancellation"
                 required
-              />
+              >
+                <option value="User">User</option>
+                <option value="Coordinator">Coordinator</option>
+              </select>
             </div>
             <div className={styles.field} style={{ flex: 1 }}>
               <label>
@@ -94,7 +109,6 @@ const FAQForm = ({ editData, onClose, onSuccess }) => {
                 name="question"
                 value={formData.question}
                 onChange={handleChange}
-                placeholder="e.g. Can I cancel my order?"
                 required
               />
             </div>
@@ -110,7 +124,6 @@ const FAQForm = ({ editData, onClose, onSuccess }) => {
                 name="answer"
                 value={formData.answer}
                 onChange={handleChange}
-                placeholder="e.g. Yes, you can cancel your order before it is shipped."
                 required
                 style={{
                   width: "100%",

@@ -3,10 +3,12 @@ import { useMutation } from "@tanstack/react-query";
 import { createPolicy, updatePolicy } from "../../services/policyServices";
 import styles from "./policy.module.css";
 import { Loader2 } from "lucide-react";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 
 const PolicyForm = ({ editData, onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
     type: "TERMS",
+    userType: "User",
     title: "",
     content: "",
     isActive: true,
@@ -16,6 +18,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
     if (editData) {
       setFormData({
         type: editData.type || "TERMS",
+        userType: editData.userType || "User",
         title: editData.title || "",
         content: editData.content || "",
         isActive: editData.isActive !== false,
@@ -44,7 +47,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
     if (editData) {
       updateMutation.mutate(formData);
     } else {
-      createMutation.mutate({ ...formData, status: true, isActive: true });
+      createMutation.mutate({ ...formData, isActive: true });
     }
   };
 
@@ -53,7 +56,8 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
   return (
     <div className={styles.formContainer}>
       <form onSubmit={handleSubmit} className={styles.formGrid}>
-        <div className={styles.field}>
+        <div style={{ display: "flex", gap: "15px" }}>
+          <div className={styles.field} style={{ flex: 1 }}>
           <label>Policy Type *</label>
           <select
             value={formData.type}
@@ -66,6 +70,21 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
             <option value="PRIVACY">Privacy Policy</option>
             <option value="REFUND">Refund Policy</option>
           </select>
+        </div>
+
+        <div className={styles.field} style={{ flex: 1 }}>
+          <label>User Type *</label>
+          <select
+            value={formData.userType}
+            onChange={(e) =>
+              setFormData({ ...formData, userType: e.target.value })
+            }
+            required
+          >
+            <option value="User">User</option>
+            <option value="Coordinator">Coordinator</option>
+          </select>
+        </div>
         </div>
 
         <div className={styles.field}>
@@ -82,14 +101,13 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
         </div>
 
         <div className={styles.field}>
-          <label>Content (HTML/Text) *</label>
-          <textarea
-            placeholder="Enter policy content (HTML supported)"
+          <label>Content *</label>
+          <RichTextEditor
             value={formData.content}
-            onChange={(e) =>
-              setFormData({ ...formData, content: e.target.value })
+            onChange={(newContent) =>
+              setFormData({ ...formData, content: newContent })
             }
-            required
+            placeholder="Enter policy content..."
           />
         </div>
 

@@ -6,6 +6,7 @@ import {
   deactivateUser,
   verifyUserDocuments,
 } from "../../services/userServices";
+import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
 import {
   ChevronUp,
   ChevronDown,
@@ -43,11 +44,45 @@ const AgentDetail = () => {
     data: apiResponse,
     isLoading,
     isError,
+    refetch,
   } = useQuery({
     queryKey: ["user", id],
     queryFn: () => getUserById(id),
     enabled: !!id,
   });
+
+  const { data: locationsData } = useQuery({
+    queryKey: ["locations"],
+    queryFn: () => fetchLocations({ limit: 1000 }),
+  });
+
+  const { data: citiesData } = useQuery({
+    queryKey: ["cities"],
+    queryFn: () => fetchAllCities({ limit: 1000 }),
+  });
+
+  const { data: statesData } = useQuery({
+    queryKey: ["states"],
+    queryFn: () => fetchAllStates({ limit: 1000 }),
+  });
+  
+  const locations = Array.isArray(locationsData) ? locationsData : (locationsData?.data || []);
+  const cities = Array.isArray(citiesData) ? citiesData : (citiesData?.data || []);
+  const states = Array.isArray(statesData) ? statesData : (statesData?.data || []);
+
+  const getLocationName = (locId) => {
+    if (!locId) return "Unknown";
+    let loc = locations.find(l => l.id === locId || l._id === locId);
+    if (loc) return loc.name || loc.city || loc.state || locId;
+
+    loc = cities.find(c => c.id === locId || c._id === locId);
+    if (loc) return loc.city || loc.name || locId;
+
+    loc = states.find(s => s.id === locId || s._id === locId);
+    if (loc) return loc.state || loc.name || locId;
+
+    return locId;
+  };
 
   const userData = apiResponse?.data || apiResponse;
 
@@ -249,6 +284,16 @@ const AgentDetail = () => {
                     <label>Phone</label>
                     <div className={styles.editableField}>
                       <span>{userData?.phoneNumber}</span>
+                    </div>
+                  </div>
+                  <div className={styles.field}>
+                    <label>Serviceable Location</label>
+                    <div className={styles.editableField}>
+                      <span>
+                        {(userData?.serviceableLocations?.length > 0 || userData?.coordinatorProfile?.serviceableLocations?.length > 0)
+                          ? (userData?.serviceableLocations || userData?.coordinatorProfile?.serviceableLocations).map(loc => getLocationName(loc.locationId || loc)).join(", ")
+                          : "N/A"}
+                      </span>
                     </div>
                   </div>
                 </div>

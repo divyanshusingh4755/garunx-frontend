@@ -91,3 +91,31 @@ export const removeTier = async (id) => {
     throw error;
   }
 };
+
+export const updateTierStatusAPI = async (id, payload, isChecking = false) => {
+  const tid = isChecking 
+    ? toast.loading("Checking impact...") 
+    : toast.loading("Updating tier status...");
+
+  try {
+    const response = await axiosInstance.patch(
+      API_ENDPOINTS.UPDATE_TIER_STATUS(id),
+      payload,
+    );
+
+    if (response.data && response.data.success === false) {
+      throw new Error(response.data.message || "Failed to update tier status");
+    }
+
+    if (isChecking) {
+       toast.dismiss(tid);
+    } else {
+      toast.success("Tier status updated successfully", { id: tid });
+    }
+    return response.data;
+  } catch (error) {
+    const msg = handleError(error, "Failed to update tier status");
+    toast.error(msg, { id: tid });
+    throw error;
+  }
+};

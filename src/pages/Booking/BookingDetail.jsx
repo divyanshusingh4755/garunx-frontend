@@ -160,12 +160,10 @@ const BookingDetail = () => {
             <div className={styles.grid2Col}>
               {renderRow("Booking ID", booking.bookingReference || booking._id)}
               {renderRow("Booking Status", booking.status)}
-              {renderRow("Description", booking.cartSnapshot?.name)}
-              {renderRow("Coordinator Name", booking.bookedBy || "Coordinator")}
-              {renderRow("Booking Channel", "-")}
+              {renderRow("Booking Name", booking.cartSnapshot?.name)}
+              {renderRow("Coordinator Name", booking.coordinatorDetails?.name || booking.coordinator?.name || "-")}
               {renderRow("Booking Date Time", booking.scheduledAt ? new Date(booking.scheduledAt).toLocaleString() : "-")}
               {renderRow("Customer Name", booking.customerDetails?.name)}
-              {renderRow("Employee Name", "-")}
             </div>
           </Accordion>
 
@@ -188,8 +186,8 @@ const BookingDetail = () => {
             </div>
           </Accordion>
 
-          {/* System Information Accordion */}
-          <Accordion title="System Information">
+          {/* Booking Information Accordion */}
+          <Accordion title="Booking Information">
             <div className={styles.grid2Col}>
               {renderRow("Owner", booking.customerDetails?.name || "Kamal Sharma", true)}
               {renderRow("Last Modified By", booking.customerDetails?.name ? `${booking.customerDetails.name} ${new Date().toLocaleString()}` : "Kamal Sharma", true)}

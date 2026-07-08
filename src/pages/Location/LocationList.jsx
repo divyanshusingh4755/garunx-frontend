@@ -4,6 +4,7 @@ import {
   fetchLocations,
   removeLocation,
   toggleLocationStatus,
+  updateLocationStatusAPI
 } from "../../services/locationServices";
 import usersStyles from "../Users/users.module.css";
 import { exportToCSV } from "../../utils/exportUtils";
@@ -19,22 +20,86 @@ import {
   ChevronLeft,
   ChevronRight,
   UserCheck,
+  AlertTriangle,
+  CheckCircle,
+  Loader2,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Table from "../../components/UI/Table/Table";
+import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import AddLocation from "./Location";
 import styles from "./locationList.module.css";
 
+const getRowId = (r) => {
+  if (!r) return null;
+  const rawId = r.id || r._id;
+  return typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+};
+
 const MASTER_COLUMN_CONFIGS = {
-  name: { header: "Name", key: "name", sortable: true, width: "200px", minWidth: "150px" },
+  name: { 
+    header: "Name", 
+    key: "name", 
+    sortable: true, 
+    width: "200px", 
+    minWidth: "150px",
+    render: (row) => (
+      <div 
+        style={{ 
+          whiteSpace: "nowrap", 
+          overflow: "hidden", 
+          textOverflow: "ellipsis", 
+          maxWidth: "200px" 
+        }} 
+        title={row.name}
+      >
+        {row.name}
+      </div>
+    )
+  },
   _id: { header: "ID", key: "_id", width: "100px" },
-  fullAddress: { header: "Address", key: "fullAddress", width: "300px", minWidth: "200px" },
+  fullAddress: { 
+    header: "Address", 
+    key: "fullAddress", 
+    width: "300px", 
+    minWidth: "200px",
+    render: (row) => (
+      <div 
+        style={{ 
+          whiteSpace: "nowrap", 
+          overflow: "hidden", 
+          textOverflow: "ellipsis", 
+          maxWidth: "300px" 
+        }} 
+        title={row.fullAddress}
+      >
+        {row.fullAddress}
+      </div>
+    )
+  },
   pincode: { header: "Pincode", key: "pincode", width: "100px" },
-  city: { header: "City", key: "city", width: "150px" },
-  state: { header: "State", key: "state", width: "150px" },
+  city: { 
+    header: "City", 
+    key: "city", 
+    width: "200px", 
+    render: (row) => (
+      <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "200px" }} title={row.city}>
+        {row.city}
+      </div>
+    )
+  },
+  state: { 
+    header: "State", 
+    key: "state", 
+    width: "200px",
+    render: (row) => (
+      <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "200px" }} title={row.state}>
+        {row.state}
+      </div>
+    )
+  },
   status: { header: "Status", key: "status", width: "120px" },
-  createdAt: { header: "Date", key: "createdAt", width: "120px" },
 };
 
 const LocationList = () => {
@@ -48,6 +113,12 @@ const LocationList = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [activeStatus, setActiveStatus] = useState("All");
 
+  // Diagnosis Modal states
+  const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
+  const [locationToDeactivate, setLocationToDeactivate] = useState(null);
+  const [diagnosisData, setDiagnosisData] = useState(null);
+  const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
+
   // Table Config
   const [visibleKeys, setVisibleKeys] = useState([
     "name",
@@ -56,7 +127,6 @@ const LocationList = () => {
     "city",
     "state",
     "status",
-    "createdAt",
   ]);
   const [sortConfig, setSortConfig] = useState({
     key: "name",
@@ -117,11 +187,38 @@ const LocationList = () => {
   });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, currentStatus }) => toggleLocationStatus(id, currentStatus),
+    mutationFn: ({ id, payload }) => updateLocationStatusAPI(id, payload, false),
     onSuccess: () => {
       queryClient.invalidateQueries(["locations"]);
+      setDiagnosisModalOpen(false);
     },
   });
+
+  const handleToggleStatus = async (row) => {
+    const rawId = row.id || row._id;
+    const locId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+    const isRowActive = row.status !== false && row.isActive !== false;
+
+    if (isRowActive) {
+      // Deactivating -> Needs diagnosis first
+      try {
+        setLocationToDeactivate(row);
+        setIsCheckingDiagnosis(true);
+        const res = await updateLocationStatusAPI(locId, { status: false, isActive: false, confirmed: false }, true);
+        setDiagnosisData(res.data || res);
+        setDiagnosisModalOpen(true);
+      } catch (err) {
+        console.error("Diagnosis failed", err);
+      } finally {
+        setIsCheckingDiagnosis(false);
+      }
+    } else {
+      // Activating -> direct confirmation
+      if (window.confirm("Are you sure you want to activate this location?")) {
+        statusMutation.mutate({ id: locId, payload: { status: true, isActive: true, confirmed: true } });
+      }
+    }
+  };
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
@@ -257,22 +354,16 @@ const LocationList = () => {
           <button
             className={styles.deleteActionBtn}
             title={row.status !== false ? "Deactivate" : "Activate"}
-            onClick={() => {
-              const locId = row._id?.$oid || row._id;
-              const isRowActive = row.status !== false && row.isActive !== false;
-              if (
-                window.confirm(
-                  `Are you sure you want to ${isRowActive ? "deactivate" : "activate"} this location?`,
-                )
-              ) {
-                statusMutation.mutate({
-                  id: locId,
-                  currentStatus: isRowActive,
-                });
-              }
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleToggleStatus(row);
             }}
+            disabled={isCheckingDiagnosis && locationToDeactivate && getRowId(locationToDeactivate) === getRowId(row)}
           >
-            {row.status !== false && row.isActive !== false ? (
+            {isCheckingDiagnosis && locationToDeactivate && getRowId(locationToDeactivate) === getRowId(row) ? (
+              <Loader2 size={18} className="gx-spin" color="#ee5d50" />
+            ) : row.status !== false && row.isActive !== false ? (
               <Trash2 size={18} color="#ee5d50" />
             ) : (
               <UserCheck size={18} color="#1089CB" />
@@ -517,6 +608,168 @@ const LocationList = () => {
           </div>
         </div>
       )}
+      {diagnosisModalOpen && locationToDeactivate && (
+        <Modal
+          isOpen={true}
+          onClose={() => setDiagnosisModalOpen(false)}
+          title="Deactivate Location Confirmation"
+        >
+          <div style={{ padding: "24px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", background: "#fef2f2", padding: "16px", borderRadius: "10px", border: "1px solid #fecaca" }}>
+              <div style={{ background: "#fee2e2", padding: "8px", borderRadius: "50%" }}>
+                <AlertTriangle size={24} color="#ef4444" />
+              </div>
+              <div>
+                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                  Warning: Action Required
+                </h3>
+                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                  Deactivating this location will affect other dependent records. Please review the impact below.
+                </p>
+              </div>
+            </div>
+            
+            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                Dependency Impact Analysis
+              </h4>
+              
+              {diagnosisData ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {Object.entries(diagnosisData)
+                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                    .map(([key, val]) => {
+                      const lowerKey = key.toLowerCase();
+                      if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
+                      
+                      let hasContent = false;
+                      if (Array.isArray(val)) {
+                         hasContent = val.length > 0;
+                      } else if (typeof val === 'object' && val !== null) {
+                         const objEntries = Object.entries(val).filter(([subKey]) => {
+                           const lk = subKey.toLowerCase();
+                           return !lk.includes("count") && !lk.includes("pricing");
+                         });
+                         hasContent = objEntries.some(([subKey, subVal]) => {
+                           if (Array.isArray(subVal)) return subVal.length > 0;
+                           return !!subVal;
+                         });
+                      }
+                      if (!hasContent) return null;
+
+                      return (
+                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                        {!Array.isArray(val) && typeof val !== 'object' && (
+                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                        )}
+                      </div>
+                      
+                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                           {Array.isArray(val) ? (
+                             val.length > 0 ? (
+                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                 {val.map((item, i) => (
+                                   <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
+                                 ))}
+                               </ul>
+                             ) : (
+                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                             )
+                           ) : (
+                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                               {Object.entries(val).map(([subKey, subVal]) => {
+                                 const lk = subKey.toLowerCase();
+                                 if (lk.includes("count") || lk.includes("pricing")) return null;
+                                 
+                                 if (Array.isArray(subVal)) {
+                                   if (subVal.length === 0) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                          {subVal.map((item, i) => (
+                                            <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
+                                          ))}
+                                        </ul>
+                                     </li>
+                                   );
+                                 } else {
+                                   if (!subVal) return null;
+                                   return (
+                                     <li key={subKey} style={{ marginBottom: "8px" }}>
+                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                        <span style={{marginLeft: "8px"}}>{typeof subVal === 'object' ? subVal.name || subVal.title || subVal.firstName || subVal._id : subVal}</span>
+                                     </li>
+                                   );
+                                 }
+                               }).filter(Boolean)}
+                               {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                             </ul>
+                           )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                 })}
+                  {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
+                    <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                      <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
+                      <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                  <Loader2 className={usersStyles.spin} size={24} style={{ margin: "0 auto 10px", color: "#1089CB" }} />
+                  <p>Loading impact data...</p>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+              <button
+                className={usersStyles.secondaryBtn}
+                onClick={() => setDiagnosisModalOpen(false)}
+                style={{ padding: "8px 24px" }}
+              >
+                Cancel
+              </button>
+              <button
+                className={usersStyles.addNewBtn}
+                style={{ 
+                  background: "#dc2626", 
+                  color: "white", 
+                  padding: "8px 24px",
+                  borderRadius: "6px",
+                  fontWeight: "500",
+                  transition: "background 0.2s",
+                  border: "none",
+                  outline: "none"
+                }}
+                onMouseOver={(e) => e.target.style.background = "#b91c1c"}
+                onMouseOut={(e) => e.target.style.background = "#dc2626"}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const rawId = locationToDeactivate?.id || locationToDeactivate?._id;
+                  const finalId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+                  statusMutation.mutate({
+                    id: finalId,
+                    payload: { status: false, isActive: false, confirmed: true }
+                  });
+                }}
+                disabled={statusMutation.isPending}
+              >
+                {statusMutation.isPending ? <Loader2 size={16} className={usersStyles.spin} /> : "Deactivate"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {/* Add Location Modal */}
       {isModalOpen && (
         <div

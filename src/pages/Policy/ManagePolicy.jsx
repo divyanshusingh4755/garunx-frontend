@@ -27,6 +27,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import PolicyForm from "./PolicyForm";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./policy.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
@@ -34,6 +35,7 @@ import { toast } from "react-hot-toast";
 const MASTER_COLUMN_CONFIGS = {
   title: { header: "Title", key: "title", sortable: true },
   type: { header: "Type", key: "type", sortable: true },
+  userType: { header: "User Type", key: "userType", sortable: true },
   _id: { header: "ID", key: "_id" },
   isActive: { header: "Status", key: "isActive" },
   createdAt: { header: "Created At", key: "createdAt" },
@@ -68,6 +70,7 @@ const ManagePolicy = () => {
   const [visibleKeys, setVisibleKeys] = useState([
     "title",
     "type",
+    "userType",
     "isActive",
     "createdAt",
   ]);
@@ -278,7 +281,8 @@ const ManagePolicy = () => {
             >
               {[
                 { label: "Policy Title", key: "title", value: selectedPolicy.title },
-                { label: "Policy Type", key: "type", value: selectedPolicy.type },
+                { label: "Type", key: "type", value: selectedPolicy.type || "TERMS" },
+                { label: "User Type", key: "userType", value: selectedPolicy.userType || "User" },
                 { label: "Content", key: "content", value: selectedPolicy.content },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
@@ -287,14 +291,34 @@ const ManagePolicy = () => {
                     <div className={locationStyles.fieldValueWrapper}>
                       {editingField === field.key ? (
                         <div className={locationStyles.editInputGroup}>
-                          {field.key === "content" ? (
-                            <textarea
-                              className={styles.inlineInput}
+                          {field.key === "type" ? (
+                            <select
+                              className={locationStyles.inlineInput}
                               value={editValue}
                               onChange={(e) => setEditValue(e.target.value)}
                               autoFocus
-                              style={{ width: "100%", minHeight: "100px" }}
-                            />
+                            >
+                              <option value="TERMS">Terms and Conditions</option>
+                              <option value="PRIVACY">Privacy Policy</option>
+                              <option value="REFUND">Refund Policy</option>
+                            </select>
+                          ) : field.key === "userType" ? (
+                            <select
+                              className={locationStyles.inlineInput}
+                              value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                            >
+                              <option value="User">User</option>
+                              <option value="Coordinator">Coordinator</option>
+                            </select>
+                          ) : field.key === "content" ? (
+                            <div style={{ width: "100%", position: "relative" }}>
+                              <RichTextEditor
+                                value={editValue}
+                                onChange={(val) => setEditValue(val)}
+                              />
+                            </div>
                           ) : (
                             <input
                               className={locationStyles.inlineInput}
@@ -317,8 +341,12 @@ const ManagePolicy = () => {
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon}>
-                          <span className={locationStyles.fieldValue} style={field.key === "content" ? { whiteSpace: "pre-wrap", maxHeight: "200px", overflowY: "auto", display: "block" } : {}}>
-                            {field.value || "---"}
+                          <span className={locationStyles.fieldValue} style={field.key === "content" ? { maxHeight: "200px", overflowY: "auto", display: "block" } : {}}>
+                            {field.key === "content" ? (
+                              <div dangerouslySetInnerHTML={{ __html: field.value || "---" }} />
+                            ) : (
+                              field.value || "---"
+                            )}
                           </span>
                           <Pencil
                             size={14}

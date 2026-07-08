@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Tag, ShieldCheck, Activity, Calendar } from "lucide-react";
+import { Loader2, Tag, ShieldCheck, Activity, Calendar, ChevronDown } from "lucide-react";
 import { createCoupon, updateCoupon } from "../../services/couponServices";
 import { fetchServices } from "../../services/serviceServices";
 import { fetchPackages } from "../../services/packageServices";
@@ -33,19 +33,21 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
     name: editData?.name || "",
     couponCode: editData?.couponCode || "",
-    applicableOn: editData?.applicableOn || "ALL",
+    applicableOn: editData?.applicableOn || "SERVICE",
     services: editData?.services || [],
     packages: editData?.packages || [],
-    discount: editData?.discount || 0,
+    discount: editData?.discount || "",
     discountType: editData?.discountType || "PERCENTAGE",
-    usageLimit: editData?.usageLimit || 1,
+    usageLimit: editData?.usageLimit || "",
     validFrom: formatDateForInput(editData?.validFrom),
     validTill: formatDateForInput(editData?.validTill),
-    minOrderAmount: editData?.minOrderAmount || 0,
-    maxDiscountAmount: editData?.maxDiscountAmount || 0,
+    minOrderAmount: editData?.minOrderAmount || "",
+    maxDiscountAmount: editData?.maxDiscountAmount || "",
     isFirstOrderOnly: editData?.isFirstOrderOnly || false,
     isActive: editData?.isActive !== undefined ? editData.isActive : true,
   });
+
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (data) => {
@@ -81,7 +83,7 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
     let parsedValue = value;
 
     if (type === "number") {
-      parsedValue = Number(value);
+      parsedValue = value === "" ? "" : Number(value);
     } else if (value === "true" || value === "false") {
       parsedValue = value === "true";
     }
@@ -90,6 +92,9 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
       const updated = { ...prev, [name]: parsedValue };
       if (name === "name") {
         updated.couponCode = value.toUpperCase().replace(/\s+/g, '');
+      }
+      if (name === "applicableOn") {
+        setIsDropdownOpen(false);
       }
       return updated;
     });
@@ -143,7 +148,6 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
-                placeholder="e.g. Welcome Offer"
                 required
               />
             </div>
@@ -155,7 +159,6 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
                 type="text"
                 name="couponCode"
                 value={formData.couponCode}
-                placeholder="e.g. WELCOME100"
                 readOnly
                 style={{ backgroundColor: "#f4f7fe", cursor: "not-allowed" }}
               />
@@ -245,87 +248,138 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
             <div className={styles.field} style={{ flex: 1 }}>
               <label>APPLICABLE ON</label>
               <select name="applicableOn" value={formData.applicableOn} onChange={handleChange}>
-                <option value="ALL">All</option>
                 <option value="SERVICE">Service Only</option>
                 <option value="PACKAGE">Package Only</option>
               </select>
             </div>
             
             {formData.applicableOn === "SERVICE" && (
-              <div className={styles.field} style={{ flex: 1 }}>
+              <div className={styles.field} style={{ flex: 1, position: "relative" }}>
                 <label>SELECT SERVICES</label>
-                <div style={{
-                  maxHeight: "150px", 
-                  overflowY: "auto", 
-                  border: "1px solid #e0e5f2", 
-                  borderRadius: "12px", 
-                  padding: "10px", 
-                  background: "#fdfdfd",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px"
-                }}>
-                  {servicesList.length === 0 ? (
-                    <span style={{ fontSize: "13px", color: "#707eae" }}>No services available</span>
-                  ) : (
-                    servicesList.map(s => {
-                      const id = s._id || s.id;
-                      return (
-                        <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", textTransform: "none", fontWeight: "normal", letterSpacing: "normal" }}>
-                          <input 
-                            type="checkbox" 
-                            checked={formData.services.includes(id)}
-                            onChange={() => handleCheckboxToggle(id, 'services')}
-                            style={{ width: "16px", height: "16px", margin: 0 }}
-                          />
-                          {s.name || s.title}
-                        </label>
-                      );
-                    })
-                  )}
+                <div 
+                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                  style={{
+                    border: "1px solid #e0e5f2", 
+                    borderRadius: "12px", 
+                    padding: "10px", 
+                    background: "#fdfdfd",
+                    cursor: "pointer",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}
+                >
+                  <span style={{ fontSize: "14px", color: formData.services.length ? "#1b2559" : "#707eae" }}>
+                    {formData.services.length ? `${formData.services.length} services selected` : "Select services"}
+                  </span>
+                  <ChevronDown size={16} color="#707eae" />
                 </div>
+                {isDropdownOpen && (
+                  <div style={{
+                    position: "absolute",
+                    top: "100%",
+                    left: 0,
+                    right: 0,
+                    zIndex: 10,
+                    marginTop: "5px",
+                    maxHeight: "150px", 
+                    overflowY: "auto", 
+                    border: "1px solid #e0e5f2", 
+                    borderRadius: "12px", 
+                    padding: "10px", 
+                    background: "#fff",
+                    boxShadow: "0px 10px 20px rgba(0,0,0,0.05)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px"
+                  }}>
+                    {servicesList.length === 0 ? (
+                      <span style={{ fontSize: "13px", color: "#707eae" }}>No services available</span>
+                    ) : (
+                      servicesList.map(s => {
+                        const id = s._id || s.id;
+                        return (
+                          <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", textTransform: "none", fontWeight: "normal", letterSpacing: "normal" }}>
+                            <input 
+                              type="checkbox" 
+                              checked={formData.services.includes(id)}
+                              onChange={() => handleCheckboxToggle(id, 'services')}
+                              style={{ width: "16px", height: "16px", margin: 0 }}
+                            />
+                            {s.name || s.title}
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
             )}
             
             {formData.applicableOn === "PACKAGE" && (
-              <div className={styles.field} style={{ flex: 1 }}>
+              <div className={styles.field} style={{ flex: 1, position: "relative" }}>
                 <label>SELECT PACKAGES</label>
-                <div style={{
-                  maxHeight: "150px", 
-                  overflowY: "auto", 
-                  border: "1px solid #e0e5f2", 
-                  borderRadius: "12px", 
-                  padding: "10px", 
-                  background: "#fdfdfd",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px"
-                }}>
-                  {packagesList.length === 0 ? (
-                    <span style={{ fontSize: "13px", color: "#707eae" }}>No packages available</span>
-                  ) : (
-                    packagesList.map(p => {
-                      const id = p._id || p.id;
-                      return (
-                        <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", textTransform: "none", fontWeight: "normal", letterSpacing: "normal" }}>
-                          <input 
-                            type="checkbox" 
-                            checked={formData.packages.includes(id)}
-                            onChange={() => handleCheckboxToggle(id, 'packages')}
-                            style={{ width: "16px", height: "16px", margin: 0 }}
-                          />
-                          {p.name || p.title}
-                        </label>
-                      );
-                    })
-                  )}
+                <div 
+                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                  style={{
+                    border: "1px solid #e0e5f2", 
+                    borderRadius: "12px", 
+                    padding: "10px", 
+                    background: "#fdfdfd",
+                    cursor: "pointer",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}
+                >
+                  <span style={{ fontSize: "14px", color: formData.packages.length ? "#1b2559" : "#707eae" }}>
+                    {formData.packages.length ? `${formData.packages.length} packages selected` : "Select packages"}
+                  </span>
+                  <ChevronDown size={16} color="#707eae" />
                 </div>
+                {isDropdownOpen && (
+                  <div style={{
+                    position: "absolute",
+                    top: "100%",
+                    left: 0,
+                    right: 0,
+                    zIndex: 10,
+                    marginTop: "5px",
+                    maxHeight: "150px", 
+                    overflowY: "auto", 
+                    border: "1px solid #e0e5f2", 
+                    borderRadius: "12px", 
+                    padding: "10px", 
+                    background: "#fff",
+                    boxShadow: "0px 10px 20px rgba(0,0,0,0.05)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px"
+                  }}>
+                    {packagesList.length === 0 ? (
+                      <span style={{ fontSize: "13px", color: "#707eae" }}>No packages available</span>
+                    ) : (
+                      packagesList.map(p => {
+                        const id = p._id || p.id;
+                        return (
+                          <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", textTransform: "none", fontWeight: "normal", letterSpacing: "normal" }}>
+                            <input 
+                              type="checkbox" 
+                              checked={formData.packages.includes(id)}
+                              onChange={() => handleCheckboxToggle(id, 'packages')}
+                              style={{ width: "16px", height: "16px", margin: 0 }}
+                            />
+                            {p.name || p.title}
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
             )}
             
-            {formData.applicableOn === "ALL" && (
-               <div style={{ flex: 1 }}></div>
-            )}
+
           </div>
 
           {/* Row 6 */}
@@ -340,13 +394,7 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
                 min="1"
               />
             </div>
-            <div className={styles.field} style={{ flex: 1 }}>
-              <label>FIRST ORDER ONLY</label>
-              <select name="isFirstOrderOnly" value={formData.isFirstOrderOnly?.toString()} onChange={handleChange}>
-                <option value="true">Yes</option>
-                <option value="false">No</option>
-              </select>
-            </div>
+            <div style={{ flex: 1 }}></div>
           </div>
         </div>
 

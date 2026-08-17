@@ -7,6 +7,7 @@ import {
   updateLocation,
   fetchAllStates,
   fetchAllCities,
+  uploadLocationImage,
 } from "../../services/locationServices";
 import {
   MapPin,
@@ -15,7 +16,9 @@ import {
   Check,
   X,
   Image as ImageIcon,
+  Upload,
 } from "lucide-react";
+import Loader from "../../components/UI/Loader/Loader";
 import { toast } from "react-hot-toast";
 import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./locationList.module.css";
@@ -63,7 +66,6 @@ const LocationDetail = () => {
     onSuccess: () => {
       queryClient.invalidateQueries(["locations"]);
       queryClient.invalidateQueries(["location", id]);
-      toast.success("Updated successfully!");
       setEditingField(null);
     },
     onError: (err) => {
@@ -89,14 +91,40 @@ const LocationDetail = () => {
     mutation.mutate(payload);
   };
 
+  const handleImageUpdate = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await uploadLocationImage(file);
+      const url = res.url || res.data?.url || res.imageUrl;
+      if (url && data) {
+        mutation.mutate({
+          ...data,
+          country: "India", // Make sure country is always set
+          image: url,
+        });
+      }
+    } catch (err) {
+      console.error("Image update failed:", err);
+    }
+  };
+
   const stateName = useMemo(() => {
     const s = states.find((st) => st.id === data?.stateId);
-    return s?.state || s?.name || data?.state || "N/A";
+    let finalState = s?.state || s?.name || data?.state;
+    if (typeof finalState === 'object' && finalState !== null) {
+      finalState = finalState.name || finalState.state || finalState.id || finalState._id;
+    }
+    return finalState || "N/A";
   }, [states, data?.stateId, data?.state]);
 
   const cityName = useMemo(() => {
     const c = allCities.find((ct) => ct.id === data?.cityId);
-    return c?.city || c?.name || data?.city || "N/A";
+    let finalCity = c?.city || c?.name || data?.city;
+    if (typeof finalCity === 'object' && finalCity !== null) {
+      finalCity = finalCity.name || finalCity.city || finalCity.id || finalCity._id;
+    }
+    return finalCity || "N/A";
   }, [allCities, data?.cityId, data?.city]);
 
   const detailFields = useMemo(() => [
@@ -117,12 +145,7 @@ const LocationDetail = () => {
     },
   ], [data, stateName, cityName]);
 
-  if (locLoading)
-    return (
-      <div className={styles.loaderWrapper}>
-        <Loader2 className={styles.spin} size={40} />
-      </div>
-    );
+  if (locLoading) return <Loader fullPage={true} text="Loading Location Details..." />;
   if (!data) return <div className={styles.container}>Location not found.</div>;
 
   return (
@@ -147,12 +170,15 @@ const LocationDetail = () => {
                   <label className={styles.fieldLabel}>{field.label}</label>
                   <div className={styles.fieldValueWrapper}>
                     {editingField === field.key ? (
-                      <div className={styles.editInputGroup}>
+                      <div className={styles.editInputGroup} style={field.type === "html" ? { flexDirection: "column", minWidth: "300px", alignItems: "flex-end" } : {}}>
                         {field.key === "state" ? (
                           <select
                             className={styles.inlineSelect}
                             value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
+                            onChange={(e) => {
+                              setEditValue(e.target.value);
+                              setEditingField("state");
+                            }}
                           >
                             <option value="">Select State</option>
                             {states?.map((s) => (
@@ -179,11 +205,13 @@ const LocationDetail = () => {
                             )}
                           </select>
                         ) : field.type === "html" ? (
-                          <RichTextEditor
-                            value={editValue}
-                            onChange={(html) => setEditValue(html)}
-                            placeholder="Enter location description..."
-                          />
+                          <div style={{ width: "100%", border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+                            <RichTextEditor
+                              value={editValue}
+                              onChange={(html) => setEditValue(html)}
+                              placeholder="Enter location description..."
+                            />
+                          </div>
                         ) : (
                           <input
                             className={styles.inlineInput}
@@ -192,16 +220,18 @@ const LocationDetail = () => {
                             autoFocus
                           />
                         )}
-                        <Check
-                          size={16}
-                          className={styles.saveIcon}
-                          onClick={() => handleUpdate(field.key)}
-                        />
-                        <X
-                          size={16}
-                          className={styles.cancelIcon}
-                          onClick={() => setEditingField(null)}
-                        />
+                        <div style={{ display: "flex", gap: "10px", marginTop: field.type === "html" ? "5px" : "0" }}>
+                          <Check
+                            size={16}
+                            className={styles.saveIcon}
+                            onClick={() => handleUpdate(field.key)}
+                          />
+                          <X
+                            size={16}
+                            className={styles.cancelIcon}
+                            onClick={() => setEditingField(null)}
+                          />
+                        </div>
                       </div>
                     ) : (
                       <div className={styles.valueWithIcon}>
@@ -239,18 +269,33 @@ const LocationDetail = () => {
             ))}
           </div>
 
-          <div className={styles.imageSectionBottom}>
-            <label className={styles.fieldLabel}>Location Image</label>
-            <div className={styles.imagePreviewSmall}>
-              {data?.image ? (
-                <img
-                  src={data.image}
-                  alt="Loc"
-                  className={styles.locationImg}
-                />
-              ) : (
-                <ImageIcon size={24} color="#ccc" />
-              )}
+          <div className={styles.imageSectionBottom} style={{ gridColumn: "1 / span 2", borderBottom: 'none', paddingLeft: "30px", marginTop: "15px" }}>
+            <label className={styles.fieldLabel} style={{ marginBottom: "12px", display: "block" }}>Location Image</label>
+            <div className={styles.fieldValueWrapper}>
+              <div 
+                className={styles.detailImageContainer} 
+                onClick={() => document.getElementById("locDetailImageInput").click()}
+              >
+                {data?.image ? (
+                  <div className={styles.detailImageWrapper}>
+                    <img
+                      src={data.image}
+                      alt="Location Preview"
+                      className={styles.detailPreviewImg}
+                    />
+                    <div className={styles.imageEditOverlay}>
+                      <Upload size={20} />
+                      <span>Change Image</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.detailImageFallback}>
+                    <Tag size={48} color="#a3aed0" />
+                    <span>Upload Image</span>
+                  </div>
+                )}
+                <input id="locDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
+              </div>
             </div>
           </div>
         </div>

@@ -86,11 +86,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/manage-package",
     },
     { name: "Booking", icon: <BookOpen size={20} />, path: "/bookings" },
-    {
-      name: "Family Tree",
-      icon: <TreeDeciduous size={20} />,
-      path: "/family-tree",
-    },
+
     {
       name: "Banner Management",
       icon: <Image size={20} />,
@@ -102,7 +98,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/policy",
     },
     { name: "Coupons & Offers", icon: <Tag size={20} />, path: "/coupons" },
-    { name: "Tax Management", icon: <Settings size={20} />, path: "/tax" },
+    { name: "Tax Management", icon: <Settings size={20} />, path: "/tax-management" },
     { name: "Reviews", icon: <Star size={20} />, path: "/reviews" },
     { name: "Queries", icon: <HelpCircle size={20} />, path: "/queries" },
     {

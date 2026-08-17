@@ -1,8 +1,10 @@
 import axios from "axios";
 import Cookies from "js-cookie";
 
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://garunx-backend.onrender.com/api";
+
 const axiosInstance = axios.create({
-  baseURL: "https://garunx-backend.onrender.com/api",
+  baseURL: BASE_URL,
   withCredentials: true,
 });
 
@@ -45,7 +47,7 @@ axiosInstance.interceptors.response.use(
         }
 
         const res = await axios.post(
-          "https://garunx-backend.onrender.com/api/auth/refresh-token",
+          `${BASE_URL}/auth/refresh-token`,
           {
             refreshToken: refreshTokenFromCookie,
           },

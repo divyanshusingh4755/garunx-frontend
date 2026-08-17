@@ -2,7 +2,7 @@ export const API_ENDPOINTS = {
   UPLOAD_IMAGE: "/auth/upload-single",
   CREATE_LOCATION: "/location/create-location",
   GET_ALL_LOCATIONS: "/location/get-all-location",
-  GET_SINGLE_LOCATION: (id) => `/location/${id}`,
+  GET_SINGLE_LOCATION: "/location/get-location-by-ids",
   CREATE_CITY: "/city/create-city",
   GET_ALL_CITY: "/city/get-all-city",
   CREATE_STATE: "/state/create-state",

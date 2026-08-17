@@ -20,9 +20,18 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
   // --- Fetch Components for Selection ---
   const { data: componentsRes = [] } = useQuery({
     queryKey: ["allComponentsForSubservice"],
-    queryFn: () => fetchComponents({ limit: 1000 }),
+    queryFn: () => fetchComponents(),
   });
-  const allComponents = Array.isArray(componentsRes) ? componentsRes : (componentsRes?.data || []);
+  
+  const allComponents = React.useMemo(() => {
+    const res = componentsRes;
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.data)) return res.data;
+    if (Array.isArray(res?.data?.data)) return res.data.data;
+    if (Array.isArray(res?.components)) return res.components;
+    if (Array.isArray(res?.data?.components)) return res.data.components;
+    return [];
+  }, [componentsRes]);
 
   useEffect(() => {
     if (subservice) {
@@ -166,6 +175,15 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
             <label style={{ marginBottom: '12px' }}><Package size={16} /> ASSOCIATED COMPONENTS</label>
             <div className={styles.productSelection} style={{ maxHeight: '300px', overflowY: 'auto', padding: '10px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                {allComponents.length === 0 && (
+                  <div className={styles.noProducts}>
+                    No components available to select.
+                    <br/><br/>
+                    <small style={{ color: 'red', wordBreak: 'break-all' }}>
+                      DEBUG: {JSON.stringify(componentsRes)}
+                    </small>
+                  </div>
+                )}
                 {allComponents.map(component => {
                   const cId = component._id?.$oid || component._id;
                   const isSelected = formData.componentIds?.includes(cId);

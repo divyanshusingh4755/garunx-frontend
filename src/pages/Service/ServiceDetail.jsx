@@ -63,6 +63,7 @@ import {
   uploadLocationImage,
 } from "../../services/locationServices";
 import { fetchTiers } from "../../services/tierServices";
+import { fetchAllTaxes } from "../../services/taxServices";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import RichTextEditor from "../../components/UI/RichTextEditor";
@@ -170,8 +171,9 @@ const ServiceDetail = () => {
   const [pricingCompPrice, setPricingCompPrice] = useState("");
   const [selectedPricingLocIds, setSelectedPricingLocIds] = useState([]);
   const [selectedPricingCompIds, setSelectedPricingCompIds] = useState([]);
-  const [pricingData, setPricingData] = useState([]);
   const [bulkPrices, setBulkPrices] = useState({});
+  const [bulkTaxProfiles, setBulkTaxProfiles] = useState({});
+  const [bulkTaxModes, setBulkTaxModes] = useState({});
   const [isSavingBulkPrices, setIsSavingBulkPrices] = useState(false);
 
   // Single cell edit state
@@ -180,6 +182,8 @@ const ServiceDetail = () => {
   const [singleCompId, setSingleCompId] = useState("");
   const [singleLocId, setSingleLocId] = useState("");
   const [singlePrice, setSinglePrice] = useState("");
+  const [singleTaxProfileId, setSingleTaxProfileId] = useState("");
+  const [singleTaxPriceMode, setSingleTaxPriceMode] = useState("EXCLUSIVE");
 
   // Diagnosis
   const [isDiagnosticsLoading, setIsDiagnosticsLoading] = useState(false);
@@ -243,6 +247,39 @@ const ServiceDetail = () => {
     () => allTiersRes?.data || allTiersRes || [],
     [allTiersRes],
   );
+
+  const { data: taxesRes } = useQuery({
+    queryKey: ["taxes"],
+    queryFn: fetchAllTaxes,
+    enabled: true,
+  });
+  const taxesList = useMemo(
+    () => taxesRes?.data || taxesRes || [],
+    [taxesRes],
+  );
+
+  const defaultTaxProfileId = useMemo(() => {
+    return taxesList && taxesList.length > 0 ? findId(taxesList[0]) : "";
+  }, [taxesList]);
+
+  const pricingTierId = selectedPricingTierId || "";
+  const pricingLocId = selectedPricingLocIds.length > 0 ? selectedPricingLocIds[0] : "";
+
+  const { data: resolvedPricingRes, isFetching: isFetchingResolvedPricing } = useQuery({
+    queryKey: ["servicePricingResolve", id, pricingTierId, pricingLocId],
+    queryFn: () => fetchServicePricing(id, pricingTierId, pricingLocId),
+    enabled: !!id && !!pricingTierId && !!pricingLocId && activeTab === "Component Pricing",
+  });
+
+  const resolvedPricingData = useMemo(() => {
+    return resolvedPricingRes?.data || resolvedPricingRes || {};
+  }, [resolvedPricingRes]);
+
+  useEffect(() => {
+    if (activeTab === "Component Pricing") {
+      // Intentionally removed auto-select logic so that all prices can be shown by default.
+    }
+  }, [activeTab, serviceData.tiers, serviceData.locations, allTiersList, selectedPricingTierId, selectedPricingLocIds]);
 
   const subServices = useMemo(() => {
     const list = subservicesRes?.data || subservicesRes || [];
@@ -336,12 +373,17 @@ const ServiceDetail = () => {
 
   const { data: allComponentsRes } = useQuery({
     queryKey: ["allComponentsForMapping"],
-    queryFn: () => fetchComponents({ limit: 1000 }),
+    queryFn: () => fetchComponents(),
     enabled: activeTab === "Service Component" || isServiceComponentModalOpen,
   });
   const allComponents = useMemo(() => {
-    const list = allComponentsRes?.data || allComponentsRes || [];
-    return Array.isArray(list) ? list : [];
+    const res = allComponentsRes;
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.data)) return res.data;
+    if (Array.isArray(res?.data?.data)) return res.data.data;
+    if (Array.isArray(res?.components)) return res.components;
+    if (Array.isArray(res?.data?.components)) return res.data.components;
+    return [];
   }, [allComponentsRes]);
 
   const { data: categoriesRes } = useQuery({
@@ -447,6 +489,7 @@ const ServiceDetail = () => {
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       queryClient.invalidateQueries(["serviceFullPricing", id]);
+      queryClient.invalidateQueries(["servicePricingResolve", id]);
       setIsPricingModalOpen(false);
       setIsSingleModalOpen(false);
       setBulkPrices({});
@@ -523,22 +566,54 @@ const ServiceDetail = () => {
     return locPricing?.price ?? null;
   };
 
+  const getTaxProfileFromService = (compId, tierId, locId) => {
+    const tierGroup =
+      fullServiceData.components?.[tierId]?.components?.find(
+        (c) => findId(c.componentId) === compId,
+      ) || {};
+    const locPricing = (tierGroup.pricing || []).find(
+      (p) => findId(p.locationId) === locId,
+    );
+    return findId(locPricing?.tax?.taxProfileId || locPricing?.taxProfileId) ?? "";
+  };
+
+  const getTaxModeFromService = (compId, tierId, locId) => {
+    const tierGroup =
+      fullServiceData.components?.[tierId]?.components?.find(
+        (c) => findId(c.componentId) === compId,
+      ) || {};
+    const locPricing = (tierGroup.pricing || []).find(
+      (p) => findId(p.locationId) === locId,
+    );
+    return locPricing?.tax?.priceMode || locPricing?.taxPriceMode || "EXCLUSIVE";
+  };
+
   // Tiers and Locations are no longer auto-selected. Leaving them empty means "All"
 
   useEffect(() => {
     const newBulk = {};
+    const newBulkTaxProfiles = {};
+    const newBulkTaxModes = {};
     if (selectedPricingLocIds.length > 0) {
       const locId = selectedPricingLocIds[0];
       allMappedComponents.forEach((sc) => {
         const scId = findId(sc.componentId) || findId(sc);
         const actualTierId = findId(sc.tierId);
-        const existing = getPriceFromService(scId, actualTierId, locId);
+        
+        const existingPrice = getPriceFromService(scId, actualTierId, locId);
+        const existingTaxProfileId = getTaxProfileFromService(scId, actualTierId, locId);
+        const existingTaxPriceMode = getTaxModeFromService(scId, actualTierId, locId);
+        
         const compositeKey = `${actualTierId}_${scId}`;
-        newBulk[compositeKey] = existing != null ? existing : "";
+        newBulk[compositeKey] = existingPrice != null ? existingPrice : "";
+        newBulkTaxProfiles[compositeKey] = existingTaxProfileId || defaultTaxProfileId;
+        newBulkTaxModes[compositeKey] = existingTaxPriceMode || "EXCLUSIVE";
       });
     }
     setBulkPrices(newBulk);
-  }, [selectedPricingTierId, selectedPricingLocIds, allMappedComponents, fullServiceData]);
+    setBulkTaxProfiles(newBulkTaxProfiles);
+    setBulkTaxModes(newBulkTaxModes);
+  }, [selectedPricingTierId, selectedPricingLocIds, allMappedComponents, fullServiceData, defaultTaxProfileId]);
 
   // Helper: build save payload for selected tier + locations, merging existing prices with edits
   const buildPricingPayload = (overrideCompId, overridePrice, deleteCompId) => {
@@ -589,7 +664,7 @@ const ServiceDetail = () => {
     };
   };
 
-  const buildBulkPricingPayload = (pricesMap, targetTierId) => {
+  const buildBulkPricingPayload = (pricesMap, taxProfilesMap, taxModesMap, targetTierId) => {
     const existingTierComps =
       fullServiceData.components?.[targetTierId]?.components || [];
     const locCompMap = {};
@@ -599,7 +674,11 @@ const ServiceDetail = () => {
       (comp.pricing || []).forEach((p) => {
         const locId = findId(p.locationId);
         if (!locCompMap[locId]) locCompMap[locId] = {};
-        locCompMap[locId][compId] = Number(p.price);
+        locCompMap[locId][compId] = {
+          price: Number(p.price),
+          taxProfileId: findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId,
+          taxPriceMode: p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE"
+        };
       });
     });
 
@@ -615,7 +694,11 @@ const ServiceDetail = () => {
         if (!validComponentIds.has(cId)) return; 
         
         if (priceVal !== "" && priceVal != null) {
-          locCompMap[locId][cId] = Number(priceVal);
+          locCompMap[locId][cId] = {
+            price: Number(priceVal),
+            taxProfileId: taxProfilesMap[compositeKey] || defaultTaxProfileId,
+            taxPriceMode: taxModesMap[compositeKey] || "EXCLUSIVE"
+          };
         } else {
           delete locCompMap[locId][cId];
         }
@@ -626,9 +709,14 @@ const ServiceDetail = () => {
       .map(([locId, compMap]) => {
         const components = Object.entries(compMap)
           .filter(
-            ([cId, price]) => price != null && !isNaN(price) && price !== "",
+            ([cId, data]) => data.price != null && !isNaN(data.price) && data.price !== "",
           )
-          .map(([cId, price]) => ({ componentId: cId, price: Number(price) }));
+          .map(([cId, data]) => ({ 
+            componentId: cId, 
+            price: Number(data.price),
+            taxProfileId: data.taxProfileId || defaultTaxProfileId,
+            taxPriceMode: data.taxPriceMode || "EXCLUSIVE"
+          }));
         return { locationId: locId, components };
       })
       .filter((p) => p.components.length > 0);
@@ -645,20 +733,33 @@ const ServiceDetail = () => {
     setSingleCompId(cId);
     setSingleLocId(locId);
     setSinglePrice(existingPrice != null ? existingPrice : "");
+    
+    const existingTaxProfileId = getTaxProfileFromService(cId, tId, locId);
+    const existingTaxPriceMode = getTaxModeFromService(cId, tId, locId);
+    setSingleTaxProfileId(existingTaxProfileId || defaultTaxProfileId);
+    setSingleTaxPriceMode(existingTaxPriceMode || "EXCLUSIVE");
+    
     setIsSingleModalOpen(true);
   };
 
   const handleSaveSinglePricing = () => {
     if (singlePrice === "" || isNaN(Number(singlePrice))) return toast.error("Enter a valid price.");
     
-    const payload = buildPayloadForCell(singleTierId, singleLocId, singleCompId, Number(singlePrice));
+    const payload = buildPayloadForCell(
+      singleTierId, 
+      singleLocId, 
+      singleCompId, 
+      Number(singlePrice),
+      singleTaxProfileId || null,
+      singleTaxPriceMode
+    );
     pricingMutation.mutate(payload);
   };
 
   const handleDeleteSinglePricing = (tId, cId, locId) => {
     if (!window.confirm("Are you sure you want to delete this pricing?")) return;
     
-    const payload = buildPayloadForCell(tId, locId, cId, null);
+    const payload = buildPayloadForCell(tId, locId, cId, null, null, null);
     
     if (payload.pricing.length === 0) {
       toast.error("At least one component must have a price. You cannot delete the last price.");
@@ -669,7 +770,7 @@ const ServiceDetail = () => {
     pricingMutation.mutate(payload);
   };
 
-  const buildPayloadForCell = (tierId, locIdToChange, compIdToChange, newValue) => {
+  const buildPayloadForCell = (tierId, locIdToChange, compIdToChange, newValue, taxProfileId, taxPriceMode) => {
     let tId = findId(tierId);
     
     // We reuse locCompMap logic from bulk payload builder to preserve other components
@@ -681,7 +782,11 @@ const ServiceDetail = () => {
       (comp.pricing || []).forEach((p) => {
         const locId = findId(p.locationId);
         if (!locCompMap[locId]) locCompMap[locId] = {};
-        locCompMap[locId][compId] = Number(p.price);
+        locCompMap[locId][compId] = {
+          price: Number(p.price),
+          taxProfileId: findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId,
+          taxPriceMode: p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE"
+        };
       });
     });
 
@@ -690,14 +795,23 @@ const ServiceDetail = () => {
     if (newValue === null) {
       delete locCompMap[locIdToChange][compIdToChange];
     } else {
-      locCompMap[locIdToChange][compIdToChange] = newValue;
+      locCompMap[locIdToChange][compIdToChange] = {
+        price: newValue,
+        taxProfileId: taxProfileId || defaultTaxProfileId,
+        taxPriceMode: taxPriceMode || "EXCLUSIVE"
+      };
     }
 
     const pricingArray = Object.entries(locCompMap)
       .map(([locId, compMap]) => {
         const components = Object.entries(compMap)
-          .filter(([cId, price]) => price != null && !isNaN(price) && price !== "")
-          .map(([cId, price]) => ({ componentId: cId, price: Number(price) }));
+          .filter(([cId, data]) => data.price != null && !isNaN(data.price) && data.price !== "")
+          .map(([cId, data]) => ({ 
+            componentId: cId, 
+            price: Number(data.price),
+            taxProfileId: data.taxProfileId || defaultTaxProfileId,
+            taxPriceMode: data.taxPriceMode || "EXCLUSIVE"
+          }));
         return { locationId: locId, components };
       })
       .filter((p) => p.components.length > 0);
@@ -712,52 +826,55 @@ const ServiceDetail = () => {
   // --- 📊 PRICING DATA COMPILER FOR DISPLAY ---
   const displayPricingData = useMemo(() => {
     const rows = [];
-    
-    let tierComponents = [];
-    if (selectedPricingTierId) {
-      tierComponents = allMappedComponents.filter(c => findId(c.tierId) === findId(selectedPricingTierId));
-    } else {
-      tierComponents = allMappedComponents;
-    }
+    const targetTiers = pricingTierId ? [pricingTierId] : (serviceData.tiers || []).map(t => resolveTierId(t, allTiersList));
+    const targetLocs = pricingLocId ? [pricingLocId] : (serviceData.locations || []).map(l => findId(l));
 
-    let locsToIterate = [];
-    if (selectedPricingLocIds.length > 0) {
-      locsToIterate = serviceData.locations?.filter(l => selectedPricingLocIds.includes(findId(l))) || [];
-    } else {
-      locsToIterate = serviceData.locations || [];
-    }
+    targetTiers.forEach((tId) => {
+      const tierObj = fullServiceData.components?.[tId] || { components: [] };
+      const componentsList = tierObj.components || [];
+      
+      componentsList.forEach((comp) => {
+        const compId = findId(comp.componentId) || findId(comp);
+        
+        targetLocs.forEach((lId) => {
+          const locPricing = (comp.pricing || []).find(p => findId(p.locationId) === String(lId));
+          const price = locPricing?.price;
+          const isPriceConfigured = price != null;
+          
+          // Skip unconfigured prices when viewing "All" to avoid massive empty tables, 
+          // unless they specifically selected a Tier OR Location
+          if (!pricingTierId && !pricingLocId && !isPriceConfigured) {
+             return; 
+          }
 
-    locsToIterate.forEach((locObj) => {
-      const locId = findId(locObj);
-      const locName = locObj?.name || locObj?.cityName || "Location";
+          const taxProfileId = findId(locPricing?.tax?.taxProfileId || locPricing?.taxProfileId);
+          const taxPriceMode = locPricing?.tax?.priceMode || locPricing?.taxPriceMode;
 
-      tierComponents.forEach((c) => {
-        const cId = findId(c.componentId) || findId(c);
-        const tId = findId(c.tierId);
-        const price = getPriceFromService(cId, tId, locId);
+          let pricingStr = "—";
+          if (isPriceConfigured) {
+            pricingStr = `₹${price}`;
+          }
 
-        let pricingStr = "—";
-        if (price != null) {
-          pricingStr = `₹${price}`;
-        }
-
-        rows.push({
-          id: `${tId}-${locId}-${cId}`,
-          tierId: tId,
-          tierName: c.tierName,
-          componentId: cId,
-          locationId: locId,
-          componentName: c.name,
-          locationName: locName,
-          pricingDetail: pricingStr,
-          rawPrice: price,
-          componentData: c
+          rows.push({
+            id: `${tId}-${lId}-${compId}`,
+            tierId: tId,
+            tierName: allTiersList.find(t => String(findId(t)) === String(tId))?.name || "Tier",
+            componentId: compId,
+            locationId: lId,
+            componentName: comp.name || "Component",
+            locationName: serviceData.locations?.find(l => String(findId(l)) === String(lId))?.name || "Location",
+            pricingDetail: pricingStr,
+            rawPrice: isPriceConfigured ? price : null,
+            taxProfileId,
+            taxPriceMode,
+            componentData: comp
+          });
         });
       });
     });
 
     return rows;
-  }, [selectedPricingTierId, selectedPricingLocIds, allMappedComponents, serviceData.locations, fullServiceData]);
+  }, [fullServiceData, pricingTierId, pricingLocId, allTiersList, serviceData.tiers, serviceData.locations]);
 
   const openPricingModal = (compId = "") => {
     setPricingCompId(compId);
@@ -1763,7 +1880,7 @@ const ServiceDetail = () => {
               {/* Pricing Table - read-only display */}
               {displayPricingData.length > 0 ? (
                 <Table
-                  loading={isFetchingFullPricing}
+                  loading={isFetchingResolvedPricing || isFetchingFullPricing}
                   columns={[
                     {
                       header: "Component",
@@ -1823,6 +1940,21 @@ const ServiceDetail = () => {
                           </span>
                         );
                       },
+                    },
+                     {
+                      header: "Tax Info",
+                      key: "taxInfo",
+                      render: (row) => {
+                        if (row.rawPrice == null || !row.taxProfileId) return <span style={{ color: "#a3aed0" }}>—</span>;
+                        const tax = taxesList?.find(t => findId(t) === row.taxProfileId);
+                        if (!tax) return <span style={{ color: "#a3aed0" }}>—</span>;
+                        return (
+                          <div style={{ display: "flex", flexDirection: "column", fontSize: "12px" }}>
+                            <span style={{ fontWeight: 600, color: "#475569" }}>{tax.name}</span>
+                            <span style={{ fontSize: "10px", color: "#94a3b8" }}>{row.taxPriceMode || "EXCLUSIVE"}</span>
+                          </div>
+                        );
+                      }
                     },
                     {
                       header: "Action",
@@ -2144,6 +2276,35 @@ const ServiceDetail = () => {
                                 </div>
                               </div>
 
+                              {/* Tax profile and mode row */}
+                              <div style={{ display: "flex", gap: "12px", marginTop: "12px" }}>
+                                <div style={{ flex: 1 }}>
+                                  <label style={{ display: "block", marginBottom: "4px", fontSize: "11px", color: "#64748b", fontWeight: 600 }}>TAX PROFILE</label>
+                                  <select
+                                    style={{ width: "100%", padding: "6px 8px", fontSize: "12px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "white", color: "#2b3674" }}
+                                    value={bulkTaxProfiles[`${findId(sc.tierId)}_${scId}`] || ""}
+                                    onChange={(e) => setBulkTaxProfiles(prev => ({ ...prev, [`${findId(sc.tierId)}_${scId}`]: e.target.value }))}
+                                  >
+                                    {(taxesList || []).map((tax) => (
+                                      <option key={findId(tax)} value={findId(tax)}>
+                                        {tax.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div style={{ width: "140px" }}>
+                                  <label style={{ display: "block", marginBottom: "4px", fontSize: "11px", color: "#64748b", fontWeight: 600 }}>TAX MODE</label>
+                                  <select
+                                    style={{ width: "100%", padding: "6px 8px", fontSize: "12px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "white", color: "#2b3674" }}
+                                    value={bulkTaxModes[`${findId(sc.tierId)}_${scId}`] || "EXCLUSIVE"}
+                                    onChange={(e) => setBulkTaxModes(prev => ({ ...prev, [`${findId(sc.tierId)}_${scId}`]: e.target.value }))}
+                                  >
+                                    <option value="EXCLUSIVE">EXCLUSIVE</option>
+                                    <option value="INCLUSIVE">INCLUSIVE</option>
+                                  </select>
+                                </div>
+                              </div>
+
                               {/* Bundle items for isBundled components */}
                               {isBundled && (
                                 <div style={{ marginTop: "10px", borderTop: "1px solid #e2e8f0", paddingTop: "10px" }}>
@@ -2198,7 +2359,7 @@ const ServiceDetail = () => {
 
                           const payloads = [];
                           for (const tId of targetTiers) {
-                            const payload = buildBulkPricingPayload(bulkPrices, tId);
+                            const payload = buildBulkPricingPayload(bulkPrices, bulkTaxProfiles, bulkTaxModes, tId);
                             if (payload.pricing.length > 0) {
                               payloads.push(payload);
                             }
@@ -2261,6 +2422,35 @@ const ServiceDetail = () => {
                   onChange={(e) => setSinglePrice(e.target.value)}
                   style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
                 />
+              </div>
+
+              {/* Tax Profile */}
+              <div>
+                <label className={styles.fieldLabel}>Tax Profile</label>
+                <select
+                  value={singleTaxProfileId}
+                  onChange={(e) => setSingleTaxProfileId(e.target.value)}
+                  style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0", background: "white", color: "#2b3674" }}
+                >
+                  {(taxesList || []).map((tax) => (
+                    <option key={findId(tax)} value={findId(tax)}>
+                      {tax.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Tax Price Mode */}
+              <div>
+                <label className={styles.fieldLabel}>Tax Price Mode</label>
+                <select
+                  value={singleTaxPriceMode}
+                  onChange={(e) => setSingleTaxPriceMode(e.target.value)}
+                  style={{ width: "100%", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0", background: "white", color: "#2b3674" }}
+                >
+                  <option value="EXCLUSIVE">EXCLUSIVE</option>
+                  <option value="INCLUSIVE">INCLUSIVE</option>
+                </select>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "16px" }}>
                 <button

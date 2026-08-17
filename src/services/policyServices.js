@@ -3,7 +3,11 @@ import { POLICY_ENDPOINTS } from "../api/endpoints/policy";
 import { toast } from "react-hot-toast";
 
 const handleError = (error, defaultMsg) => {
-  return error.response?.data?.message || error.message || defaultMsg;
+  const msg = error.response?.data?.message || error.message || defaultMsg;
+  if (typeof msg === 'string' && msg.includes('E11000 duplicate key error')) {
+    return "An active policy of this type already exists for this user type.";
+  }
+  return msg;
 };
 
 export const createPolicy = async (policyData) => {

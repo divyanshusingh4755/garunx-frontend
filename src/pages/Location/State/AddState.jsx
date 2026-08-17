@@ -13,11 +13,13 @@ import {
   Settings2,
   Tag,
   UserCheck,
+  Upload,
 } from "lucide-react";
 import {
   fetchAllStates,
   updateState,
   toggleStateStatus,
+  uploadLocationImage,
 } from "../../../services/locationServices";
 import usersStyles from "../../Users/users.module.css";
 import { exportToCSV } from "../../../utils/exportUtils";
@@ -25,12 +27,15 @@ import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
 import StateForm from "./StateForm";
+import RichTextEditor from "../../../components/UI/RichTextEditor";
 import styles from "./addState.module.css";
+import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
   image: { header: "IMG", key: "image", width: "80px", minWidth: "80px" },
   state: { header: "State Name", key: "state", sortable: true },
+  gstCode: { header: "GST Code", key: "gstCode", sortable: true },
   _id: { header: "ID", key: "_id" },
   country: { header: "Country", key: "country", sortable: true },
   description: { header: "Description", key: "description" },
@@ -91,7 +96,7 @@ const AddState = () => {
     setShowFilters(false);
   };
   const [sortConfig, setSortConfig] = useState({
-    key: "state",
+    key: "name",
     direction: "asc",
   });
 
@@ -99,6 +104,7 @@ const AddState = () => {
   const [visibleKeys, setVisibleKeys] = useState([
     "image",
     "state",
+    "gstCode",
     "country",
     "description",
     "status",
@@ -109,7 +115,8 @@ const AddState = () => {
   const [editValue, setEditValue] = useState("");
 
   // --- Fetch Data ---
-  const { data, isLoading } = useQuery({
+  // NOTE: Backend uses 'isActive' not 'status', and sortBy must use actual field names
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["states", appliedFilters, sortConfig, activeStatus],
     queryFn: () =>
       fetchAllStates({
@@ -117,18 +124,22 @@ const AddState = () => {
         searchTerm: appliedFilters.state || appliedFilters.searchTerm || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
-        status: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+        // Backend uses 'isActive' param, not 'status'
+        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
       }),
   });
 
   const states = useMemo(() => {
-    const list = data?.data || data || [];
+    // fetchAllStates already returns a normalized array directly
+    const list = Array.isArray(data) ? data : (data?.data || []);
     if (!Array.isArray(list)) return [];
+    // Backend-side filtering by isActive is done via params
+    // but client-side filter as fallback
     if (activeStatus === "Active") {
-      return list.filter((s) => s.status !== false && s.isActive !== false);
+      return list.filter((s) => s.isActive !== false);
     }
     if (activeStatus === "Inactive") {
-      return list.filter((s) => s.status === false || s.isActive === false);
+      return list.filter((s) => s.isActive === false);
     }
     return list;
   }, [data, activeStatus]);
@@ -183,13 +194,30 @@ const AddState = () => {
     if (!editValue.trim()) return toast.error("Value cannot be empty");
 
     const payload = {
+      ...selectedState,
       state: key === "state" ? editValue : selectedState.state,
       country: key === "country" ? editValue : selectedState.country || "India",
-      description:
-        key === "description" ? editValue : selectedState.description,
-      image: selectedState.image,
+      description: key === "description" ? editValue : selectedState.description,
+      gstCode: key === "gstCode" ? editValue : selectedState.gstCode,
     };
     updateMutation.mutate(payload);
+  };
+
+  const handleImageUpdate = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const res = await uploadLocationImage(file);
+      const url = res.url || res.data?.url || res.imageUrl;
+      if (url && selectedState) {
+        updateMutation.mutate({
+          ...selectedState,
+          image: url,
+        });
+      }
+    } catch (err) {
+      console.error("Image update failed:", err);
+    }
   };
 
   const dynamicColumns = useMemo(() => {
@@ -256,16 +284,16 @@ const AddState = () => {
       header: "Actions",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionBtns}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.editBtn}
+            className={commonStyles.editBtn}
             onClick={() => handleEdit(row)}
             title="Edit"
           >
             <Pencil size={16} />
           </button>
           <button
-            className={styles.deleteBtn}
+            className={commonStyles.deleteBtn}
             title={row.status !== false && row.isActive !== false ? "Deactivate" : "Activate"}
             onClick={() => {
               const stateId = row._id?.$oid || row._id;
@@ -320,21 +348,29 @@ const AddState = () => {
               key: "description",
               value: selectedState.description,
             },
+            {
+              label: "GST Code",
+              key: "gstCode",
+              value: selectedState.gstCode,
+            },
           ].map((field) => (
-            <div key={field.key} className={styles.detailRow}>
-              <div className={styles.inlineRowWrapper}>
-                <label className={styles.fieldLabel}>{field.label}</label>
-                <div className={styles.fieldValueWrapper}>
+            <div 
+              key={field.key} 
+              className={styles.detailRow}
+              style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+            >
+              <div className={styles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
+                <label className={styles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
+                <div className={styles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
                   {editingField === field.key ? (
-                    <div className={styles.editInputGroup}>
+                    <div className={styles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
                       {field.key === "description" ? (
-                        <textarea
-                          className={styles.inlineInput}
-                          style={{ height: "80px", resize: "none" }}
-                          value={editValue}
-                          onChange={(e) => setEditValue(e.target.value)}
-                          autoFocus
-                        />
+                        <div style={{ flex: 1, marginRight: '10px', background: '#fff' }}>
+                          <RichTextEditor
+                            value={editValue}
+                            onChange={(val) => setEditValue(val)}
+                          />
+                        </div>
                       ) : (
                         <input
                           className={styles.inlineInput}
@@ -347,18 +383,28 @@ const AddState = () => {
                         size={18}
                         className={styles.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
+                        style={field.key === "description" ? { marginTop: "10px" } : {}}
                       />
                       <X
                         size={18}
                         className={styles.cancelIcon}
                         onClick={() => setEditingField(null)}
+                        style={field.key === "description" ? { marginTop: "10px" } : {}}
                       />
                     </div>
                   ) : (
                     <>
-                      <span className={styles.fieldValue}>
-                        {field.value || "N/A"}
-                      </span>
+                      {field.key === "description" ? (
+                        <div 
+                          className={styles.fieldValue} 
+                          dangerouslySetInnerHTML={{ __html: field.value || "N/A" }} 
+                          style={{ flex: 1 }}
+                        />
+                      ) : (
+                        <span className={styles.fieldValue}>
+                          {field.value || "N/A"}
+                        </span>
+                      )}
                       <Pencil
                         size={18}
                         className={styles.editIcon}
@@ -377,20 +423,31 @@ const AddState = () => {
           <div className={styles.detailRow} style={{ gridColumn: "1 / span 2", borderBottom: 'none' }}>
             <div className={styles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start" }}>
               <label className={styles.fieldLabel} style={{ marginBottom: "12px" }}>Preview Image</label>
-              <div className={styles.fieldValueWrapper} style={{ width: "100%", maxWidth: "400px", display: 'flex', justifyContent: 'flex-start' }}>
-                <img
-                  src={selectedState.image}
-                  alt="Preview"
-                  style={{
-                    width: "100%",
-                    height: "200px",
-                    objectFit: "contain",
-                    borderRadius: "12px",
-                    background: "#f8f9ff",
-                    border: "1px solid #e0e5f2",
-                    padding: "10px"
-                  }}
-                />
+              <div className={styles.fieldValueWrapper}>
+                <div 
+                  className={styles.detailImageContainer} 
+                  onClick={() => document.getElementById("stateDetailImageInput").click()}
+                >
+                  {selectedState?.image ? (
+                    <div className={styles.detailImageWrapper}>
+                      <img
+                        src={selectedState.image}
+                        alt="State Preview"
+                        className={styles.detailPreviewImg}
+                      />
+                      <div className={styles.imageEditOverlay}>
+                        <Upload size={20} />
+                        <span>Change Image</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={styles.detailImageFallback}>
+                      <Tag size={48} color="#a3aed0" />
+                      <span>Upload Image</span>
+                    </div>
+                  )}
+                  <input id="stateDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
+                </div>
               </div>
             </div>
           </div>
@@ -400,19 +457,24 @@ const AddState = () => {
   }
 
   return (
-    <div className={styles.container}>
-      {isLoading && <Loader fullPage={true} text="Loading Users..." />}
+    <div className={commonStyles.pageContainer}>
+      {isLoading && <Loader fullPage={true} text="Loading States..." />}
+      {isError && (
+        <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
+          ⚠️ Failed to load states. Please check your connection and try again.
+        </div>
+      )}
 
-      <div className={styles.tableHeaderSection}>
-        <h2 className={styles.tableTitle}>State Management</h2>
+      <div className={commonStyles.header}>
+        <h2 className={commonStyles.title}>State Management</h2>
 
-        <div className={styles.rightActions}>
+        <div className={commonStyles.actions}>
           {/* Search Bar grouped with buttons */}
-          <div className={styles.searchContainer}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
               placeholder="Quick Search..."
-              className={styles.searchInput}
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -424,49 +486,34 @@ const AddState = () => {
             />
           </div>
 
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.ghostBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
               <Filter size={16} /> Filter
               {(appliedFilters.state || appliedFilters.searchTerm) && (
-                <span
-                  style={{
-                    width: "6px",
-                    height: "6px",
-                    background: "#ee5d50",
-                    borderRadius: "50%",
-                    position: "absolute",
-                    top: "8px",
-                    right: "8px",
-                  }}
-                ></span>
+                <span className={styles.activeFilterDot}></span>
               )}
             </button>
 
             {showFilters && (
               <>
                 <div
-                  style={{
-                    position: "fixed",
-                    inset: 0,
-                    zIndex: 9998,
-                    background: "transparent",
-                  }}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={styles.filterPopup}>
-                  <div className={styles.popupHeader}>
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Filter States</span>
                     <X
-                      size={16}
-                      className={styles.cursorPointer}
+                      size={14}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowFilters(false)}
                     />
                   </div>
-                  <div className={styles.popupBody}>
-                    <div className={styles.inputBox}>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
                       <label>State Name</label>
                       <input
                         placeholder="Filter by state"
@@ -477,15 +524,15 @@ const AddState = () => {
                       />
                     </div>
                   </div>
-                  <div className={styles.popupFooter}>
+                  <div className={commonStyles.popupFooter}>
                     <button
-                      className={styles.resetBtn}
+                      className={commonStyles.resetBtn}
                       onClick={handleResetFilters}
                     >
                       Reset
                     </button>
                     <button
-                      className={styles.applyBtn}
+                      className={commonStyles.applyBtn}
                       onClick={handleApplyFilters}
                     >
                       Apply
@@ -496,42 +543,37 @@ const AddState = () => {
             )}
           </div>
 
-          <button className={styles.ghostBtn} onClick={handleExport}>
-            <Download size={16} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
           </button>
 
           {/* Column Manager */}
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.ghostBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
-              <Settings2 size={16} /> Settings
+              <Settings2 size={14} /> Settings
             </button>
 
             {showColManager && (
               <>
                 <div
-                  style={{
-                    position: "fixed",
-                    inset: 0,
-                    zIndex: 9998,
-                    background: "transparent",
-                  }}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={styles.colDropdown}>
-                  <div className={styles.dropdownHeader}>
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowColManager(false)}
                     />
                   </div>
-                  <div className={styles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={styles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -547,22 +589,21 @@ const AddState = () => {
           </div>
 
           <button
-            className={styles.primaryBtn}
+            className={commonStyles.primaryBtn}
             onClick={() => setIsModalOpen(true)}
           >
-            <Plus size={12} /> Add State
+            <Plus size={16} /> Add State
           </button>
         </div>
       </div>
 
-      <div className={usersStyles.tabs}>
+      <div className={commonStyles.tabs}>
         {["All", "Active", "Inactive"].map((s) => (
           <button
             key={s}
-            className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
               setActiveStatus(s);
-              // setPage(1); // AddState doesn't have pagination state yet, but good to have if added
             }}
           >
             {s}
@@ -570,8 +611,9 @@ const AddState = () => {
         ))}
       </div>
 
-      <div className={styles.tableCard}>
-        <Table
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
+          <Table
           columns={dynamicColumns}
           data={states}
           sortConfig={sortConfig}
@@ -583,6 +625,7 @@ const AddState = () => {
             }))
           }
         />
+        </div>
       </div>
 
       <Modal

@@ -93,7 +93,7 @@ export const updateComponent = async (id, data) => {
   const tid = toast.loading("Updating component details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
-    const response = await axiosInstance.put(
+    const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_PRODUCT(id),
       restOfData,
     );

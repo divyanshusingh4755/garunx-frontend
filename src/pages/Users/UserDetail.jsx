@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getUserById } from "../../services/userServices";
+import { getUserById, fetchFamilyTree } from "../../services/userServices";
 import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
 import { Pencil, ChevronUp, ChevronDown, User } from "lucide-react";
 import Loader from "../../components/UI/Loader/Loader";
@@ -21,6 +21,14 @@ const UserDetail = () => {
     queryFn: () => getUserById(id),
     enabled: !!id,
   });
+
+  const { data: familyTreeResponse } = useQuery({
+    queryKey: ["familyTree", id],
+    queryFn: () => fetchFamilyTree(id),
+    enabled: !!id,
+  });
+  const familyTreePayload = familyTreeResponse?.data || familyTreeResponse;
+  const familyTreeData = familyTreePayload?.familyTree || familyTreePayload;
 
   const { data: locationsData } = useQuery({
     queryKey: ["locations"],
@@ -56,6 +64,38 @@ const UserDetail = () => {
   };
 
   const userData = apiResponse?.data || apiResponse;
+
+  const getFamilyFields = () => {
+    const fields = [];
+    if (familyTreeData?.nodes && familyTreeData.nodes.length > 0) {
+      familyTreeData.nodes.forEach(node => {
+        const { relation, fullName, gender, lifeStatus, dob, nativeVillage, caste, gotra, tehsil } = node.data;
+        const relLabel = relation ? relation.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()) : "Relation";
+        
+        if (fullName) fields.push({ label: relLabel, value: fullName });
+        if (gender) fields.push({ label: `${relLabel} Gender`, value: gender });
+        if (lifeStatus) fields.push({ label: `${relLabel} Status`, value: lifeStatus });
+        if (dob) fields.push({ label: `${relLabel} DOB`, value: new Date(dob).toLocaleDateString() });
+        if (nativeVillage) fields.push({ label: `${relLabel} Village`, value: nativeVillage });
+        if (tehsil) fields.push({ label: `${relLabel} Tehsil`, value: tehsil });
+        if (caste) fields.push({ label: `${relLabel} Caste`, value: caste });
+        if (gotra) fields.push({ label: `${relLabel} Gotra`, value: gotra });
+      });
+    } else {
+      // Fallback to original empty structure if no data
+      fields.push({ label: "Father", value: userData?.fatherName || "N/A" });
+      fields.push({ label: "Grand Father", value: userData?.grandFatherName || "N/A" });
+      fields.push({ label: "Great Grand Father", value: userData?.greatGrandFatherName || "N/A" });
+      fields.push({ label: "Gotra", value: userData?.gotra || "N/A" });
+      fields.push({ label: "Tehsil", value: userData?.tehsil || "N/A" });
+    }
+    return fields;
+  };
+
+  const familyFields = getFamilyFields();
+  const midPoint = Math.ceil(familyFields.length / 2);
+  const col1Fields = familyFields.slice(0, midPoint);
+  const col2Fields = familyFields.slice(midPoint);
 
   const toggleSection = (section) => {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
@@ -143,7 +183,7 @@ const UserDetail = () => {
           </div>
         </div>
 
-        {/* Family Tree Section with N/A */}
+        {/* Family Tree Section */}
         <div className={styles.collapsibleCard}>
           <div
             className={styles.sectionHeader}
@@ -159,38 +199,24 @@ const UserDetail = () => {
           {openSections.family && (
             <div className={styles.detailsGrid}>
               <div className={styles.column}>
-                <div className={styles.field}>
-                  <label>Father</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.fatherName || "N/A"}</span>
+                {col1Fields.map((field, idx) => (
+                  <div className={styles.field} key={`col1-${idx}`}>
+                    <label>{field.label}</label>
+                    <div className={styles.editableField}>
+                      <span>{field.value}</span>
+                    </div>
                   </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Grand Father</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.grandFatherName || "N/A"}</span>
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Gotra</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.gotra || "N/A"}</span>
-                  </div>
-                </div>
+                ))}
               </div>
               <div className={styles.column}>
-                <div className={styles.field}>
-                  <label>Great Grand Father</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.greatGrandFatherName || "N/A"}</span>
+                {col2Fields.map((field, idx) => (
+                  <div className={styles.field} key={`col2-${idx}`}>
+                    <label>{field.label}</label>
+                    <div className={styles.editableField}>
+                      <span>{field.value}</span>
+                    </div>
                   </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Tehsil</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.tehsil || "N/A"}</span>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           )}

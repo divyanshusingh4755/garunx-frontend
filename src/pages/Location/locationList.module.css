@@ -66,76 +66,7 @@
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.05);
 } */
 
-/* --- Header Section --- */
-.tableHeaderSection {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  gap: 15px;
-  width: 100%;
-}
 
-.tableTitle {
-  color: #1b2559;
-  font-size: 22px;
-  font-weight: 700;
-  margin: 0;
-  flex-shrink: 0;
-}
-
-.rightActions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-left: auto;
-}
-
-/* --- Dropdown Fix --- */
-.columnManagerWrapper {
-  position: relative;
-}
-
-.colDropdown {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  background: white;
-  min-width: 220px;
-  border-radius: 12px;
-  box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.15);
-  z-index: 1000;
-  padding: 15px;
-  border: 1px solid #f1f1f1;
-}
-
-.dropdownHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-  font-weight: 700;
-  color: #1b2559;
-  font-size: 14px;
-}
-
-.optionsList {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.colOption {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: #2b3674;
-  cursor: pointer;
-}
 
 /* --- Modal (Popup) Fix --- */
 .modalOverlay {
@@ -392,7 +323,7 @@
   font-size: 14px;
   color: #1b2559;
   /* Dark text for values */
-  font-weight: 600;
+  font-weight: 400;
   margin-right: 10px;
 }
 
@@ -774,4 +705,63 @@
 .spin {
   animation: spin 1s linear infinite;
   color: #1b2559;
+}
+
+.detailImageContainer {
+  cursor: pointer;
+  width: 200px;
+  height: 200px;
+}
+
+.detailImageWrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #f8f9ff;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.detailPreviewImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px;
+}
+
+.detailImageFallback {
+  width: 100%;
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f8f9ff;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  gap: 12px;
+  color: #a3aed0;
+  font-weight: 600;
+}
+
+.imageEditOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 137, 203, 0.7);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  transition: all 0.2s ease;
+  font-size: 14px;
+  font-weight: 700;
+  z-index: 2;
+}
+
+.detailImageWrapper:hover .imageEditOverlay {
+  opacity: 1;
 }

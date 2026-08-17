@@ -101,16 +101,19 @@ export const fetchLocations = async (filters = {}) => {
 export const fetchLocationById = async (id) => {
   if (!id || id === "undefined") return null;
   try {
-    const response = await axiosInstance.get(API_ENDPOINTS.GET_SINGLE_LOCATION(id));
-    const item = response.data?.data || response.data;
+    const response = await axiosInstance.post(API_ENDPOINTS.GET_SINGLE_LOCATION, {
+      locationIds: [id]
+    });
+    const responseData = response.data?.data || response.data;
+    const item = Array.isArray(responseData) ? responseData[0] : responseData;
     
-    // Normalize response
+    if (!item) return null;
     return {
       ...item,
       state: item.state?.name || item.state,
       city: item.city?.name || item.city,
-      stateId: item.state?._id || item.state?.id || item.stateId,
-      cityId: item.city?._id || item.city?.id || item.cityId,
+      stateId: item.state?._id || item.state?.id || (typeof item.state === 'string' ? item.state : item.stateId),
+      cityId: item.city?._id || item.city?.id || (typeof item.city === 'string' ? item.city : item.cityId),
     };
   } catch (error) {
     console.error("Fetch Single Location Error:", error);
@@ -125,7 +128,7 @@ export const updateLocation = async (id, data) => {
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
     const payload = {
       ...restOfData,
-      pincode: data.pincode ? Number(data.pincode) : undefined,
+      pincode: data.pincode ? String(data.pincode) : undefined,
       location: data.location || {
         type: "Point",
         coordinates: [0, 0],
@@ -286,14 +289,20 @@ export const fetchAllCities = async (params = {}) => {
 export const updateCity = async (id, data) => {
   const tid = toast.loading("Updating city details...");
   try {
-    const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
+    const { _id, __v, createdAt: _c, updatedAt: _u, state, city, ...restOfData } = data;
     
-    // Ensure payload follows schema
+    // Ensure payload strictly follows the schema format required by backend
     const payload = {
-      ...restOfData,
-      name: restOfData.name || restOfData.city,
+      name: restOfData.name || city || "",
       country: restOfData.country || "India",
-      location: restOfData.location || { type: "Point", coordinates: [0, 0] }
+      stateId: restOfData.stateId || (typeof state === 'object' ? state.id || state._id : state),
+      image: restOfData.image || "",
+      description: restOfData.description || "",
+      isActive: restOfData.isActive !== undefined ? restOfData.isActive : true,
+      location: restOfData.location || {
+        type: "Point",
+        coordinates: [0, 0]
+      }
     };
 
     const response = await axiosInstance.patch(
@@ -380,6 +389,7 @@ export const createState = async (stateData) => {
   // Transform data as per new API requirement
   const payload = {
     name: stateData.state || stateData.name, 
+    gstCode: stateData.gstCode,
     country: stateData.country || "India",
     image: stateData.image,
     description: stateData.description,
@@ -437,10 +447,24 @@ export const fetchAllStates = async (params = {}) => {
 export const updateState = async (id, data) => {
   const tid = toast.loading("Updating state details...");
   try {
-    const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
+    const { _id, __v, createdAt: _c, updatedAt: _u, state, ...restOfData } = data;
+    
+    // Ensure payload strictly follows the schema format required by backend
+    const payload = {
+      name: restOfData.name || state || "",
+      description: restOfData.description || "",
+      image: restOfData.image || "",
+      gstCode: restOfData.gstCode ? String(restOfData.gstCode) : "00", // Fallback to "00" if totally missing to pass 2-digit validation
+      isActive: restOfData.isActive !== undefined ? restOfData.isActive : true,
+      location: restOfData.location || {
+        type: "Point",
+        coordinates: [0, 0]
+      }
+    };
+
     const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_STATE(id),
-      restOfData,
+      payload,
     );
     toast.success("State updated successfully!", { id: tid });
     return response.data;

@@ -245,3 +245,106 @@
   color: #ef4444;
   font-weight: 600;
 }
+
+/* Table sections for related records */
+.relatedTableSection {
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  margin-bottom: 24px;
+}
+
+.relatedTableHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  background-color: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.relatedTableTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2B3674;
+}
+
+.newBtn {
+  background: #fff;
+  border: 1px solid #E2E8F0;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  color: #64748B;
+}
+
+.relatedTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.relatedTable th, .relatedTable td {
+  padding: 12px 20px;
+  text-align: left;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 13px;
+}
+
+.relatedTable th {
+  color: #64748B;
+  font-weight: 500;
+}
+
+.relatedTable td {
+  color: #2B3674;
+}
+
+.viewAllLink {
+  display: block;
+  text-align: center;
+  padding: 12px;
+  color: #015F9D;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.viewAllLink:hover {
+  text-decoration: underline;
+}
+
+/* Quick Links */
+.quickLinksSection {
+  margin-bottom: 24px;
+}
+
+.quickLinksTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2B3674;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quickLinksGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.quickLinkItem {
+  color: #015F9D;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.quickLinkItem:hover {
+  text-decoration: underline;
+}

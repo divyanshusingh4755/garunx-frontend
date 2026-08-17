@@ -7,6 +7,7 @@ import {
   MapPin,
   Globe,
   AlignLeft,
+  Hash,
 } from "lucide-react";
 import {
   uploadLocationImage,
@@ -21,6 +22,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
     state: editData?.state || "",
+    gstCode: editData?.gstCode || "",
     country: editData?.country || "India",
     image: editData?.image || "",
     description: editData?.description || "",
@@ -89,6 +91,22 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
                     setFormData({ ...formData, country: e.target.value })
                   }
                   required
+                />
+              </div>
+            </div>
+            
+            <div className={styles.fieldRow}>
+              <div className={styles.field}>
+                <label>
+                  <Hash size={14} /> GST CODE
+                </label>
+                <input
+                  type="text"
+                  value={formData.gstCode}
+                  onChange={(e) =>
+                    setFormData({ ...formData, gstCode: e.target.value })
+                  }
+                  placeholder="e.g. 08"
                 />
               </div>
             </div>

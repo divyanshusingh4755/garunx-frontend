@@ -34,7 +34,9 @@ import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import CategoryForm from "./CategoryForm";
+import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./manageCategory.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css"; // Reuse some layout styles
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
@@ -256,15 +258,15 @@ const ManageCategory = () => {
       if (key === "image") {
         config.render = (row) => (
           row.image ? (
-            <img src={row.image} alt="" className={styles.categoryCircleImg} />
+            <img src={row.image} alt="" className={commonStyles.categoryCircleImg} />
           ) : (
-            <div className={styles.categoryFallbackIcon}><Tag size={18} /></div>
+            <div className={commonStyles.categoryFallbackIcon}><Tag size={18} /></div>
           )
         );
       } else if (key === "label") {
         config.render = (row) => (
           <span
-            className={styles.clickableName}
+            className={usersStyles.clickableName}
             onClick={() => {
               setSelectedCategory(row);
               setView("detail");
@@ -273,16 +275,28 @@ const ManageCategory = () => {
             {row.label}
           </span>
         );
+      } else if (key === "name") {
+        config.render = (row) => (
+          <div className={styles.nameCell}>
+            <span className={commonStyles.cellText}>{row.name}</span>
+          </div>
+        );
       } else if (key === "type") {
         config.render = (row) => (
-          <span className={styles.statusActive} style={{ textTransform: 'capitalize' }}>
+          <span className={commonStyles.cellText} style={{ textTransform: 'capitalize' }}>
             {row.type}
           </span>
         );
       } else if (key === "status") {
         config.render = (row) => (
-          <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
+          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
             {row.isActive ? "Active" : "Inactive"}
+          </span>
+        );
+      } else {
+        config.render = (row) => (
+          <span className={commonStyles.cellText}>
+            {row[key]}
           </span>
         );
       }
@@ -293,18 +307,18 @@ const ManageCategory = () => {
       header: "ACTIONS",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionGroup}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={usersStyles.deleteBtn}
+            className={commonStyles.editBtn}
             onClick={() => {
               setSelectedCategory(row);
               setView("detail");
             }}
           >
-            <Pencil size={18} color="#4f46e5" />
+            <Pencil size={16} />
           </button>
           <button
-            className={usersStyles.deleteBtn}
+            className={commonStyles.deleteBtn}
             onClick={async () => {
               if (row.isActive) {
                 // Deactivating -> Needs diagnosis
@@ -328,11 +342,11 @@ const ManageCategory = () => {
             }}
           >
             {statusMutation.isPending && statusMutation.variables?.id === row._id ? (
-              <Loader2 size={18} className={usersStyles.spin} />
+              <Loader2 size={16} className={commonStyles.spin} />
             ) : row.isActive ? (
-              <Trash2 size={18} color="#ee5d50" />
+              <Trash2 size={16} />
             ) : (
-              <UserCheck size={18} color="#1089CB" />
+              <UserCheck size={16} color="#1089CB" />
             )}
           </button>
         </div>
@@ -410,12 +424,16 @@ const ManageCategory = () => {
                   canEdit: true,
                 },
               ].map((field) => (
-                <div key={field.key} className={locationStyles.detailRow}>
-                  <div className={locationStyles.inlineRowWrapper}>
-                    <label className={locationStyles.fieldLabel}>{field.label}</label>
-                    <div className={locationStyles.fieldValueWrapper}>
+                <div 
+                  key={field.key} 
+                  className={locationStyles.detailRow}
+                  style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+                >
+                  <div className={locationStyles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
+                    <label className={locationStyles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
+                    <div className={locationStyles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
                       {editingField === field.key ? (
-                        <div className={locationStyles.editInputGroup}>
+                        <div className={locationStyles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
                           {field.key === "type" ? (
                             <select
                               className={locationStyles.inlineSelect}
@@ -426,13 +444,12 @@ const ManageCategory = () => {
                               <option value="product">Product</option>
                             </select>
                           ) : field.key === "description" ? (
-                            <textarea
-                              className={locationStyles.inlineInput}
-                              style={{ minHeight: '60px', padding: '8px' }}
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              autoFocus
-                            />
+                            <div style={{ flex: 1, marginRight: '10px', background: '#fff' }}>
+                              <RichTextEditor
+                                value={editValue}
+                                onChange={(val) => setEditValue(val)}
+                              />
+                            </div>
                           ) : (
                             <input
                               className={locationStyles.inlineInput}
@@ -445,18 +462,28 @@ const ManageCategory = () => {
                             size={16}
                             className={locationStyles.saveIcon}
                             onClick={() => handleInlineSave(field.key)}
+                            style={field.key === "description" ? { marginTop: "10px" } : {}}
                           />
                           <X
                             size={16}
                             className={locationStyles.cancelIcon}
                             onClick={() => setEditingField(null)}
+                            style={field.key === "description" ? { marginTop: "10px" } : {}}
                           />
                         </div>
                       ) : (
-                        <div className={locationStyles.valueWithIcon}>
-                          <span className={locationStyles.fieldValue}>
-                            {field.value || "---"}
-                          </span>
+                        <div className={locationStyles.valueWithIcon} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                          {field.key === "description" ? (
+                            <div 
+                              className={locationStyles.fieldValue} 
+                              dangerouslySetInnerHTML={{ __html: field.value || "---" }} 
+                              style={{ flex: 1 }}
+                            />
+                          ) : (
+                            <span className={locationStyles.fieldValue}>
+                              {field.value || "---"}
+                            </span>
+                          )}
                           {field.canEdit !== false && (
                             <Pencil
                               size={14}
@@ -477,25 +504,25 @@ const ManageCategory = () => {
               <div className={locationStyles.detailRow} style={{ gridColumn: "1 / span 2", borderBottom: 'none' }}>
                 <div className={locationStyles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start" }}>
                   <label className={locationStyles.fieldLabel} style={{ marginBottom: "12px" }}>Preview Image</label>
-                  <div className={locationStyles.fieldValueWrapper} style={{ width: "100%", maxWidth: "400px" }}>
+                  <div className={locationStyles.fieldValueWrapper}>
                     <div 
-                      className={styles.detailImageContainer} 
+                      className={locationStyles.detailImageContainer} 
                       onClick={() => document.getElementById("catDetailImageInput").click()}
                     >
                       {selectedCategory?.image ? (
-                        <div className={styles.detailImageWrapper}>
+                        <div className={locationStyles.detailImageWrapper}>
                           <img
                             src={selectedCategory.image}
                             alt="Preview"
-                            className={styles.detailPreviewImg}
+                            className={locationStyles.detailPreviewImg}
                           />
-                          <div className={styles.imageEditOverlay}>
+                          <div className={locationStyles.imageEditOverlay}>
                             <Upload size={20} />
                             <span>Change Image</span>
                           </div>
                         </div>
                       ) : (
-                        <div className={styles.detailImageFallback}>
+                        <div className={locationStyles.detailImageFallback}>
                           <Tag size={48} color="#a3aed0" />
                           <span>Upload Image</span>
                         </div>
@@ -513,41 +540,41 @@ const ManageCategory = () => {
   }
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Categories..." />}
 
-      <div className={styles.tableHeaderSection}>
-        <h1 className={styles.tableTitle}>Category</h1>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Category</h1>
 
-        <div className={styles.rightActions}>
-          <div className={styles.searchWrapper}>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
               placeholder="Quick Search..."
-              className={styles.searchInput}
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
             />
           </div>
 
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.secondaryBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
               <Filter size={14} /> Filter
-              {appliedFilters.type && <div className={usersStyles.activeFilterDot} />}
+              {appliedFilters.type && <div className={commonStyles.activeFilterDot} />}
             </button>
             {showFilters && (
               <>
-                <div className={styles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                <div className={styles.filterPopup}>
-                  <div className={styles.popupHeader}>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Filter By Type</span>
-                    <X size={14} className={styles.cursorPointer} onClick={() => setShowFilters(false)} />
+                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
                   </div>
-                  <div className={styles.popupBody}>
-                    <div className={styles.inputBox}>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
                       <label>Category Type</label>
                       <select
                         value={tempFilters.type}
@@ -559,37 +586,37 @@ const ManageCategory = () => {
                       </select>
                     </div>
                   </div>
-                  <div className={styles.popupFooter}>
-                    <button className={styles.resetBtn} onClick={handleResetFilters}>Reset</button>
-                    <button className={styles.applyBtn} onClick={handleApplyFilters}>Apply</button>
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
                   </div>
                 </div>
               </>
             )}
           </div>
 
-          <button className={styles.secondaryBtn} onClick={handleExport}>
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
             <Download size={14} /> Export
           </button>
 
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.secondaryBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
               <Settings2 size={14} /> Settings
             </button>
             {showColManager && (
               <>
-                <div className={styles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-                <div className={styles.colDropdown}>
-                  <div className={styles.popupHeader}>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
-                    <X size={14} className={styles.cursorPointer} onClick={() => setShowColManager(false)} />
+                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
                   </div>
-                  <div className={styles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={styles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           style={{ accentColor: '#ee5d50' }}
@@ -606,7 +633,7 @@ const ManageCategory = () => {
           </div>
 
           <button
-            className={styles.secondaryBtn}
+            className={commonStyles.secondaryBtn}
             onClick={() => {
               setSelectedCategory(null);
               setIsModalOpen(true);
@@ -617,22 +644,25 @@ const ManageCategory = () => {
         </div>
       </div>
 
-      <div className={styles.tableCard}>
-        <div className={usersStyles.tabs}>
-          {["All", "Active", "Inactive"].map((s) => (
-            <button
-              key={s}
-              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
-              onClick={() => {
-                setActiveStatus(s);
-                setPage(1);
-              }}
-            >
-              {s}
-            </button>
-          ))}
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              setPage(1);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
+          <Table columns={dynamicColumns} data={categories} />
         </div>
-        <Table columns={dynamicColumns} data={categories} />
 
         {totalPages > 1 && (
           <div className={styles.pagination}>

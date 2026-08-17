@@ -255,6 +255,19 @@ export const fetchPackagePricingByTier = async (packageId, tierId) => {
   }
 };
 
+// 12b. Fetch Resolved Package Pricing (GET /package-tier-pricing/resolve?packageId=...&tierId=...&locationId=...)
+export const fetchResolvedPackagePricing = async (packageId, tierId, locationId) => {
+  try {
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_TIER_PRICING, {
+      params: { packageId, tierId, locationId }
+    });
+    return response.data?.data || response.data || null;
+  } catch (error) {
+    console.error("Fetch Resolved Package Pricing Error:", error);
+    throw error;
+  }
+};
+
 // 13. Fetch Package Full Details (GET /package/:id/full)
 export const fetchPackageFullDetails = async (id, customHeaders = {}) => {
   try {

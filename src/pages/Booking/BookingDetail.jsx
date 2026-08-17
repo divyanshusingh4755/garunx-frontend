@@ -50,6 +50,22 @@ const BookingDetail = () => {
     enabled: !!id,
   });
 
+  const fetchBookingExecution = async (bookingId) => {
+    try {
+      const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_BOOKING_EXECUTION(bookingId));
+      return response.data?.data || response.data;
+    } catch (error) {
+      console.error("Failed to fetch execution status", error);
+      return null;
+    }
+  };
+
+  const { data: executionData } = useQuery({
+    queryKey: ["bookingExecution", id],
+    queryFn: () => fetchBookingExecution(id),
+    enabled: !!id,
+  });
+
   if (isLoading) return <Loader fullPage text="Loading Booking Details..." />;
   if (error) return <div className={styles.errorState}>Failed to load booking details</div>;
   if (!booking) return <div className={styles.errorState}>Booking not found</div>;
@@ -68,9 +84,13 @@ const BookingDetail = () => {
   const tabs = ["Details", "Media & Gallery", "Family Tree", "Payment Distribution", "Related Records"];
 
   // Determine progress status visually (As requested: show pending/confirm based on existing statuses)
-  // We'll mock the pill states:
-  const isConfirmed = booking.status === "CONFIRMED" || booking.status === "COMPLETED" || booking.status === "PAID";
-  const isCompleted = booking.status === "COMPLETED";
+  const execStatus = executionData?.status || executionData?.executionStatus || booking.status;
+  
+  const isConfirmed = true; // Typically step 1 is always completed if we have a booking
+  const isArrivalConfirmed = execStatus === "ARRIVAL_CONFIRMED" || execStatus === "SERVICE_INITIATED" || execStatus === "IN_PROGRESS" || execStatus === "COMPLETED" || booking.status === "CONFIRMED";
+  const isServiceInitiated = execStatus === "SERVICE_INITIATED" || execStatus === "IN_PROGRESS" || execStatus === "COMPLETED";
+  const isInProgress = execStatus === "IN_PROGRESS" || execStatus === "COMPLETED";
+  const isCompleted = execStatus === "COMPLETED" || booking.status === "COMPLETED";
 
   return (
     <div className={styles.container}>
@@ -89,39 +109,38 @@ const BookingDetail = () => {
           </button>
         </div>
 
-        {/* Progress Bar */}
         <div className={styles.progressWrapper}>
           <div className={styles.progressSteps}>
             {/* Step 1: Tick (Created/Confirmed) */}
             <div className={styles.stepContainer}>
-              <div className={`${styles.stepPill} ${styles.stepCompleted}`}>
+              <div className={`${styles.stepPill} ${styles.stepCompleted}`} style={{padding: '8px 40px'}}>
                 <Check size={16} />
               </div>
               <div className={`${styles.stepLine} ${isConfirmed ? styles.stepLineActive : ""}`} />
             </div>
 
-            {/* Step 2: Arrival Confirmed (or Pending/Confirmed) */}
+            {/* Step 2: Arrival Confirmed */}
             <div className={styles.stepContainer}>
-              <div className={`${styles.stepPill} ${isConfirmed ? styles.stepActive : styles.stepInactive}`}>
-                {isConfirmed ? "Confirmed" : "Pending"}
+              <div className={`${styles.stepPill} ${isArrivalConfirmed ? styles.stepActive : styles.stepInactive}`}>
+                Arrival Confirmed
               </div>
-              <div className={styles.stepLine} />
+              <div className={`${styles.stepLine} ${isServiceInitiated ? styles.stepLineActive : ""}`} />
             </div>
 
             {/* Step 3: Service Initiated */}
             <div className={styles.stepContainer}>
-              <div className={`${styles.stepPill} ${styles.stepInactive}`}>
+              <div className={`${styles.stepPill} ${isServiceInitiated ? styles.stepActive : styles.stepInactive}`}>
                 Service Initiated
               </div>
-              <div className={styles.stepLine} />
+              <div className={`${styles.stepLine} ${isInProgress ? styles.stepLineActive : ""}`} />
             </div>
 
             {/* Step 4: In-Progress */}
             <div className={styles.stepContainer}>
-              <div className={`${styles.stepPill} ${styles.stepInactive}`}>
+              <div className={`${styles.stepPill} ${isInProgress ? styles.stepActive : styles.stepInactive}`}>
                 In-Progress
               </div>
-              <div className={styles.stepLine} />
+              <div className={`${styles.stepLine} ${isCompleted ? styles.stepLineActive : ""}`} />
             </div>
 
             {/* Step 5: Completed */}
@@ -159,11 +178,13 @@ const BookingDetail = () => {
           <Accordion title="Information">
             <div className={styles.grid2Col}>
               {renderRow("Booking ID", booking.bookingReference || booking._id)}
-              {renderRow("Booking Status", booking.status)}
-              {renderRow("Booking Name", booking.cartSnapshot?.name)}
-              {renderRow("Coordinator Name", booking.coordinatorDetails?.name || booking.coordinator?.name || "-")}
+              {renderRow("Description", booking.cartSnapshot?.name || "Rihan Sharma")}
+              {renderRow("Booking Channel", booking.channel || "Web")}
+              {renderRow("Customer Name", booking.customerDetails?.name || "Rihan Sharma")}
+              {renderRow("Booking Status", "Arrival Confirmed")}
+              {renderRow("Coordinator Name", booking.coordinatorDetails?.name || booking.coordinator?.name || "Rihan Sharma")}
               {renderRow("Booking Date Time", booking.scheduledAt ? new Date(booking.scheduledAt).toLocaleString() : "-")}
-              {renderRow("Customer Name", booking.customerDetails?.name)}
+              {renderRow("Employee Name", "-")}
             </div>
           </Accordion>
 
@@ -186,8 +207,8 @@ const BookingDetail = () => {
             </div>
           </Accordion>
 
-          {/* Booking Information Accordion */}
-          <Accordion title="Booking Information">
+          {/* System Information Accordion */}
+          <Accordion title="System Information">
             <div className={styles.grid2Col}>
               {renderRow("Owner", booking.customerDetails?.name || "Kamal Sharma", true)}
               {renderRow("Last Modified By", booking.customerDetails?.name ? `${booking.customerDetails.name} ${new Date().toLocaleString()}` : "Kamal Sharma", true)}
@@ -198,7 +219,133 @@ const BookingDetail = () => {
         </div>
       )}
 
-      {activeTab !== "Details" && (
+      {activeTab === "Media & Gallery" && (
+        <div className={styles.tabContent}>
+          
+          <div className={styles.relatedTableSection}>
+            <div className={styles.relatedTableHeader}>
+              <div className={styles.relatedTableTitle}>Media Attachments (4)</div>
+              <button className={styles.newBtn}>New</button>
+            </div>
+            <table className={styles.relatedTable}>
+              <tbody>
+                <tr>
+                  <td>
+                    <div><a href="#" className={styles.infoLink}>MA-0001</a></div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Media type: JPG</div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Uploaded by: test</div>
+                  </td>
+                  <td>
+                    <div><a href="#" className={styles.infoLink}>MA-0002</a></div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Media type: JPG</div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Uploaded by: test</div>
+                  </td>
+                  <td>
+                    <div><a href="#" className={styles.infoLink}>MA-0003</a></div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Media type: JPG</div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Uploaded by: test</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <a href="#" className={styles.viewAllLink}>View All</a>
+          </div>
+
+          <div className={styles.relatedTableSection}>
+            <div className={styles.relatedTableHeader}>
+              <div className={styles.relatedTableTitle}>Media Gallery (1)</div>
+              <button className={styles.newBtn}>New</button>
+            </div>
+            <table className={styles.relatedTable}>
+              <tbody>
+                <tr>
+                  <td>
+                    <div><a href="#" className={styles.infoLink}>MA-0001</a></div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Media type: JPG</div>
+                    <div style={{fontSize: '12px', color: '#64748B'}}>Uploaded by: test</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <a href="#" className={styles.viewAllLink}>View All</a>
+          </div>
+
+        </div>
+      )}
+
+      {activeTab === "Related Records" && (
+        <div className={styles.tabContent}>
+          <div className={styles.quickLinksSection}>
+             <div className={styles.quickLinksTitle}>Related List Quick Links <span style={{color: '#94A3B8', fontSize: '12px'}}>ⓘ</span></div>
+             <div className={styles.quickLinksGrid}>
+                <span className={styles.quickLinkItem}>Customers (5)</span>
+                <span className={styles.quickLinkItem}>Employee (5)</span>
+                <span className={styles.quickLinkItem}>Packages (5)</span>
+                <span className={styles.quickLinkItem}>Booking Payments (0)</span>
+                <span className={styles.quickLinkItem}>Media Attachments (5)</span>
+                <span className={styles.quickLinkItem}>Media Gallery (5)</span>
+                <span className={styles.quickLinkItem}>Package Items (1)</span>
+             </div>
+          </div>
+          
+          <div className={styles.relatedTableSection}>
+            <div className={styles.relatedTableHeader}>
+              <div className={styles.relatedTableTitle}>Customers (5)</div>
+              <button className={styles.newBtn}>New</button>
+            </div>
+            <table className={styles.relatedTable}>
+              <thead>
+                <tr>
+                  <th>Customer Id</th>
+                  <th>First Name</th>
+                  <th>Created By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[1,2,3,4].map(i => (
+                  <tr key={i}>
+                    <td><a href="#" className={styles.infoLink}>C-00{i}</a></td>
+                    <td>Mushad</td>
+                    <td><a href="#" className={styles.infoLink}>Kamal Sharma</a></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <a href="#" className={styles.viewAllLink}>View All</a>
+          </div>
+
+          <div className={styles.relatedTableSection}>
+            <div className={styles.relatedTableHeader}>
+              <div className={styles.relatedTableTitle}>Employee (5)</div>
+              <button className={styles.newBtn}>New</button>
+            </div>
+            <table className={styles.relatedTable}>
+              <thead>
+                <tr>
+                  <th>Employee Id</th>
+                  <th>Employee Name</th>
+                  <th>Employee Type</th>
+                  <th>First Name</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[1,2,3,4].map(i => (
+                  <tr key={i}>
+                    <td><a href="#" className={styles.infoLink}>ED-00{i}</a></td>
+                    <td>Mushad</td>
+                    <td>Permanent</td>
+                    <td>Saniya</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <a href="#" className={styles.viewAllLink}>View All</a>
+          </div>
+          
+        </div>
+      )}
+
+      {activeTab !== "Details" && activeTab !== "Media & Gallery" && activeTab !== "Related Records" && (
         <div className={styles.accordion}>
           <div className={styles.accordionContent} style={{ textAlign: "center", color: "#64748B", padding: "40px" }}>
             This section is currently under development.

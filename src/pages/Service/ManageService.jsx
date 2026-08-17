@@ -36,6 +36,7 @@ import Loader from "../../components/UI/Loader/Loader";
 import ServiceForm from "./ServiceForm";
 import SubserviceForm from "./SubserviceForm";
 import styles from "./manageService.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { fetchCategories } from "../../services/categoryServices";
@@ -247,30 +248,6 @@ const ManageService = () => {
     },
   });
 
-  const handleToggleStatus = async (row) => {
-    if (row.isActive) {
-      // Deactivating -> Needs diagnosis first
-      try {
-        setIsCheckingDiagnosis(true);
-        // Step 1: Send exact payload user requested for diagnosis
-        const res = await updateServiceStatusAPI(findId(row), { isActive: false, confirmed: false }, true);
-        setDiagnosisData(res.data || res);
-        setServiceToDeactivate(row);
-        setDiagnosisModalOpen(true);
-      } catch (err) {
-        // Error handled in API utility
-      } finally {
-        setIsCheckingDiagnosis(false);
-      }
-    } else {
-      // Activating -> direct confirmation
-      if (window.confirm("Are you sure you want to activate this service?")) {
-        // Assume activation payload if they decide to activate
-        statusMutation.mutate({ id: findId(row), payload: { isActive: true, confirmed: true } });
-      }
-    }
-  };
-
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -321,7 +298,7 @@ const ManageService = () => {
         );
         const catName = cat?.name || cat?.label || cat?.value || catId || "—";
         return (
-          <span style={{ fontSize: "14px", color: "#1B2559" }}>
+          <span style={{ fontSize: "14px" }}>
             {catName}
           </span>
         );
@@ -387,9 +364,9 @@ const ManageService = () => {
     header: "ACTIONS",
     key: "actions",
     render: (row) => (
-      <div className={usersStyles.actionGroup} style={{ gap: '12px' }}>
+      <div className={commonStyles.actionBtns}>
         <button
-          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+          className={commonStyles.editBtn}
           onClick={() => {
             const loc = row.locations?.[0];
             const locName = typeof loc === 'string' ? loc : (loc?.name || loc?.cityName || "");
@@ -397,18 +374,38 @@ const ManageService = () => {
           }}
           title="Edit Details"
         >
-          <Pencil size={16} color="#1089cb" />
+          <Pencil size={16} />
         </button>
         <button
-          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-          onClick={() => handleToggleStatus(row)}
+          className={commonStyles.deleteBtn}
+          onClick={async () => {
+            if (row.isActive) {
+              // Deactivating -> Need diagnosis
+              setServiceToDeactivate(row);
+              setIsCheckingDiagnosis(true);
+              try {
+                const res = await updateServiceStatusAPI(findId(row), { isActive: false, confirmed: false }, true);
+                setDiagnosisData(res.data || res);
+                setDiagnosisModalOpen(true);
+              } catch (err) {
+                console.error("Diagnosis failed", err);
+              } finally {
+                setIsCheckingDiagnosis(false);
+              }
+            } else {
+              // Activating -> Direct confirm
+              if (window.confirm("Are you sure you want to activate this service?")) {
+                statusMutation.mutate({ id: findId(row), payload: { isActive: true, confirmed: true } });
+              }
+            }
+          }}
           title={row.isActive ? "Deactivate" : "Activate"}
           disabled={isCheckingDiagnosis}
         >
           {isCheckingDiagnosis && serviceToDeactivate && findId(serviceToDeactivate) === findId(row) ? (
             <Loader2 size={16} className="gx-spin" color="#ee5d50" />
           ) : row.isActive ? (
-            <Trash2 size={16} color="#ee5d50" />
+            <Trash2 size={16} />
           ) : (
             <UserCheck size={16} color="#1089CB" />
           )}
@@ -417,39 +414,34 @@ const ManageService = () => {
     ),
   });
 
-  // --- Render Detail (Removed for Navigation) ---
-  /* if (view === "detail" && selectedService) {
-    ...
-  } */
-
   return (
-    <div className={usersStyles.pageContainer}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && (
         <Loader fullPage={true} text="Loading Services..." />
       )}
 
-      <div className={usersStyles.header}>
-        <h1 className={usersStyles.title}>Services</h1>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Services</h1>
 
-        <div className={usersStyles.actions}>
-          <div className={usersStyles.searchWrapper}>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchWrapper}>
             <input
               type="text"
               placeholder="Quick Search..."
-              className={usersStyles.searchInput}
+              className={commonStyles.searchInput}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
 
           {/* --- FILTER --- */}
-          <div className={usersStyles.columnManagerContainer}>
-            <button className={usersStyles.secondaryBtn} onClick={() => {
+          <div className={commonStyles.columnManagerContainer}>
+            <button className={commonStyles.secondaryBtn} onClick={() => {
               setTempFilters(appliedFilters);
               setShowFilters(!showFilters);
             }}>
               <Filter size={14} /> Filter
-              {appliedFilters.category && <div className={usersStyles.activeFilterDot} />}
+              {appliedFilters.category && <div className={commonStyles.activeFilterDot} />}
             </button>
             {showFilters && (
               <>
@@ -457,13 +449,13 @@ const ManageService = () => {
                   style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'transparent' }}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={usersStyles.filterPopup}>
-                  <div className={usersStyles.popupHeader}>
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Filter Services</span>
-                    <X size={14} className={usersStyles.cursorPointer} onClick={() => setShowFilters(false)} />
+                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
                   </div>
-                  <div className={usersStyles.popupBody}>
-                    <div className={usersStyles.inputBox}>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
                       <label>Category</label>
                       <select
                         style={{ width: '100%', height: '40px', padding: '8px', border: '1px solid #d1d9e6', borderRadius: '8px', fontSize: '13px', color: '#1B2559', background: '#fff' }}
@@ -477,14 +469,14 @@ const ManageService = () => {
                       </select>
                     </div>
                   </div>
-                  <div className={usersStyles.popupFooter}>
-                    <button className={usersStyles.resetBtn} onClick={() => {
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={() => {
                       const reset = { category: "" };
                       setTempFilters(reset);
                       setAppliedFilters(reset);
                       setShowFilters(false);
                     }}>Reset</button>
-                    <button className={usersStyles.applyBtn} onClick={() => {
+                    <button className={commonStyles.applyBtn} onClick={() => {
                       setAppliedFilters(tempFilters);
                       setShowFilters(false);
                     }}>Apply</button>
@@ -494,13 +486,13 @@ const ManageService = () => {
             )}
           </div>
 
-          <button className={usersStyles.secondaryBtn} onClick={() => exportToCSV(displayServices, "services_export", visibleKeys)}>
+          <button className={commonStyles.secondaryBtn} onClick={() => exportToCSV(displayServices, "services_export", visibleKeys)}>
             <Download size={14} /> Export
           </button>
 
           {/* --- SETTINGS (Column Manager) --- */}
-          <div className={usersStyles.columnManagerContainer}>
-            <button className={usersStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
+          <div className={commonStyles.columnManagerContainer}>
+            <button className={commonStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
               <Settings2 size={14} /> Settings
             </button>
             {showColManager && (
@@ -509,14 +501,14 @@ const ManageService = () => {
                   style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'transparent' }}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={usersStyles.colDropdown}>
-                  <div className={usersStyles.popupHeader}>
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
-                    <X size={14} className={usersStyles.cursorPointer} onClick={() => setShowColManager(false)} />
+                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
                   </div>
-                  <div className={usersStyles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={usersStyles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -538,28 +530,29 @@ const ManageService = () => {
             )}
           </div>
 
-          <button className={usersStyles.secondaryBtn} onClick={() => navigate("/services/add")}>
+          <button className={commonStyles.secondaryBtn} onClick={() => navigate("/services/add")}>
             <Plus size={14} /> Add Service
           </button>
         </div>
       </div>
 
-      <div className={usersStyles.card}>
-        <div className={usersStyles.tabs}>
-          {["All", "Active", "Inactive"].map((s) => (
-            <button
-              key={s}
-              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
-              onClick={() => {
-                setActiveStatus(s);
-                setPage(1);
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-        <div className={usersStyles.responsiveTable}>
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              setPage(1);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
           <Table columns={columns} data={displayServices} />
         </div>
 

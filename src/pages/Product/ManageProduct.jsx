@@ -17,21 +17,22 @@ import {
   Layers,
   Upload,
   UserCheck,
-  AlertTriangle,
-  CheckCircle,
 } from "lucide-react";
 import { fetchComponents, removeComponent, updateComponent, toggleComponentStatus, updateProductStatusAPI } from "../../services/productServices";
 import { fetchCategories } from "../../services/categoryServices";
 import { fetchServices } from "../../services/serviceServices";
+import { fetchItems } from "../../services/itemServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import ComponentForm from "./ProductForm"; // This is actually ComponentForm now
+import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./manageProduct.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
 
 const findId = (obj) => {
@@ -179,11 +180,17 @@ const ManageComponent = () => {
   // --- 1.1 Fetch Categories for Mapping ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["allCategoriesForMapping"],
-    queryFn: () => fetchCategories({ type: "product" }),
+    queryFn: () => fetchCategories({}),
   });
 
   const categoriesMap = useMemo(() => {
-    const list = Array.isArray(categoriesRes) ? categoriesRes : (categoriesRes?.data || categoriesRes?.categories || []);
+    let list = [];
+    if (Array.isArray(categoriesRes)) list = categoriesRes;
+    else if (Array.isArray(categoriesRes?.data?.data)) list = categoriesRes.data.data;
+    else if (Array.isArray(categoriesRes?.data?.categories)) list = categoriesRes.data.categories;
+    else if (Array.isArray(categoriesRes?.categories)) list = categoriesRes.categories;
+    else if (Array.isArray(categoriesRes?.data)) list = categoriesRes.data;
+
     const map = {};
     list.forEach(cat => {
       map[cat._id] = cat.label || cat.name;
@@ -205,12 +212,28 @@ const ManageComponent = () => {
     return map;
   }, [servicesRes]);
 
+  // --- 1.3 Fetch Items for Bundles ---
+  const { data: itemsRes } = useQuery({
+    queryKey: ["componentItems"],
+    queryFn: () => fetchItems(),
+  });
+
+  const itemsList = useMemo(() => {
+    if (!itemsRes) return [];
+    if (Array.isArray(itemsRes)) return itemsRes;
+    if (Array.isArray(itemsRes?.data)) return itemsRes.data;
+    if (Array.isArray(itemsRes?.data?.data)) return itemsRes.data.data;
+    return [];
+  }, [itemsRes]);
+
   const components = useMemo(() => {
     let list = [];
     if (Array.isArray(apiResponse)) {
       list = apiResponse;
     } else if (Array.isArray(apiResponse?.data)) {
       list = apiResponse.data;
+    } else if (Array.isArray(apiResponse?.data?.data)) {
+      list = apiResponse.data.data;
     }
 
     if (activeStatus === "Active") {
@@ -219,10 +242,23 @@ const ManageComponent = () => {
       list = list.filter((p) => p.isActive === false);
     }
 
-    return list.map(item => ({
-      ...item,
-      categoryName: categoriesMap[item.categoryId] || item.categoryId || "---"
-    }));
+    return list.map(item => {
+      const catId = item.categoryId || item.category;
+      let catName = "---";
+
+      if (typeof catId === "object" && catId !== null) {
+        catName = catId.label || catId.name || catId._id;
+      } else if (categoriesMap[catId]) {
+        catName = categoriesMap[catId];
+      } else {
+        catName = catId || "---";
+      }
+
+      return {
+        ...item,
+        categoryName: catName
+      };
+    });
   }, [apiResponse, activeStatus, categoriesMap]);
 
   const totalPagesCount = apiResponse?.totalPages || 1;
@@ -285,8 +321,9 @@ const ManageComponent = () => {
 
   const handleInlineSave = (key) => {
     if (!selectedComponent) return;
+    const payloadKey = key === "categoryName" ? "categoryId" : key;
     const payload = {
-      [key]: (key === "isRemovable" || key === "isBundled")
+      [payloadKey]: (key === "isRemovable" || key === "isBundled")
         ? editValue === "true" || editValue === true
         : editValue,
     };
@@ -346,27 +383,27 @@ const ManageComponent = () => {
       header: "ACTIONS",
       key: "actions",
       render: (row) => (
-        <div className={usersStyles.actionGroup}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={usersStyles.deleteBtn}
+            className={commonStyles.editBtn}
             onClick={() => {
               setSelectedComponent(row);
               setView("detail");
             }}
           >
-            <Pencil size={20} color="#4f46e5" />
+            <Pencil size={16} />
           </button>
           <button
-            className={usersStyles.deleteBtn}
+            className={commonStyles.deleteBtn}
             onClick={() => handleToggleStatus(row)}
             disabled={isCheckingDiagnosis && componentToDeactivate?._id === row._id}
           >
             {isCheckingDiagnosis && componentToDeactivate?._id === row._id ? (
-              <Loader2 size={20} className="gx-spin" />
+              <Loader2 size={16} className="gx-spin" />
             ) : row.isActive !== false ? (
-              <Trash2 size={20} color="#ee5d50" />
+              <Trash2 size={16} />
             ) : (
-              <UserCheck size={20} color="#1089CB" />
+              <UserCheck size={16} color="#1089CB" />
             )}
           </button>
         </div>
@@ -402,21 +439,66 @@ const ManageComponent = () => {
                 { label: "Category", key: "categoryName", value: selectedComponent?.categoryName },
                 { label: "Removable", key: "isRemovable", value: selectedComponent?.isRemovable ? "Yes" : "No" },
                 { label: "Bundled", key: "isBundled", value: selectedComponent?.isBundled ? "Yes" : "No" },
+                { label: "Bundled Items", key: "items", value: selectedComponent?.items || [], type: 'items' },
                 { label: "Description", key: "description", value: selectedComponent?.description, type: 'html' },
               ].map((field) => (
-                <div key={field.key} className={locationStyles.detailRow}>
-                  <div className={locationStyles.inlineRowWrapper}>
-                    <label className={locationStyles.fieldLabel}>{field.label}</label>
-                    <div className={locationStyles.fieldValueWrapper}>
+                <div 
+                  key={field.key} 
+                  className={locationStyles.detailRow}
+                  style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+                >
+                  <div className={locationStyles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
+                    <label className={locationStyles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
+                    <div className={locationStyles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
                       {editingField === field.key ? (
-                        <div className={locationStyles.editInputGroup}>
+                        <div className={locationStyles.editInputGroup} style={(field.key === "description" || field.key === "items") ? { alignItems: "flex-start" } : {}}>
                           {field.type === 'html' ? (
-                            <div style={{ flex: 1, minWidth: '300px' }}>
+                            <div style={{ flex: 1, marginRight: '10px', background: '#fff' }}>
                               <RichTextEditor
                                 value={editValue}
                                 onChange={(html) => setEditValue(html)}
                               />
                             </div>
+                          ) : field.type === 'items' ? (
+                            <div style={{ 
+                              display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '150px', 
+                              overflowY: 'auto', padding: '10px', border: '1px solid #ddd', borderRadius: '8px',
+                              background: '#fcfcfc', flex: 1, marginRight: '10px'
+                            }}>
+                              {itemsList.length === 0 ? (
+                                <span style={{ fontSize: '13px', color: '#888' }}>No items available</span>
+                              ) : itemsList.map(item => {
+                                const isChecked = (Array.isArray(editValue) ? editValue : []).includes(item._id);
+                                return (
+                                  <label key={item._id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '14px', color: '#333', padding: '4px 0', margin: 0 }}>
+                                    <input 
+                                      type="checkbox" 
+                                      checked={isChecked} 
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setEditValue([...(Array.isArray(editValue) ? editValue : []), item._id]);
+                                        } else {
+                                          setEditValue((Array.isArray(editValue) ? editValue : []).filter(id => id !== item._id));
+                                        }
+                                      }}
+                                      style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                                    />
+                                    <span>{item.name}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          ) : field.key === "categoryName" ? (
+                            <select
+                              className={locationStyles.inlineSelect}
+                              value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                            >
+                              <option value="">Select Category</option>
+                              {Object.entries(categoriesMap).map(([id, name]) => (
+                                <option key={id} value={id}>{name}</option>
+                              ))}
+                            </select>
                           ) : (field.key === "isRemovable" || field.key === "isBundled") ? (
                             <select
                               className={locationStyles.inlineSelect}
@@ -434,8 +516,8 @@ const ManageComponent = () => {
                               autoFocus
                             />
                           )}
-                          <Check size={16} className={locationStyles.saveIcon} onClick={() => handleInlineSave(field.key)} />
-                          <X size={16} className={locationStyles.cancelIcon} onClick={() => setEditingField(null)} />
+                          <Check size={16} className={locationStyles.saveIcon} onClick={() => handleInlineSave(field.key)} style={(field.key === "description" || field.key === "items") ? { marginTop: "10px" } : {}} />
+                          <X size={16} className={locationStyles.cancelIcon} onClick={() => setEditingField(null)} style={(field.key === "description" || field.key === "items") ? { marginTop: "10px" } : {}} />
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon}>
@@ -444,12 +526,23 @@ const ManageComponent = () => {
                               className={locationStyles.fieldValue}
                               dangerouslySetInnerHTML={{ __html: field.value || "---" }}
                             />
+                          ) : field.type === 'items' ? (
+                            <span className={locationStyles.fieldValue}>
+                              {Array.isArray(field.value) && field.value.length > 0 
+                                ? field.value.map(itemId => itemsList.find(i => i._id === itemId)?.name || itemId).join(", ")
+                                : "No items selected"}
+                            </span>
                           ) : (
                             <span className={locationStyles.fieldValue}>{field.value || "---"}</span>
                           )}
                           <Pencil size={14} className={locationStyles.editIconSmall} onClick={() => {
                             setEditingField(field.key);
-                            setEditValue(field.type === 'html' ? (field.value || "") : String(selectedComponent[field.key] || ""));
+                            setEditValue(
+                              field.type === 'html' ? (field.value || "") :
+                              field.type === 'items' ? (Array.isArray(field.value) ? field.value : []) :
+                              field.key === "categoryName" ? String(selectedComponent.categoryId || selectedComponent.category || "") :
+                              String(selectedComponent[field.key] || "")
+                            );
                           }} />
                         </div>
                       )}
@@ -480,94 +573,94 @@ const ManageComponent = () => {
   }
 
   return (
-    <div className={usersStyles.pageContainer}>
+    <div className={commonStyles.pageContainer}>
       {(isLoading || (isFetching && components.length === 0)) && (
         <Loader fullPage={true} text="Loading Components..." />
       )}
 
-      <div className={locationStyles.tableCard}>
-        <div className={locationStyles.tableHeaderSection}>
-          <h2 className={locationStyles.tableTitle}>Components</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Products</h1>
 
-          <div className={locationStyles.rightActions}>
-            <div className={locationStyles.searchContainer}>
-              <input
-                type="text"
-                placeholder="Quick Search..."
-                className={locationStyles.searchInput}
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-              />
-            </div>
-
-            <div className={locationStyles.relative}>
-              <button className={locationStyles.ghostBtn} onClick={() => setShowFilters(!showFilters)}>
-                <Filter size={16} /> Filter
-              </button>
-              {showFilters && (
-                <>
-                  <div className={locationStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                  <div className={locationStyles.filterPopup}>
-                    <div className={locationStyles.popupHeader}>
-                      <span>Advanced Filters</span>
-                      <X size={14} onClick={() => setShowFilters(false)} className={locationStyles.cursorPointer} />
-                    </div>
-                    <div className={locationStyles.popupBody}>
-                      <div className={locationStyles.inputBox}>
-                        <label>Category</label>
-                        <input
-                          placeholder="Filter by category"
-                          value={tempFilters.category}
-                          onChange={(e) => setTempFilters({ ...tempFilters, category: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className={locationStyles.popupFooter}>
-                      <button className={locationStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
-                      <button className={locationStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <button className={locationStyles.ghostBtn} onClick={handleExport}><Download size={12} /> Export</button>
-
-            <div className={locationStyles.columnManagerWrapper}>
-              <button className={locationStyles.ghostBtn} onClick={() => setShowColManager(!showColManager)}>
-                <Settings2 size={12} /> Settings
-              </button>
-              {showColManager && (
-                <>
-                  <div className={locationStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-                  <div className={locationStyles.colDropdown}>
-                    <div className={locationStyles.dropdownHeader}><span>Manage Columns</span><X size={12} onClick={() => setShowColManager(false)} /></div>
-                    <div className={locationStyles.optionsList}>
-                      {Object.keys(MASTER_COLUMN_CONFIGS).map(key => (
-                        <label key={key} className={locationStyles.colOption}>
-                          <input type="checkbox" checked={visibleKeys.includes(key)} onChange={() => toggleColumn(key)} />
-                          {MASTER_COLUMN_CONFIGS[key].header}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <button className={locationStyles.primaryBtn} onClick={() => { setSelectedComponent(null); setIsModalOpen(true); }}>
-              <Plus size={12} /> Add Component
-            </button>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+            />
           </div>
-        </div>
 
-        <div className={usersStyles.tabs}>
-          {["All", "Active", "Inactive"].map(s => (
-            <button key={s} className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab} onClick={() => setActiveStatus(s)}>{s}</button>
-          ))}
-        </div>
+          <div className={commonStyles.relative}>
+            <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
+              <Filter size={14} /> Filter
+            </button>
+            {showFilters && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
+                    <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
+                  </div>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label>Category</label>
+                      <input
+                        placeholder="Filter by category"
+                        value={tempFilters.category}
+                        onChange={(e) => setTempFilters({ ...tempFilters, category: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
 
-        <div className={locationStyles.globalTableContainer}>
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}><Download size={14} /> Export</button>
+
+          <div className={commonStyles.relative}>
+            <button className={commonStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
+              <Settings2 size={14} /> Settings
+            </button>
+            {showColManager && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}><span>Manage Columns</span><X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} /></div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map(key => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input type="checkbox" style={{ accentColor: '#ee5d50' }} checked={visibleKeys.includes(key)} onChange={() => toggleColumn(key)} />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button className={commonStyles.secondaryBtn} onClick={() => { setSelectedComponent(null); setIsModalOpen(true); }}>
+            <Plus size={16} /> Add Product
+          </button>
+        </div>
+      </div>
+
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map(s => (
+          <button key={s} className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab} onClick={() => setActiveStatus(s)}>{s}</button>
+        ))}
+      </div>
+
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
           <Table columns={dynamicColumns} data={components} />
         </div>
 

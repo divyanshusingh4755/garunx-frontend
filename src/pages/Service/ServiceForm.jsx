@@ -40,9 +40,18 @@ const ServiceForm = ({ initialData, onClose }) => {
   // --- Fetch Components for Dropdown ---
   const { data: componentsRes = [] } = useQuery({
     queryKey: ["components"],
-    queryFn: () => fetchComponents({ limit: 1000 }),
+    queryFn: () => fetchComponents(),
   });
-  const componentsList = Array.isArray(componentsRes) ? componentsRes : (componentsRes?.data || []);
+  
+  const componentsList = React.useMemo(() => {
+    const res = componentsRes;
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.data)) return res.data;
+    if (Array.isArray(res?.data?.data)) return res.data.data;
+    if (Array.isArray(res?.components)) return res.components;
+    if (Array.isArray(res?.data?.components)) return res.data.components;
+    return [];
+  }, [componentsRes]);
 
   // --- Fetch Categories for Dropdown ---
   const { data: categoriesRes } = useQuery({
@@ -368,7 +377,13 @@ const ServiceForm = ({ initialData, onClose }) => {
                         </div>
                       ))}
                       {componentsList.length === 0 && (
-                        <div className={styles.noProducts}>No components found. Add components first.</div>
+                        <div className={styles.noProducts}>
+                          No components found. Add components first.
+                          <br/><br/>
+                          <small style={{ color: 'red', wordBreak: 'break-all' }}>
+                            DEBUG: {JSON.stringify(componentsRes)}
+                          </small>
+                        </div>
                       )}
                     </div>
                   </div>

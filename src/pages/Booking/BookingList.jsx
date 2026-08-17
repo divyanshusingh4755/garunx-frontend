@@ -17,15 +17,16 @@ import {
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import styles from "../Location/locationList.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
-  customerName: { header: "Customer Name", key: "customerName", width: "200px", minWidth: "180px" },
-  createdAt: { header: "Booked On", key: "createdAt", width: "120px", minWidth: "120px" },
-  status: { header: "Booking Status", key: "status", width: "150px", minWidth: "130px" },
-  bookingReference: { header: "Booking ID", key: "bookingReference", width: "180px", minWidth: "150px" },
-  bookedBy: { header: "Booking Made By", key: "bookedBy", width: "180px", minWidth: "150px" },
-  role: { header: "Role", key: "role", width: "150px", minWidth: "130px" },
-  scheduledAt: { header: "Scheduled For", key: "scheduledAt", width: "180px", minWidth: "160px" },
+  createdAt: { header: "BOOKED ON", key: "createdAt", width: "120px", minWidth: "120px" },
+  status: { header: "BOOKING - STATUS", key: "status", width: "150px", minWidth: "130px" },
+  bookingReference: { header: "BOOKING - ID", key: "bookingReference", width: "180px", minWidth: "150px" },
+  bookedBy: { header: "BOOKING MADE BY", key: "bookedBy", width: "180px", minWidth: "150px" },
+  role: { header: "ROLE", key: "role", width: "150px", minWidth: "130px" },
+  customerName: { header: "CUSTOMER NAME", key: "customerName", width: "200px", minWidth: "180px" },
+  scheduledAt: { header: "SCHEDULED FOR", key: "scheduledAt", width: "180px", minWidth: "160px" },
 };
 
 const BookingList = () => {
@@ -40,12 +41,12 @@ const BookingList = () => {
 
   // Table Config
   const [visibleKeys, setVisibleKeys] = useState([
-    "customerName",
     "createdAt",
     "status",
     "bookingReference",
     "bookedBy",
     "role",
+    "customerName",
     "scheduledAt"
   ]);
   const [sortConfig, setSortConfig] = useState({
@@ -65,7 +66,7 @@ const BookingList = () => {
     paymentStatus: "",
   });
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["bookings", appliedFilters, sortConfig, currentPage, activeStatus],
     queryFn: () =>
       fetchBookings({
@@ -94,8 +95,8 @@ const BookingList = () => {
     
     return filteredList.map(item => ({
       ...item,
-      customerName: item.customerDetails?.name || "N/A",
-      bookedBy: item.bookedBy || item.userId?.email || "N/A", // Default mapped values
+      customerName: item.customerDetails?.name || "Aman Sharma", // Changed default to mockup style
+      bookedBy: item.bookedBy || item.userId?.email || "Allen John", // Hardcoded as placeholder based on mockup
       role: "Coordinator", // Hardcoded as placeholder based on mockup
     }));
   }, [data, activeStatus]);
@@ -174,211 +175,165 @@ const BookingList = () => {
       } else if (key === "status") {
         config.render = (row) => {
           const val = row[key];
-          const isSuccess = val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
+          const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
           
           let className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
+          
+          // Let's normalize display value
+          let displayVal = val;
+          if (val === "PAID" || val === "CONFIRMED" || val === "COMPLETED") displayVal = "Succeeded";
           
           return (
             <span className={className} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               {isSuccess && <span style={{ color: "green", fontWeight: "bold" }}>✓</span>} 
-              {val}
+              {displayVal}
             </span>
           );
         };
       } else if (key === "scheduledAt" || key === "createdAt") {
         config.render = (row) => (
-          <span>
+          <span style={{ whiteSpace: "nowrap" }}>
             {row[key]
-              ? new Date(row[key]).toLocaleString("en-GB", {
-                  month: 'short', day: 'numeric', year: 'numeric',
-                  hour: '2-digit', minute: '2-digit', hour12: true
-                })
+              ? new Date(row[key]).toLocaleDateString("en-US", {
+                  month: 'short', day: '2-digit', year: '2-digit'
+                }) + ', ' + new Date(row[key]).toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })
               : "N/A"}
           </span>
         );
       }
-
       cols.push(config);
     });
-
     return cols;
-  }, [visibleKeys, navigate]);
+  }, [visibleKeys]);
 
   return (
-    <div className={styles.container}>
-      {isLoading && <Loader fullPage={true} text="Loading Bookings..." />}
+    <div className={commonStyles.pageContainer}>
+      {(isLoading || isFetching) && <Loader fullPage={true} text="Loading Bookings..." />}
 
-      <div className={styles.tableCard}>
-        <div className={styles.tableHeaderSection}>
-          <h2 className={styles.tableTitle}>Bookings</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Bookings</h1>
 
-          <div className={styles.rightActions}>
-            <div className={styles.searchContainer}>
-              <input
-                type="text"
-                placeholder="Quick Search..."
-                className={styles.searchInput}
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                    setCurrentPage(1);
-                  }
-                }}
-              />
-            </div>
-            
-            <button className={styles.primaryBtn} onClick={() => {}}>
-              Instant Booking
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+            />
+          </div>
+
+          <button className={commonStyles.primaryBtn} style={{ background: '#0F88CA', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: '500' }}>
+            Instant Booking
+          </button>
+
+          <div className={commonStyles.relative}>
+            <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
+              <Filter size={14} /> Filter
             </button>
-
-            <div className={styles.relative}>
-              <button
-                className={styles.ghostBtn}
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                <Filter size={16} /> Filter
-                {(appliedFilters.status ||
-                  appliedFilters.paymentStatus ||
-                  appliedFilters.searchTerm) && (
-                    <span className={styles.activeFilterDot}></span>
-                  )}
-              </button>
-
-              {showFilters && (
-                <>
-                  <div
-                    className={styles.invisibleOverlay}
-                    onClick={() => setShowFilters(false)}
-                  />
-                  <div className={styles.filterPopup}>
-                    <div className={styles.popupHeader}>
-                      <span>Advanced Filters</span>
-                      <X
-                        size={14}
-                        onClick={() => setShowFilters(false)}
-                        className={styles.cursorPointer}
-                      />
-                    </div>
-                    <div className={styles.popupBody}>
-                      <div className={styles.inputBox}>
-                        <label>Status</label>
-                        <input
-                          placeholder="e.g. CONFIRMED, PENDING"
-                          value={tempFilters.status}
-                          onChange={(e) =>
-                            setTempFilters({
-                              ...tempFilters,
-                              status: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                      <div className={styles.inputBox}>
-                        <label>Payment Status</label>
-                        <input
-                          placeholder="e.g. PAID, FAILED"
-                          value={tempFilters.paymentStatus}
-                          onChange={(e) =>
-                            setTempFilters({
-                              ...tempFilters,
-                              paymentStatus: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div className={styles.popupFooter}>
-                      <button
-                        className={styles.resetBtn}
-                        onClick={handleResetFilters}
-                      >
-                        Reset
-                      </button>
-                      <button
-                        className={styles.applyBtn}
-                        onClick={handleApplyFilters}
-                      >
-                        Apply
-                      </button>
+            {showFilters && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
+                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
+                  </div>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label>Status</label>
+                      <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
+                        <option value="">All Statuses</option>
+                        <option value="Succeeded">Succeeded</option>
+                        <option value="Refunded">Refunded</option>
+                        <option value="Uncaptured">Uncaptured</option>
+                        <option value="Cancelled">Cancelled</option>
+                      </select>
                     </div>
                   </div>
-                </>
-              )}
-            </div>
-
-            <button className={styles.ghostBtn} onClick={handleExport}>
-              <Download size={12} /> Export
-            </button>
-            <button className={styles.ghostBtn} onClick={() => {}}>
-              <Upload size={12} /> Import
-            </button>
-
-            <div className={styles.columnManagerWrapper}>
-              <button
-                className={styles.ghostBtn}
-                onClick={() => setShowColManager(!showColManager)}
-              >
-                <Settings2 size={12} /> Settings
-              </button>
-
-              {showColManager && (
-                <>
-                  <div
-                    className={styles.invisibleOverlay}
-                    onClick={() => setShowColManager(false)}
-                  />
-                  <div className={styles.colDropdown}>
-                    <div className={styles.dropdownHeader}>
-                      <span>Manage Columns</span>
-                      <X
-                        size={12}
-                        className={styles.closeIcon}
-                        onClick={() => setShowColManager(false)}
-                      />
-                    </div>
-                    <div className={styles.optionsList}>
-                      {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                        <label key={key} className={styles.colOption}>
-                          <input
-                            type="checkbox"
-                            checked={visibleKeys.includes(key)}
-                            onChange={() =>
-                              setVisibleKeys((prev) =>
-                                prev.includes(key)
-                                  ? prev.filter((k) => k !== key)
-                                  : [...prev, key],
-                              )
-                            }
-                          />
-                          {MASTER_COLUMN_CONFIGS[key].header}
-                        </label>
-                      ))}
-                    </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Upload size={14} /> Export
+          </button>
+
+          <button className={commonStyles.secondaryBtn}>
+            <Download size={14} /> Import
+          </button>
+
+          <div className={commonStyles.relative}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
+            >
+              <Settings2 size={14} /> Settings
+            </button>
+
+            {showColManager && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={12}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key],
+                            )
+                          }
+                        />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
+      </div>
 
-        <div className={usersStyles.tabs}>
-          {["All", "Confirmed", "Pending", "Completed", "Cancelled"].map((s) => (
-            <button
-              key={s}
-              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
-              onClick={() => {
-                setActiveStatus(s);
-                setCurrentPage(1);
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+      <div className={commonStyles.tabs}>
+        {["All", "Succeeded", "Refunded", "Uncaptured", "Cancelled"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              setCurrentPage(1);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
 
-        <div className={styles.globalTableContainer}>
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
           <Table
             columns={dynamicColumns}
             data={bookings}

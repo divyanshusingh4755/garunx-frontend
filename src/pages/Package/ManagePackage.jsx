@@ -20,13 +20,14 @@ import Loader from "../../components/UI/Loader/Loader";
 import { exportToCSV } from "../../utils/exportUtils";
 import { toast } from "react-hot-toast";
 import styles from "./packageList.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
-  name: { header: "PACKAGE NAME", key: "name", sortable: true },
+  name: { header: "PACKAGE NAME", key: "name", sortable: true, width: "160px" },
   category: { header: "CATEGORY", key: "category", sortable: true },
   locations: { header: "LOCATIONS", key: "locations" },
-  tiers: { header: "TIERS", key: "tiers" },
+  tiers: { header: "TIERS", key: "tiers", minWidth: "200px" },
   isActive: { header: "STATUS", key: "isActive" },
 };
 
@@ -148,12 +149,20 @@ const ManagePackage = () => {
         );
       } else if (key === "name") {
         config.render = (row) => (
-          <span
+          <div
             className={styles.clickableName}
             onClick={() => navigate(`/packages/${row._id || row.id}`)}
+            style={{
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              maxWidth: "160px",
+              display: "inline-block"
+            }}
+            title={row.name}
           >
             {row.name}
-          </span>
+          </div>
         );
       } else if (key === "locations") {
         config.render = (row) => {
@@ -214,16 +223,16 @@ const ManagePackage = () => {
       header: "ACTIONS",
       key: "actions",
       render: (row) => (
-        <div className={usersStyles.actionGroup} style={{ gap: '12px' }}>
+        <div className={commonStyles.actionBtns}>
           <button
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+            className={commonStyles.editBtn}
             onClick={() => navigate(`/packages/${row._id || row.id}`)}
             title="Edit Details"
           >
-            <Pencil size={16} color="#1089cb" />
+            <Pencil size={16} />
           </button>
           <button
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+            className={commonStyles.deleteBtn}
             onClick={() => {
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this package?`)) {
                 statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive });
@@ -232,7 +241,7 @@ const ManagePackage = () => {
             title={row.isActive ? "Deactivate" : "Activate"}
           >
             {row.isActive ? (
-              <Trash2 size={16} color="#EE5D50" />
+              <Trash2 size={16} />
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
@@ -247,47 +256,40 @@ const ManagePackage = () => {
   const filteredData = packages; // Search handled by API query
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Packages..." />}
 
-      <div className={styles.tableCard}>
-        <div className={styles.tableHeaderSection}>
-          <h2 className={styles.tableTitle}>Package Listings</h2>
+      <div className={commonStyles.header}>
+        <h2 className={commonStyles.title}>Package Listings</h2>
 
-          <div className={styles.rightActions}>
-            <div className={styles.searchContainer}>
-              <Search
-                size={16}
-                color="#707EAE"
-                style={{ position: "absolute", left: "10px", zIndex: 1 }}
-              />
-              <input
-                type="text"
-                placeholder="Search packages..."
-                className={styles.searchInput}
-                style={{ paddingLeft: "35px" }}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
+            <input
+              type="text"
+              placeholder="Search packages..."
+              className={commonStyles.searchInput}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
 
-            {/* Filter */}
-            <div className={styles.relative}>
-              <button className={styles.ghostBtn} onClick={() => setShowFilters(!showFilters)}>
-                <Filter size={16} /> Filter
-                {searchTerm && <span className={styles.activeFilterDot}></span>}
-              </button>
+          {/* Filter */}
+          <div className={commonStyles.relative}>
+            <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
+              <Filter size={16} /> Filter
+              {searchTerm && <span className={styles.activeFilterDot}></span>}
+            </button>
               {showFilters && (
                 <>
-                  <div className={styles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                  <div className={styles.filterPopup}>
-                    <div className={styles.popupHeader}>
+                  <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                  <div className={commonStyles.filterPopup}>
+                    <div className={commonStyles.popupHeader}>
                       <span>Filter Options</span>
-                      <X size={14} className={styles.cursorPointer} onClick={() => setShowFilters(false)} />
+                      <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
                     </div>
-                    <div className={styles.popupBody}>
-                      <div className={styles.filterGroup}>
-                        <label className={styles.filterLabel}>Status</label>
+                    <div className={commonStyles.popupBody}>
+                      <div className={commonStyles.inputBox}>
+                        <label>Status</label>
                         <select
                           className={styles.filterSelect}
                           value={activeFilter}
@@ -298,8 +300,10 @@ const ManagePackage = () => {
                           <option value="false">Inactive Only</option>
                         </select>
                       </div>
+                    </div>
+                    <div className={commonStyles.popupFooter}>
                       <button
-                        className={styles.resetFilterBtn}
+                        className={commonStyles.resetBtn}
                         onClick={() => {
                           setActiveFilter("");
                           setSearchTerm("");
@@ -314,26 +318,26 @@ const ManagePackage = () => {
             </div>
 
             {/* Export */}
-            <button className={styles.ghostBtn} onClick={handleExport}>
-              <Download size={16} /> Export
+            <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+              <Download size={14} /> Export
             </button>
 
             {/* Settings / Column Manager */}
-            <div className={styles.columnManagerWrapper}>
-              <button className={styles.ghostBtn} onClick={() => setShowColManager(!showColManager)}>
-                <Settings2 size={16} /> Settings
+            <div className={commonStyles.relative}>
+              <button className={commonStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
+                <Settings2 size={14} /> Settings
               </button>
               {showColManager && (
                 <>
-                  <div className={styles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-                  <div className={styles.colDropdown}>
-                    <div className={styles.dropdownHeader}>
+                  <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                  <div className={commonStyles.colDropdown}>
+                    <div className={commonStyles.popupHeader}>
                       <span>Manage Columns</span>
-                      <X size={14} className={styles.cursorPointer} onClick={() => setShowColManager(false)} />
+                      <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
                     </div>
-                    <div className={styles.optionsList}>
+                    <div className={commonStyles.optionsList}>
                       {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                        <label key={key} className={styles.colOption}>
+                        <label key={key} className={commonStyles.colOption}>
                           <input
                             type="checkbox"
                             checked={visibleKeys.includes(key)}
@@ -353,13 +357,13 @@ const ManagePackage = () => {
             </div>
 
             {/* Add New Button */}
-            <button className={styles.primaryBtn} onClick={() => navigate("/packages/add")}>
+            <button className={commonStyles.primaryBtn} onClick={() => navigate("/packages/add")}>
               + Add Package
             </button>
           </div>
         </div>
 
-        <div className={usersStyles.tabs}>
+        <div className={commonStyles.tabs}>
           {[
             { label: "All", value: "" },
             { label: "Active", value: "true" },
@@ -367,7 +371,7 @@ const ManagePackage = () => {
           ].map((tab) => (
             <button
               key={tab.label}
-              className={activeFilter === tab.value ? usersStyles.tabActive : usersStyles.tab}
+              className={activeFilter === tab.value ? commonStyles.tabActive : commonStyles.tab}
               onClick={() => {
                 setActiveFilter(tab.value);
                 // page state nahi hai ManagePackage mein currently but existing logic debounce use karta hai
@@ -378,14 +382,14 @@ const ManagePackage = () => {
           ))}
         </div>
 
-        <div className={styles.globalTableContainer}>
-          <Table
-            columns={dynamicColumns}
-            data={filteredData}
-            loading={isLoading}
-          />
+        <div className={commonStyles.card}>
+          <div className={commonStyles.responsiveTable}>
+            <Table
+              columns={dynamicColumns}
+              data={filteredData}
+            />
+          </div>
         </div>
-      </div>
     </div>
   );
 };

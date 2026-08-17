@@ -24,10 +24,12 @@ import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import FAQForm from "./FAQForm";
 import styles from "../Coupon/coupon.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
+  name: { header: "Name", key: "name", sortable: true },
   question: { header: "Question", key: "question", sortable: true },
   faqType: { header: "Type", key: "faqType", sortable: true },
   displayOrder: { header: "Display Order", key: "displayOrder", sortable: true },
@@ -63,6 +65,7 @@ const ManageFAQ = () => {
   const [editValue, setEditValue] = useState("");
 
   const [visibleKeys, setVisibleKeys] = useState([
+    "name",
     "question",
     "faqType",
     "displayOrder",
@@ -140,10 +143,11 @@ const ManageFAQ = () => {
     if (key === "displayOrder") {
       const orderNum = Number(editValue);
       if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
+      const currentFaqType = selectedFAQ.faqType || "User";
       const isDuplicate = faqs.some(
-        (item) => item.displayOrder === orderNum && (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id)
+        (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id)
       );
-      if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned.`);
+      if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned for ${currentFaqType} FAQs.`);
       
       updateMutation.mutate({ ...selectedFAQ, displayOrder: orderNum });
       return;
@@ -174,10 +178,20 @@ const ManageFAQ = () => {
             {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
           </span>
         );
+      } else if (key === "name") {
+        config.render = (row) => (
+          <span
+            className={locationStyles.locationNameLink}
+            onClick={() => handleEdit(row)}
+            title={row.name}
+          >
+            {row.name || "N/A"}
+          </span>
+        );
       } else if (key === "question") {
         config.render = (row) => (
           <span
-            className={styles.tierNameLink}
+            className={locationStyles.locationNameLink}
             onClick={() => handleEdit(row)}
             title={row.question}
           >
@@ -185,18 +199,32 @@ const ManageFAQ = () => {
           </span>
         );
       } else if (key === "faqType") {
-        config.render = (row) => (
-          <span style={{ 
-            padding: "4px 8px", 
-            borderRadius: "4px", 
-            fontSize: "12px",
-            fontWeight: "600",
-            background: row.faqType === "Coordinator" ? "#fef3c7" : "#e0f2fe",
-            color: row.faqType === "Coordinator" ? "#92400e" : "#0369a1"
-          }}>
-            {row.faqType || "User"}
-          </span>
-        );
+        config.render = (row) => {
+          let bg = "#e0f2fe";
+          let color = "#0369a1";
+          if (row.faqType === "Coordinator") {
+            bg = "#fef3c7";
+            color = "#92400e";
+          } else if (row.faqType === "User_Query") {
+            bg = "#dcfce7";
+            color = "#15803d";
+          } else if (row.faqType === "Coordinator_Query") {
+            bg = "#f3e8ff";
+            color = "#6b21a8";
+          }
+          return (
+            <span style={{ 
+              padding: "4px 8px", 
+              borderRadius: "4px", 
+              fontSize: "12px",
+              fontWeight: "600",
+              background: bg,
+              color: color
+            }}>
+              {(row.faqType || "User").replace("_", " ")}
+            </span>
+          );
+        };
       } else if (key === "isActive") {
         config.render = (row) => (
           <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
@@ -205,7 +233,7 @@ const ManageFAQ = () => {
         );
       } else if (key === "createdAt") {
         config.render = (row) => (
-          <span className={styles.idText}>
+          <span className={commonStyles.cellText}>
             {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
           </span>
         );
@@ -218,16 +246,16 @@ const ManageFAQ = () => {
       header: "Actions",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionBtns}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.editBtn}
+            className={commonStyles.editBtn}
             onClick={() => handleEdit(row)}
             title="Edit"
           >
             <Pencil size={16} />
           </button>
           <button
-            className={styles.deleteBtn}
+            className={commonStyles.deleteBtn}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
@@ -300,6 +328,7 @@ const ManageFAQ = () => {
             >
               {/* Basic Fields */}
               {[
+                { label: "Name", key: "name", value: selectedFAQ.name },
                 { label: "Display Order", key: "displayOrder", value: selectedFAQ.displayOrder },
                 { label: "Type", key: "faqType", value: selectedFAQ.faqType || "User" },
                 { label: "Question", key: "question", value: selectedFAQ.question },
@@ -328,6 +357,8 @@ const ManageFAQ = () => {
                              >
                                <option value="User">User</option>
                                <option value="Coordinator">Coordinator</option>
+                               <option value="User_Query">User Query</option>
+                               <option value="Coordinator_Query">Coordinator Query</option>
                              </select>
                           ) : (
                              <input
@@ -352,7 +383,7 @@ const ManageFAQ = () => {
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon} style={{ width: "100%", justifyContent: "space-between" }}>
-                          <span className={locationStyles.fieldValue} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                          <span className={locationStyles.fieldValue} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", fontWeight: 400 }}>
                             {field.value || "---"}
                           </span>
                           <Pencil
@@ -379,53 +410,53 @@ const ManageFAQ = () => {
   }
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading FAQs..." />}
 
-      <div className={styles.tableHeaderSection}>
-        <h2 className={styles.tableTitle}>FAQ Management</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>FAQ Management</h1>
 
-        <div className={styles.rightActions}>
-          <div className={styles.searchContainer}>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
-              placeholder="Search FAQs..."
-              className={styles.searchInput}
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
             />
           </div>
 
-          <button className={styles.ghostBtn} onClick={handleExport}>
-            <Download size={16} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
           </button>
 
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.ghostBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
-              <Settings2 size={16} /> Settings
+              <Settings2 size={14} /> Settings
             </button>
 
             {showColManager && (
               <>
                 <div
-                  className={styles.invisibleOverlay}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={styles.colDropdown}>
-                  <div className={styles.dropdownHeader}>
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowColManager(false)}
                     />
                   </div>
-                  <div className={styles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={styles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -447,22 +478,22 @@ const ManageFAQ = () => {
           </div>
 
           <button
-            className={styles.primaryBtn}
+            className={commonStyles.primaryBtn}
             onClick={() => {
               setSelectedFAQ(null);
               setIsModalOpen(true);
             }}
           >
-            <Plus size={12} /> Add FAQ
+            <Plus size={16} /> Add FAQ
           </button>
         </div>
       </div>
 
-      <div className={usersStyles.tabs}>
+      <div className={commonStyles.tabs}>
         {["All", "Active", "Inactive"].map((s) => (
           <button
             key={s}
-            className={activeStatusFilter === s ? usersStyles.tabActive : usersStyles.tab}
+            className={activeStatusFilter === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
               setActiveStatusFilter(s);
               setCurrentPage(1);
@@ -473,19 +504,21 @@ const ManageFAQ = () => {
         ))}
       </div>
 
-      <div className={styles.tableCard}>
-        <Table
-          columns={dynamicColumns}
-          data={faqs}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
+          <Table
+            columns={dynamicColumns}
+            data={faqs}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
+          />
+        </div>
       </div>
 
       <Modal

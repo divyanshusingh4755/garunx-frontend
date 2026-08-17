@@ -16,6 +16,7 @@ import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import styles from "./users.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import { useEffect } from "react";
 
 const MASTER_AGENT_COLUMNS = {
@@ -182,9 +183,9 @@ const Agents = () => {
     cols.push({
       header: "Actions",
       render: (row) => (
-        <div className={styles.actionGroup}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.deleteBtn}
+            className={commonStyles.deleteBtn}
             onClick={() =>
               mutation.mutate({
                 id: row._id?.$oid || row._id,
@@ -193,9 +194,9 @@ const Agents = () => {
             }
           >
             {row.isActive ? (
-              <Trash2 size={20} color="#ee5d50" />
+              <Trash2 size={16} color="#ee5d50" />
             ) : (
-              <UserCheck size={20} color="#015F9D" />
+              <UserCheck size={16} color="#015F9D" />
             )}
           </button>
         </div>
@@ -207,17 +208,17 @@ const Agents = () => {
   const rawData = apiResponse?.data || [];
 
   return (
-    <div className={styles.pageContainer}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Users..." />}
 
-      <div className={styles.header}>
-        <h1 className={styles.title}>Coordinators</h1>
-        <div className={styles.actions}>
-          <div className={styles.searchWrapper}>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Coordinators</h1>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
               placeholder="Quick Search..."
-              className={styles.searchInput}
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -230,39 +231,34 @@ const Agents = () => {
             />
           </div>
           {/* --- Filter Section with Outside Click --- */}
-          <div className={styles.columnManagerContainer}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.secondaryBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
               <Filter size={12} /> Filter
               {(appliedFilters.search || appliedFilters.phoneNumber) && (
-                <div className={styles.activeFilterDot} />
+                <span className={styles.activeFilterDot}></span>
               )}
             </button>
 
             {showFilters && (
               <>
                 <div
-                  style={{
-                    position: "fixed",
-                    inset: 0,
-                    zIndex: 9998,
-                    background: "transparent",
-                  }}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={styles.filterPopup}>
-                  <div className={styles.popupHeader}>
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Filter Coordinators</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowFilters(false)}
                     />
                   </div>
-                  <div className={styles.popupBody}>
-                    <div className={styles.inputBox}>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
                       <label>Search (Name/Email)</label>
                       <input
                         placeholder="e.g. Abhay"
@@ -275,7 +271,7 @@ const Agents = () => {
                         }
                       />
                     </div>
-                    <div className={styles.inputBox}>
+                    <div className={commonStyles.inputBox}>
                       <label>Phone Number</label>
                       <input
                         placeholder="e.g. 9595xxxxxx"
@@ -289,16 +285,16 @@ const Agents = () => {
                       />
                     </div>
                   </div>
-                  <div className={styles.popupFooter}>
+                  <div className={commonStyles.popupFooter}>
                     <button
                       onClick={handleResetFilters}
-                      className={styles.resetBtn}
+                      className={commonStyles.resetBtn}
                     >
                       Reset
                     </button>
                     <button
                       onClick={handleApplyFilters}
-                      className={styles.applyBtn}
+                      className={commonStyles.applyBtn}
                     >
                       Apply
                     </button>
@@ -309,43 +305,38 @@ const Agents = () => {
           </div>
 
           <button
-            className={styles.secondaryBtn}
+            className={commonStyles.secondaryBtn}
             onClick={() => exportToCSV(rawData, "Coordinators", visibleKeys)}
           >
-            <Download size={12} /> Export
+            <Download size={14} /> Export
           </button>
 
           {/* --- Settings Section with Outside Click --- */}
-          <div className={styles.columnManagerContainer}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.secondaryBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
-              <Settings2 size={12} /> Settings
+              <Settings2 size={14} /> Settings
             </button>
             {showColManager && (
               <>
                 <div
-                  style={{
-                    position: "fixed",
-                    inset: 0,
-                    zIndex: 9998,
-                    background: "transparent",
-                  }}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={styles.colDropdown}>
-                  <div className={styles.popupHeader}>
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowColManager(false)}
                     />
                   </div>
-                  <div className={styles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_AGENT_COLUMNS).map((key) => (
-                      <label key={key} className={styles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -368,23 +359,23 @@ const Agents = () => {
         </div>
       </div>
 
-      <div className={styles.card}>
-        <div className={styles.tabs}>
-          {["All", "Active", "Inactive"].map((s) => (
-            <button
-              key={s}
-              className={activeStatus === s ? styles.tabActive : styles.tab}
-              onClick={() => {
-                setActiveStatus(s);
-                setPage(1);
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              setPage(1);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
 
-        <div className={styles.responsiveTable}>
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
           <Table
             columns={columns}
             data={rawData}

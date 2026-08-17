@@ -20,8 +20,8 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
     queryFn: () => fetchPackages({ limit: 100 }),
   });
 
-  const servicesList = Array.isArray(servicesData) ? servicesData : (servicesData?.data || []);
-  const packagesList = Array.isArray(packagesData) ? packagesData : (packagesData?.data || []);
+  const servicesList = (Array.isArray(servicesData) ? servicesData : (servicesData?.data || [])).filter(s => s.isActive !== false);
+  const packagesList = (Array.isArray(packagesData) ? packagesData : (packagesData?.data || [])).filter(p => p.isActive !== false);
 
   const formatDateForInput = (dateString) => {
     if (!dateString) return "";
@@ -86,6 +86,12 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
       parsedValue = value === "" ? "" : Number(value);
     } else if (value === "true" || value === "false") {
       parsedValue = value === "true";
+    }
+
+    if (name === "discount" && formData.discountType === "PERCENTAGE" && parsedValue > 100) return;
+    if (name === "discountType" && value === "PERCENTAGE" && formData.discount > 100) {
+      setFormData((prev) => ({ ...prev, discountType: value, discount: 100 }));
+      return;
     }
 
     setFormData((prev) => {

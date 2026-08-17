@@ -9,7 +9,7 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
-    name: "garunx",
+    name: editData?.name || "",
     question: editData?.question || "",
     answer: editData?.answer || "",
     faqType: editData?.faqType || "User",
@@ -50,10 +50,11 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     const orderNum = Number(formData.displayOrder);
     if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
     
+    const currentFaqType = formData.faqType || "User";
     const isDuplicate = existingData?.some(
-      (item) => item.displayOrder === orderNum && item._id !== editData?._id
+      (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && item._id !== editData?._id
     );
-    if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another FAQ.`);
+    if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another ${currentFaqType} FAQ.`);
     
     const payload = {
       ...formData,
@@ -81,6 +82,8 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
               >
                 <option value="User">User</option>
                 <option value="Coordinator">Coordinator</option>
+                <option value="User_Query">User Query</option>
+                <option value="Coordinator_Query">Coordinator Query</option>
               </select>
             </div>
             <div className={styles.field} style={{ flex: 1 }}>
@@ -99,8 +102,20 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           </div>
 
           {/* Row 2 */}
-          <div style={{ display: "flex", gap: "15px", flexDirection: "column" }}>
-            <div className={styles.field} style={{ width: "100%" }}>
+          <div style={{ display: "flex", gap: "15px" }}>
+            <div className={styles.field} style={{ flex: 1 }}>
+              <label>
+                <Tag size={14} /> NAME *
+              </label>
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                required
+              />
+            </div>
+            <div className={styles.field} style={{ flex: 1 }}>
               <label>
                 <HelpCircle size={14} /> QUESTION *
               </label>

@@ -27,6 +27,7 @@ import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import CouponForm from "./CouponForm";
 import styles from "./coupon.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
@@ -66,6 +67,7 @@ const ManageCoupon = () => {
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
+  const [secondaryEditValue, setSecondaryEditValue] = useState("");
   const [tempSelections, setTempSelections] = useState([]);
 
   const [visibleKeys, setVisibleKeys] = useState([
@@ -106,8 +108,8 @@ const ManageCoupon = () => {
     queryFn: () => fetchPackages({ limit: 100 }),
   });
 
-  const servicesList = Array.isArray(servicesData) ? servicesData : (servicesData?.data || []);
-  const packagesList = Array.isArray(packagesData) ? packagesData : (packagesData?.data || []);
+  const servicesList = (Array.isArray(servicesData) ? servicesData : (servicesData?.data || [])).filter(s => s.isActive !== false);
+  const packagesList = (Array.isArray(packagesData) ? packagesData : (packagesData?.data || [])).filter(p => p.isActive !== false);
 
   const coupons = useMemo(() => {
     const list = Array.isArray(data) ? data : (data?.data || []);
@@ -170,10 +172,24 @@ const ManageCoupon = () => {
       if (editValue === "PACKAGE" && tempSelections.length === 0) return toast.error("Please select at least one package");
     }
 
+    if (key === 'discount' && selectedCoupon.discountType === 'PERCENTAGE' && Number(editValue) > 100) {
+      return toast.error("Percentage discount cannot be greater than 100");
+    }
+
     const payload = {
       ...selectedCoupon,
-      [key]: key === 'discount' ? Number(editValue) : editValue
+      [key]: (key === 'discount' || key === 'usageLimit') ? Number(editValue) : editValue
     };
+    
+    if (key === "discountType") {
+      if (!secondaryEditValue || Number(secondaryEditValue) < 0) {
+        return toast.error(`Please provide a valid ${editValue === 'PERCENTAGE' ? 'percentage' : 'fixed'} value`);
+      }
+      if (editValue === 'PERCENTAGE' && Number(secondaryEditValue) > 100) {
+        return toast.error("Percentage discount cannot be greater than 100");
+      }
+      payload.discount = Number(secondaryEditValue);
+    }
     
     if (key === 'name') {
       payload.couponCode = editValue.toUpperCase().replace(/\s+/g, '');
@@ -237,7 +253,7 @@ const ManageCoupon = () => {
       } else if (key === "name") {
         config.render = (row) => (
           <span
-            className={styles.tierNameLink}
+            className={commonStyles.clickableName}
             onClick={() => handleEdit(row)}
           >
             {row.name}
@@ -277,7 +293,7 @@ const ManageCoupon = () => {
         );
       } else if (key === "validTill" || key === "createdAt") {
         config.render = (row) => (
-          <span className={styles.idText}>
+          <span className={commonStyles.cellText}>
             {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
           </span>
         );
@@ -290,16 +306,16 @@ const ManageCoupon = () => {
       header: "Actions",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionBtns}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.editBtn}
+            className={commonStyles.editBtn}
             onClick={() => handleEdit(row)}
             title="Edit"
           >
             <Pencil size={16} />
           </button>
           <button
-            className={styles.deleteBtn}
+            className={commonStyles.deleteBtn}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
@@ -375,6 +391,9 @@ const ManageCoupon = () => {
                 { label: "Coupon Name", key: "name", value: selectedCoupon.name },
                 { label: "Coupon Code", key: "couponCode", value: selectedCoupon.couponCode },
                 { label: "Discount", key: "discount", value: selectedCoupon.discount },
+                { label: "Usage Limit", key: "usageLimit", value: selectedCoupon.usageLimit },
+                { label: "Valid From", key: "validFrom", value: selectedCoupon.validFrom ? new Date(selectedCoupon.validFrom).toLocaleDateString("en-GB") : "N/A" },
+                { label: "Valid Till", key: "validTill", value: selectedCoupon.validTill ? new Date(selectedCoupon.validTill).toLocaleDateString("en-GB") : "N/A" },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
                   <div className={locationStyles.inlineRowWrapper}>
@@ -384,9 +403,12 @@ const ManageCoupon = () => {
                         <div className={locationStyles.editInputGroup}>
                           <input
                             className={locationStyles.inlineInput}
-                            type={field.key === 'discount' ? 'number' : 'text'}
+                            type={(field.key === 'discount' || field.key === 'usageLimit') ? 'number' : (field.key === 'validFrom' || field.key === 'validTill') ? 'date' : 'text'}
                             value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
+                            onChange={(e) => {
+                              if (field.key === "discount" && selectedCoupon.discountType === "PERCENTAGE" && Number(e.target.value) > 100) return;
+                              setEditValue(e.target.value);
+                            }}
                             autoFocus
                             onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
                           />
@@ -398,7 +420,10 @@ const ManageCoupon = () => {
                           <X
                             size={16}
                             className={locationStyles.cancelIcon}
-                            onClick={() => setEditingField(null)}
+                            onClick={() => {
+                              setEditingField(null);
+                              setSecondaryEditValue("");
+                            }}
                           />
                         </div>
                       ) : (
@@ -412,7 +437,11 @@ const ManageCoupon = () => {
                               className={locationStyles.editIconSmall}
                               onClick={() => {
                                 setEditingField(field.key);
-                                setEditValue(selectedCoupon[field.key]);
+                                if (field.key === "validFrom" || field.key === "validTill") {
+                                  setEditValue(selectedCoupon[field.key] ? new Date(selectedCoupon[field.key]).toISOString().split('T')[0] : "");
+                                } else {
+                                  setEditValue(selectedCoupon[field.key]);
+                                }
                               }}
                             />
                           )}
@@ -642,10 +671,22 @@ const ManageCoupon = () => {
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           autoFocus
+                          style={{ width: "130px" }}
                         >
                           <option value="PERCENTAGE">Percentage</option>
                           <option value="FIXED">Fixed Amount</option>
                         </select>
+                        <input
+                          type="number"
+                          placeholder={editValue === "PERCENTAGE" ? "New % Value" : "New ₹ Value"}
+                          value={secondaryEditValue}
+                          onChange={(e) => {
+                            if (editValue === "PERCENTAGE" && Number(e.target.value) > 100) return;
+                            setSecondaryEditValue(e.target.value);
+                          }}
+                          className={locationStyles.inlineInput}
+                          style={{ width: "120px" }}
+                        />
                         <Check
                           size={16}
                           className={locationStyles.saveIcon}
@@ -654,7 +695,10 @@ const ManageCoupon = () => {
                         <X
                           size={16}
                           className={locationStyles.cancelIcon}
-                          onClick={() => setEditingField(null)}
+                          onClick={() => {
+                            setEditingField(null);
+                            setSecondaryEditValue("");
+                          }}
                         />
                       </div>
                     ) : (
@@ -666,6 +710,7 @@ const ManageCoupon = () => {
                           onClick={() => {
                             setEditingField("discountType");
                             setEditValue(selectedCoupon.discountType);
+                            setSecondaryEditValue(selectedCoupon.discount);
                           }}
                         />
                       </div>
@@ -675,14 +720,7 @@ const ManageCoupon = () => {
               </div>
 
 
-              <div className={locationStyles.detailRow}>
-                <div className={locationStyles.inlineRowWrapper}>
-                  <label className={locationStyles.fieldLabel}>Valid Till</label>
-                  <div className={locationStyles.fieldValueWrapper}>
-                    <span className={locationStyles.fieldValue}>{new Date(selectedCoupon.validTill).toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
+
               
             </div>
           </div>
@@ -707,53 +745,53 @@ const ManageCoupon = () => {
   }
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Coupons..." />}
 
-      <div className={styles.tableHeaderSection}>
-        <h2 className={styles.tableTitle}>Coupons & Offers</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Coupons & Offers</h1>
 
-        <div className={styles.rightActions}>
-          <div className={styles.searchContainer}>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
-              placeholder="Search coupons..."
-              className={styles.searchInput}
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
             />
           </div>
 
-          <button className={styles.ghostBtn} onClick={handleExport}>
-            <Download size={16} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
           </button>
 
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.ghostBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
-              <Settings2 size={16} /> Settings
+              <Settings2 size={14} /> Settings
             </button>
 
             {showColManager && (
               <>
                 <div
-                  className={styles.invisibleOverlay}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={styles.colDropdown}>
-                  <div className={styles.dropdownHeader}>
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowColManager(false)}
                     />
                   </div>
-                  <div className={styles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={styles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -775,22 +813,22 @@ const ManageCoupon = () => {
           </div>
 
           <button
-            className={styles.primaryBtn}
+            className={commonStyles.primaryBtn}
             onClick={() => {
               setSelectedCoupon(null);
               setIsModalOpen(true);
             }}
           >
-            <Plus size={12} /> Add Coupon
+            <Plus size={16} /> Add Coupon
           </button>
         </div>
       </div>
 
-      <div className={usersStyles.tabs}>
+      <div className={commonStyles.tabs}>
         {["All", "Active", "Inactive"].map((s) => (
           <button
             key={s}
-            className={activeStatusFilter === s ? usersStyles.tabActive : usersStyles.tab}
+            className={activeStatusFilter === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
               setActiveStatusFilter(s);
               setCurrentPage(1);
@@ -801,19 +839,21 @@ const ManageCoupon = () => {
         ))}
       </div>
 
-      <div className={styles.tableCard}>
-        <Table
-          columns={dynamicColumns}
-          data={coupons}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
+          <Table
+            columns={dynamicColumns}
+            data={coupons}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
+          />
+        </div>
       </div>
 
       <Modal

@@ -30,6 +30,7 @@ import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import AddLocation from "./Location";
 import styles from "./locationList.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 
 const getRowId = (r) => {
   if (!r) return null;
@@ -314,7 +315,7 @@ const LocationList = () => {
         };
       } else if (key === "_id") {
         config.render = (row) => (
-          <span className={styles.idText}>
+          <span className={commonStyles.cellText}>
             {(row.id || row._id?.$oid || row._id || "").toString().slice(-5).toUpperCase()}
           </span>
         );
@@ -350,9 +351,9 @@ const LocationList = () => {
     cols.push({
       header: "Actions",
       render: (row) => (
-        <div className={usersStyles.actionGroup} style={{ gap: "5px" }}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.deleteActionBtn}
+            className={commonStyles.deleteBtn}
             title={row.status !== false ? "Deactivate" : "Activate"}
             onClick={(e) => {
               e.preventDefault();
@@ -362,11 +363,11 @@ const LocationList = () => {
             disabled={isCheckingDiagnosis && locationToDeactivate && getRowId(locationToDeactivate) === getRowId(row)}
           >
             {isCheckingDiagnosis && locationToDeactivate && getRowId(locationToDeactivate) === getRowId(row) ? (
-              <Loader2 size={18} className="gx-spin" color="#ee5d50" />
+              <Loader2 size={16} className="gx-spin" color="#ee5d50" />
             ) : row.status !== false && row.isActive !== false ? (
-              <Trash2 size={18} color="#ee5d50" />
+              <Trash2 size={16} />
             ) : (
-              <UserCheck size={18} color="#1089CB" />
+              <UserCheck size={16} color="#1089CB" />
             )}
           </button>
         </div>
@@ -377,23 +378,22 @@ const LocationList = () => {
   }, [visibleKeys, navigate, deleteMutation, statusMutation]); // 👈 visibleKeys yahan hona MUST hai
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Users..." />}
 
-      <div className={styles.tableCard}>
-        <div className={styles.tableHeaderSection}>
-          <h2 className={styles.tableTitle}>Location</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Location</h1>
 
-          <div className={styles.rightActions}>
-            {/* Search Bar grouped with buttons */}
-            <div className={styles.searchContainer}>
-              {/* <Search size={18} color="#707eae" /> */}
-              <input
-                type="text"
-                placeholder="Quick Search..."
-                className={styles.searchInput}
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
+        <div className={commonStyles.actions}>
+          {/* Search Bar grouped with buttons */}
+          <div className={commonStyles.searchContainer}>
+            {/* <Search size={18} color="#707eae" /> */}
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
@@ -403,162 +403,148 @@ const LocationList = () => {
               />
             </div>
 
-            {/* 2. Filter Section with Outside Click */}
-            <div className={styles.relative}>
-              <button
-                className={styles.ghostBtn}
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                <Filter size={16} /> Filter
-                {(appliedFilters.cityFilter ||
-                  appliedFilters.pincodeFilter ||
-                  appliedFilters.searchTerm) && (
-                    <span className={styles.activeFilterDot}></span>
-                  )}
-              </button>
-
-              {showFilters && (
-                <>
-                  {/* Invisible Overlay for Outside Click */}
-                  <div
-                    className={styles.invisibleOverlay}
-                    onClick={() => setShowFilters(false)}
-                  />
-                  <div className={styles.filterPopup}>
-                    <div className={styles.popupHeader}>
-                      <span>Advanced Filters</span>
-                      <X
-                        size={14}
-                        onClick={() => setShowFilters(false)}
-                        className={styles.cursorPointer}
-                      />
-                    </div>
-                    <div className={styles.popupBody}>
-                      <div className={styles.inputBox}>
-                        <label>City</label>
-                        <input
-                          placeholder="Filter by city"
-                          value={tempFilters.cityFilter}
-                          onChange={(e) =>
-                            setTempFilters({
-                              ...tempFilters,
-                              cityFilter: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                      <div className={styles.inputBox}>
-                        <label>Pincode</label>
-                        <input
-                          placeholder="Filter by pincode"
-                          value={tempFilters.pincodeFilter}
-                          onChange={(e) =>
-                            setTempFilters({
-                              ...tempFilters,
-                              pincodeFilter: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div className={styles.popupFooter}>
-                      <button
-                        className={styles.resetBtn}
-                        onClick={handleResetFilters}
-                      >
-                        Reset
-                      </button>
-                      <button
-                        className={styles.applyBtn}
-                        onClick={handleApplyFilters}
-                      >
-                        Apply
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* 3. Export Button */}
-            <button className={styles.ghostBtn} onClick={handleExport}>
-              <Download size={12} /> Export
-            </button>
-
-            {/* 4. Column Manager with Outside Click */}
-            <div className={styles.columnManagerWrapper}>
-              <button
-                className={styles.ghostBtn}
-                onClick={() => setShowColManager(!showColManager)}
-              >
-                <Settings2 size={12} /> Settings
-              </button>
-
-              {showColManager && (
-                <>
-                  {/* Invisible Overlay for Outside Click */}
-                  <div
-                    className={styles.invisibleOverlay}
-                    onClick={() => setShowColManager(false)}
-                  />
-                  <div className={styles.colDropdown}>
-                    <div className={styles.dropdownHeader}>
-                      <span>Manage Columns</span>
-                      <X
-                        size={12}
-                        className={styles.closeIcon}
-                        onClick={() => setShowColManager(false)}
-                      />
-                    </div>
-                    <div className={styles.optionsList}>
-                      {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                        <label key={key} className={styles.colOption}>
-                          <input
-                            type="checkbox"
-                            checked={visibleKeys.includes(key)}
-                            onChange={() =>
-                              setVisibleKeys((prev) =>
-                                prev.includes(key)
-                                  ? prev.filter((k) => k !== key)
-                                  : [...prev, key],
-                              )
-                            }
-                          />
-                          {MASTER_COLUMN_CONFIGS[key].header}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* 5. Add New Location Button */}
+            {/* Filter Button Component */}
+          <div className={commonStyles.relative}>
             <button
-              className={styles.primaryBtn}
-              onClick={() => setIsModalOpen(true)}
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowFilters(!showFilters)}
             >
-              <Plus size={12} /> Add Location
+              <Filter size={16} /> Filter
+              {(appliedFilters.status ||
+                appliedFilters.searchTerm) && (
+                  <span className={styles.activeFilterDot}></span>
+                )}
             </button>
+
+            {showFilters && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowFilters(false)}
+                />
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
+                    <X
+                      size={14}
+                      onClick={() => setShowFilters(false)}
+                      className={commonStyles.cursorPointer}
+                    />
+                  </div>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label>Status</label>
+                      <input
+                        placeholder="e.g. ACTIVE, INACTIVE"
+                        value={tempFilters.status}
+                        onChange={(e) =>
+                          setTempFilters({
+                            ...tempFilters,
+                            status: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button
+                      className={commonStyles.resetBtn}
+                      onClick={handleResetFilters}
+                    >
+                      Reset
+                    </button>
+                    <button
+                      className={commonStyles.applyBtn}
+                      onClick={handleApplyFilters}
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-        </div>
 
-        <div className={usersStyles.tabs}>
-          {["All", "Active", "Inactive"].map((s) => (
+          {/* 3. Export Button */}
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
+          </button>
+
+          {/* 4. Column Manager with Outside Click */}
+          <div className={commonStyles.relative}>
             <button
-              key={s}
-              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
-              onClick={() => {
-                setActiveStatus(s);
-                setCurrentPage(1);
-              }}
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
             >
-              {s}
+              <Settings2 size={14} /> Settings
             </button>
-          ))}
-        </div>
 
-        <div className={styles.globalTableContainer}>
+            {showColManager && (
+              <>
+                {/* Invisible Overlay for Outside Click */}
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key],
+                            )
+                          }
+                        />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 5. Add New Location Button */}
+          <button
+            className={commonStyles.primaryBtn}
+            onClick={() => setIsModalOpen(true)}
+          >
+            <Plus size={16} /> Add Location
+          </button>
+        </div>
+      </div>
+
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              setCurrentPage(1);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
           <Table
             columns={dynamicColumns}
             data={locations}

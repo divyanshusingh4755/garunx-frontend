@@ -1,0 +1,443 @@
+import React, { useState, useMemo, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Pencil, Search, Download, Settings2, X, Trash2, UserCheck, ArrowLeft, Check } from "lucide-react";
+import { fetchAllTaxes, toggleTaxStatus, updateTax } from "../../services/taxServices";
+import Table from "../../components/UI/Table/Table";
+import Modal from "../../components/UI/Modal/Modal";
+import Loader from "../../components/UI/Loader/Loader";
+import TaxForm from "./TaxForm";
+import commonStyles from "../../styles/manageLayout.module.css";
+import usersStyles from "../Users/users.module.css";
+import detailStyles from "../Location/City/addCity.module.css";
+import { toast } from "react-hot-toast";
+import { exportToCSV } from "../../utils/exportUtils";
+
+const MASTER_COLUMN_CONFIGS = {
+  name: { header: "Tax Name", key: "name", sortable: true },
+  code: { header: "Code", key: "code", sortable: true },
+  treatment: { header: "Treatment", key: "treatment", sortable: true },
+  totalRate: { header: "Rate (%)", key: "totalRate", sortable: true },
+  description: { header: "Description", key: "description", sortable: false },
+  isActive: { header: "Status", key: "isActive", sortable: false },
+};
+
+const TaxManagement = () => {
+  const queryClient = useQueryClient();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedTax, setSelectedTax] = useState(null);
+  const [showColManager, setShowColManager] = useState(false);
+
+  // Search & Filter
+  const [view, setView] = useState("list"); // "list" or "detail"
+  const [quickSearch, setQuickSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [activeStatus, setActiveStatus] = useState("All");
+  const [sortConfig, setSortConfig] = useState({ key: "name", direction: "asc" });
+  
+  // Inline edit states for Detail view
+  const [editingField, setEditingField] = useState(null);
+  const [editValue, setEditValue] = useState("");
+
+  const [visibleKeys, setVisibleKeys] = useState([
+    "name",
+    "code",
+    "treatment",
+    "totalRate",
+    "description",
+    "isActive",
+  ]);
+
+  // Debounce Search Logic
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      setAppliedSearch(quickSearch);
+    }, 800);
+    return () => clearTimeout(delayDebounceFn);
+  }, [quickSearch]);
+
+  const { data: taxesData, isLoading } = useQuery({
+    queryKey: ["taxes"],
+    queryFn: () => fetchAllTaxes(),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: toggleTaxStatus,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["taxes"] });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (payload) => updateTax(selectedTax._id, payload),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["taxes"] });
+      setSelectedTax(data?.data || data || selectedTax);
+      setEditingField(null);
+    },
+  });
+
+  const taxes = useMemo(() => {
+    let list = Array.isArray(taxesData) ? taxesData : (taxesData?.data || []);
+
+    if (activeStatus === "Active") {
+      list = list.filter((tax) => tax.isActive !== false);
+    } else if (activeStatus === "Inactive") {
+      list = list.filter((tax) => tax.isActive === false);
+    }
+
+    if (appliedSearch) {
+      const searchLower = appliedSearch.toLowerCase();
+      list = list.filter(
+        (tax) =>
+          tax.name?.toLowerCase().includes(searchLower) ||
+          tax.code?.toLowerCase().includes(searchLower) ||
+          tax.treatment?.toLowerCase().includes(searchLower)
+      );
+    }
+
+    return list.sort((a, b) => {
+      const key = sortConfig.key;
+      const valA = a[key] !== undefined ? a[key] : "";
+      const valB = b[key] !== undefined ? b[key] : "";
+      if (valA < valB) return sortConfig.direction === "asc" ? -1 : 1;
+      if (valA > valB) return sortConfig.direction === "asc" ? 1 : -1;
+      return 0;
+    });
+  }, [taxesData, appliedSearch, sortConfig, activeStatus]);
+
+  const handleEdit = (tax) => {
+    setSelectedTax(tax);
+    setView("detail");
+  };
+
+  const handleBackToList = () => {
+    setView("list");
+    setSelectedTax(null);
+    setEditingField(null);
+  };
+
+  const handleCreate = () => {
+    setSelectedTax(null);
+    setIsModalOpen(true);
+  };
+
+  const handleInlineUpdate = (key) => {
+    const valueToUse = key === "totalRate" ? (editValue === "" ? 0 : Number(editValue)) : editValue;
+    
+    if (key !== "description" && String(editValue).trim() === "") {
+      return toast.error("Value cannot be empty");
+    }
+
+    const payload = {
+      ...selectedTax,
+      [key]: valueToUse,
+    };
+    updateMutation.mutate(payload);
+  };
+
+  const handleExport = () => {
+    exportToCSV(taxes, "Taxes_Report", visibleKeys);
+  };
+
+  const dynamicColumns = useMemo(() => {
+    const cols = [];
+
+    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
+      const config = { ...MASTER_COLUMN_CONFIGS[key] };
+      if (!config.key) return;
+
+      if (key === "name") {
+        config.render = (row) => (
+          <span
+            className={detailStyles.locationNameLink}
+            onClick={() => handleEdit(row)}
+          >
+            {row.name}
+          </span>
+        );
+      } else if (key === "isActive") {
+        config.render = (row) => (
+          <span className={row.isActive !== false ? usersStyles.statusActive : usersStyles.statusInactive}>
+            {row.isActive !== false ? "Active" : "Inactive"}
+          </span>
+        );
+      } else if (key === "totalRate") {
+        config.render = (row) => `${row.totalRate}%`;
+      } else if (key === "description") {
+        config.render = (row) => (
+          <span
+            title={row.description}
+            style={{
+              display: "inline-block",
+              maxWidth: "250px",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              verticalAlign: "middle"
+            }}
+          >
+            {row.description || "—"}
+          </span>
+        );
+      }
+
+      cols.push(config);
+    });
+
+    cols.push({
+      header: "Actions",
+      key: "actions",
+      render: (row) => (
+        <div className={commonStyles.actionBtns}>
+          <button
+            className={commonStyles.editBtn}
+            onClick={() => handleEdit(row)}
+            title="Edit"
+          >
+            <Pencil size={16} />
+          </button>
+          <button
+            className={commonStyles.deleteBtn}
+            title={row.isActive !== false ? "Deactivate" : "Activate"}
+            onClick={() => {
+              const currentStatus = row.isActive !== false;
+              if (window.confirm(`Are you sure you want to ${currentStatus ? 'deactivate' : 'activate'} this tax profile?`)) {
+                toggleMutation.mutate({ id: row._id, isActive: !currentStatus });
+              }
+            }}
+            disabled={toggleMutation.isPending}
+          >
+            {row.isActive !== false ? (
+              <Trash2 size={16} />
+            ) : (
+              <UserCheck size={16} color="#1089CB" />
+            )}
+          </button>
+        </div>
+      ),
+      width: "120px",
+    });
+
+    return cols;
+  }, [visibleKeys, toggleMutation]);
+
+  if (view === "detail" && selectedTax) {
+    return (
+      <div className={detailStyles.container} style={{ background: '#fff', padding: '24px', minHeight: '100vh' }}>
+        <div className={detailStyles.tableHeaderSection}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <button className={detailStyles.ghostBtn} onClick={handleBackToList} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+              <ArrowLeft size={18} />
+            </button>
+            <h2 className={detailStyles.tableTitle} style={{ fontSize: '20px', fontWeight: '700', color: '#1b2559', margin: 0 }}>Tax Details</h2>
+          </div>
+        </div>
+
+        <div className={detailStyles.tabNav}>
+          <span className={detailStyles.activeTab}>Details Overview</span>
+        </div>
+
+        <div className={detailStyles.detailViewContainer}>
+          {[
+            { label: "Tax Name", key: "name", value: selectedTax.name },
+            { label: "Tax Code", key: "code", value: selectedTax.code },
+            { label: "Treatment", key: "treatment", value: selectedTax.treatment },
+            { label: "Total Rate (%)", key: "totalRate", value: selectedTax.totalRate },
+            { label: "Description", key: "description", value: selectedTax.description },
+          ].map((field) => (
+            <div key={field.key} className={detailStyles.detailRow}>
+              <div className={detailStyles.inlineRowWrapper}>
+                <label className={detailStyles.fieldLabel}>{field.label}</label>
+                <div className={detailStyles.fieldValueWrapper} style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                  {editingField === field.key ? (
+                    <div className={detailStyles.editInputGroup} style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
+                      {field.key === "treatment" ? (
+                        <select
+                          className={detailStyles.inlineSelect}
+                          value={editValue}
+                          onChange={(e) => setEditValue(e.target.value)}
+                          autoFocus
+                          style={{ padding: '8px', border: '1px solid #e0e5f2', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2b3674', backgroundColor: '#fff' }}
+                        >
+                          <option value="TAXABLE">TAXABLE</option>
+                          <option value="EXEMPT">EXEMPT</option>
+                          <option value="NIL_RATED">NIL RATED</option>
+                          <option value="NON_GST">NON GST</option>
+                        </select>
+                      ) : field.key === "description" ? (
+                        <textarea
+                          className={detailStyles.inlineInput}
+                          style={{ height: "80px", resize: "none", width: '100%', maxWidth: '400px', padding: '8px', border: '1px solid #e0e5f2', borderRadius: '8px', outline: 'none' }}
+                          value={editValue}
+                          onChange={(e) => setEditValue(e.target.value)}
+                          autoFocus
+                        />
+                      ) : (
+                        <input
+                          className={detailStyles.inlineInput}
+                          type={field.key === "totalRate" ? "number" : "text"}
+                          value={editValue}
+                          onChange={(e) => {
+                            let val = e.target.value;
+                            if (field.key === "code") {
+                              val = val.toUpperCase().replace(/\s+/g, "_");
+                            }
+                            setEditValue(val);
+                          }}
+                          autoFocus
+                          style={{ padding: '8px', border: '1px solid #e0e5f2', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2b3674' }}
+                        />
+                      )}
+                      <Check
+                        size={22}
+                        className={detailStyles.saveIcon}
+                        style={{ color: '#05cd99', cursor: 'pointer' }}
+                        onClick={() => handleInlineUpdate(field.key)}
+                      />
+                      <X
+                        size={22}
+                        className={detailStyles.cancelIcon}
+                        style={{ color: '#ee5d50', cursor: 'pointer' }}
+                        onClick={() => setEditingField(null)}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <span className={detailStyles.fieldValue} style={{ fontSize: '14px', color: '#2b3674' }}>
+                        {field.key === "totalRate" ? `${field.value}%` : (field.value || "—")}
+                      </span>
+                      <Pencil
+                        size={22}
+                        className={detailStyles.editIcon}
+                        style={{ color: '#a3aed0', cursor: 'pointer', marginLeft: 'auto' }}
+                        onClick={() => {
+                          setEditingField(field.key);
+                          setEditValue(field.value || "");
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={commonStyles.pageContainer}>
+      {isLoading && <Loader fullPage={true} text="Loading taxes..." />}
+
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Tax Management</h1>
+
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+            />
+          </div>
+
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
+          </button>
+
+          <div className={commonStyles.relative}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
+            >
+              <Settings2 size={14} /> Settings
+            </button>
+
+            {showColManager && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key]
+                            )
+                          }
+                        />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button className={commonStyles.primaryBtn} onClick={handleCreate}>
+            <Plus size={16} /> Add Tax Profile
+          </button>
+        </div>
+      </div>
+
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
+          <Table
+            columns={dynamicColumns}
+            data={taxes}
+            loading={isLoading}
+            onSort={(key, direction) => setSortConfig({ key, direction })}
+            sortConfig={sortConfig}
+          />
+        </div>
+      </div>
+
+      <Modal
+        isOpen={isModalOpen}
+        title={selectedTax ? "Edit Tax Profile" : "Add Tax Profile"}
+        onClose={() => setIsModalOpen(false)}
+      >
+        <TaxForm
+          editData={selectedTax}
+          onClose={() => setIsModalOpen(false)}
+        />
+      </Modal>
+    </div>
+  );
+};
+
+export default TaxManagement;

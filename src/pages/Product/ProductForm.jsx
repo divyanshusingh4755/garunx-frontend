@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { uploadLocationImage } from "../../services/locationServices";
 import { createComponent, updateComponent, createComponentItem } from "../../services/productServices";
 import { fetchCategories } from "../../services/categoryServices";
+import { fetchItems } from "../../services/itemServices";
 import styles from "./productForm.module.css";
 import { toast } from "react-hot-toast";
 import RichTextEditor from "../../components/UI/RichTextEditor";
@@ -28,19 +29,38 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
     isRemovable: editData?.isRemovable !== undefined ? editData.isRemovable : true,
     isBundled: editData?.isBundled !== undefined ? editData.isBundled : false,
     isActive: editData?.isActive !== undefined ? editData.isActive : true,
+    items: editData?.items || [],
   });
 
   // --- 📡 FETCH CATEGORIES ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["productCategories"],
-    queryFn: () => fetchCategories({ type: "product", isActive: true }),
+    queryFn: () => fetchCategories({ isActive: true }),
+  });
+
+  // --- 📡 FETCH ITEMS ---
+  const { data: itemsRes } = useQuery({
+    queryKey: ["componentItems"],
+    queryFn: () => fetchItems(),
   });
 
   const categoriesList = useMemo(() => {
     if (!categoriesRes) return [];
     if (Array.isArray(categoriesRes)) return categoriesRes;
-    return categoriesRes.categories || categoriesRes.data || [];
+    if (Array.isArray(categoriesRes?.data?.data)) return categoriesRes.data.data;
+    if (Array.isArray(categoriesRes?.data?.categories)) return categoriesRes.data.categories;
+    if (Array.isArray(categoriesRes?.categories)) return categoriesRes.categories;
+    if (Array.isArray(categoriesRes?.data)) return categoriesRes.data;
+    return [];
   }, [categoriesRes]);
+
+  const itemsList = useMemo(() => {
+    if (!itemsRes) return [];
+    if (Array.isArray(itemsRes)) return itemsRes;
+    if (Array.isArray(itemsRes?.data)) return itemsRes.data;
+    if (Array.isArray(itemsRes?.data?.data)) return itemsRes.data.data;
+    return [];
+  }, [itemsRes]);
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
@@ -77,6 +97,10 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
         isActive: formData.isActive,
         imageUrl: imageUrl,
       };
+
+      if (formData.isBundled) {
+        payload.items = formData.items;
+      }
 
       let finalComponentId = editData?._id?.$oid || editData?._id;
 
@@ -171,6 +195,40 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
                 </label>
               </div>
             </div>
+
+            {formData.isBundled && (
+              <div className="gx-input-group" style={{ marginTop: '20px' }}>
+                <label className="gx-label">BUNDLED ITEMS</label>
+                <div style={{ 
+                  display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '150px', 
+                  overflowY: 'auto', padding: '10px', border: '1px solid #ddd', borderRadius: '8px',
+                  background: '#fcfcfc'
+                }}>
+                  {itemsList.length === 0 ? (
+                    <span style={{ fontSize: '13px', color: '#888' }}>No items available</span>
+                  ) : itemsList.map(item => {
+                    const isChecked = (formData.items || []).includes(item._id);
+                    return (
+                      <label key={item._id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '14px', color: '#333', padding: '4px 0' }}>
+                        <input 
+                          type="checkbox" 
+                          checked={isChecked} 
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setFormData({ ...formData, items: [...(formData.items || []), item._id] });
+                            } else {
+                              setFormData({ ...formData, items: (formData.items || []).filter(id => id !== item._id) });
+                            }
+                          }}
+                          style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                        />
+                        <span>{item.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
           
           {/* Right: Media */}

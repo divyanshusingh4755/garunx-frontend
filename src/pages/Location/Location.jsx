@@ -78,7 +78,7 @@ const AddLocation = ({ onClose }) => {
     const finalPayload = {
       ...formData,
       name: formData.name.trim() || "",
-      pincode: Number(formData.pincode),
+      pincode: formData.pincode,
       image: imageUrl,
     };
 

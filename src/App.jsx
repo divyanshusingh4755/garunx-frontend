@@ -42,6 +42,7 @@ import ManagePolicy from "./pages/Policy/ManagePolicy";
 import ManageBanner from "./pages/Banner/ManageBanner";
 import ManageCoupon from "./pages/Coupon/ManageCoupon";
 import ManageFAQ from "./pages/FAQ/ManageFAQ";
+import TaxManagement from "./pages/TaxManagement/TaxManagement";
 
 function App() {
   const { token, role } = useAuth();
@@ -118,6 +119,7 @@ function App() {
           <Route path="/banner" element={<ManageBanner />} />
           <Route path="/coupons" element={<ManageCoupon />} />
           <Route path="/faq" element={<ManageFAQ />} />
+          <Route path="/tax-management" element={<TaxManagement />} />
         </Route>
 
         {/* Global Redirect */}

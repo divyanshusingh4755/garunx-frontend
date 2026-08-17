@@ -30,6 +30,7 @@ import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import BannerForm from "./BannerForm";
 import styles from "./banner.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
@@ -54,10 +55,27 @@ const ManageBanner = () => {
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [quickSearch, setQuickSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+
+  const [tempFilters, setTempFilters] = useState({ placement: "", format: "" });
+  const [appliedFilters, setAppliedFilters] = useState({ placement: "", format: "" });
+
+  const handleApplyFilters = () => {
+    setAppliedFilters(tempFilters);
+    setShowFilters(false);
+    setCurrentPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setTempFilters({ placement: "", format: "" });
+    setAppliedFilters({ placement: "", format: "" });
+    setShowFilters(false);
+    setCurrentPage(1);
+  };
 
   // Debounce Search Logic
   useEffect(() => {
@@ -90,14 +108,16 @@ const ManageBanner = () => {
 
   // --- Fetch Data ---
   const { data, isLoading } = useQuery({
-    queryKey: ["banners", appliedSearch, sortConfig, activeStatusFilter, currentPage],
+    queryKey: ["banners", appliedSearch, sortConfig, activeStatusFilter, currentPage, appliedFilters],
     queryFn: () => {
       const params = {
         search: appliedSearch || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
         page: currentPage,
-        limit: 10
+        limit: 10,
+        placement: appliedFilters.placement || undefined,
+        format: appliedFilters.format || undefined,
       };
       if (activeStatusFilter === "Active") params.isActive = true;
       if (activeStatusFilter === "Inactive") params.isActive = false;
@@ -228,7 +248,7 @@ const ManageBanner = () => {
         );
       } else if (key === "createdAt") {
         config.render = (row) => (
-          <span className={styles.idText}>
+          <span className={commonStyles.cellText}>
             {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
           </span>
         );
@@ -241,9 +261,9 @@ const ManageBanner = () => {
       header: "Actions",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionBtns}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.editBtn}
+            className={commonStyles.editBtn}
             onClick={() => {
                 setSelectedBanner(row);
                 setIsModalOpen(true);
@@ -253,7 +273,7 @@ const ManageBanner = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={styles.deleteBtn}
+            className={commonStyles.deleteBtn}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
@@ -499,75 +519,103 @@ const ManageBanner = () => {
   }
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Banners..." />}
 
-      <div className={styles.tableHeaderSection}>
-        <h2 className={styles.tableTitle}>Banner Management</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Banners</h1>
 
-        <div className={styles.rightActions}>
-          <div className={styles.searchContainer}>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
-              placeholder="Search banners..."
-              className={styles.searchInput}
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
             />
           </div>
 
-          <button className={styles.ghostBtn} onClick={handleExport}>
-            <Download size={16} /> Export
-          </button>
-
-          <div className={styles.relative}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.ghostBtn}
-              onClick={() => setShowColManager(!showColManager)}
+              className={commonStyles.secondaryBtn}
+              onClick={() => {
+                setTempFilters(appliedFilters);
+                setShowFilters(!showFilters);
+              }}
             >
-              <Settings2 size={16} /> Settings
+              <Filter size={16} /> Filter
+              {(appliedFilters.placement || appliedFilters.format) && (
+                <div className={commonStyles.activeFilterDot} />
+              )}
             </button>
 
-            {showColManager && (
+            {showFilters && (
               <>
                 <div
-                  className={styles.invisibleOverlay}
-                  onClick={() => setShowColManager(false)}
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowFilters(false)}
                 />
-                <div className={styles.colDropdown}>
-                  <div className={styles.dropdownHeader}>
-                    <span>Manage Columns</span>
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
-                      onClick={() => setShowColManager(false)}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowFilters(false)}
                     />
                   </div>
-                  <div className={styles.optionsList}>
-                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={styles.colOption}>
-                        <input
-                          type="checkbox"
-                          checked={visibleKeys.includes(key)}
-                          onChange={() =>
-                            setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key]
-                            )
-                          }
-                        />
-                        {MASTER_COLUMN_CONFIGS[key].header}
-                      </label>
-                    ))}
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label>Placement</label>
+                      <select
+                        value={tempFilters.placement}
+                        onChange={(e) =>
+                          setTempFilters({ ...tempFilters, placement: e.target.value })
+                        }
+                      >
+                        <option value="">All Placements</option>
+                        <option value="HOME_TOP">HOME_TOP</option>
+                        <option value="HOME_MIDDLE">HOME_MIDDLE</option>
+                        <option value="HOME_BOTTOM">HOME_BOTTOM</option>
+                        <option value="CATEGORY">CATEGORY</option>
+                        <option value="PRODUCT">PRODUCT</option>
+                      </select>
+                    </div>
+
+                    <div className={commonStyles.inputBox}>
+                      <label>Format</label>
+                      <select
+                        value={tempFilters.format}
+                        onChange={(e) =>
+                          setTempFilters({ ...tempFilters, format: e.target.value })
+                        }
+                      >
+                        <option value="">All Formats</option>
+                        <option value="CAROUSEL">CAROUSEL</option>
+                        <option value="STATIC">STATIC</option>
+                        <option value="GRID">GRID</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>
+                      Reset
+                    </button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>
+                      Apply
+                    </button>
                   </div>
                 </div>
               </>
             )}
           </div>
 
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={16} /> Export
+          </button>
           <button
-            className={styles.primaryBtn}
+            className={commonStyles.primaryBtn}
             onClick={() => {
               setSelectedBanner(null);
               setIsModalOpen(true);
@@ -578,11 +626,11 @@ const ManageBanner = () => {
         </div>
       </div>
 
-      <div className={usersStyles.tabs}>
+      <div className={commonStyles.tabs}>
         {["All", "Active", "Inactive"].map((s) => (
           <button
             key={s}
-            className={activeStatusFilter === s ? usersStyles.tabActive : usersStyles.tab}
+            className={activeStatusFilter === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
               setActiveStatusFilter(s);
               setCurrentPage(1);
@@ -593,7 +641,8 @@ const ManageBanner = () => {
         ))}
       </div>
 
-      <div className={styles.tableCard}>
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
         <Table
           columns={dynamicColumns}
           data={banners}
@@ -606,6 +655,7 @@ const ManageBanner = () => {
             }))
           }
         />
+        </div>
       </div>
 
       <Modal

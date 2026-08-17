@@ -9,28 +9,18 @@ const handleError = (error, defaultMsg) => {
 
 // 1. Fetch All Users
 export const fetchUsers = async (params) => {
-  try {
-    const response = await axiosInstance.get(USER_ENDPOINTS.GET_ALL_USERS, {
-      params,
-    });
-    return response.data;
-  } catch (error) {
-    // toast.error(handleError(error, "Failed to load users list")); // Removed redundant toast
-    throw error;
-  }
+  const response = await axiosInstance.get(USER_ENDPOINTS.GET_ALL_USERS, {
+    params,
+  });
+  return response.data;
 };
 
 // 2. Get User By ID
 export const getUserById = async (userId) => {
-  try {
-    const response = await axiosInstance.get(
-      `${USER_ENDPOINTS.GET_USER_BY_ID}/${userId}`,
-    );
-    return response.data;
-  } catch (error) {
-    // toast.error(handleError(error, "Could not fetch user details")); // Removed redundant toast
-    throw error;
-  }
+  const response = await axiosInstance.get(
+    `${USER_ENDPOINTS.GET_USER_BY_ID}/${userId}`,
+  );
+  return response.data;
 };
 
 export const deactivateUser = async (id, currentStatus) => {
@@ -77,5 +67,29 @@ export const verifyUserDocuments = async (payload) => {
   // Bina try/catch ke seedha data return karo.
   // Agar request fail hogi, toast.promise khud error throw karega
   // aur React Query ka onError trigger ho jayega.
+  return response.data;
+};
+
+export const verifyCoordinator = async (id, payload) => {
+  const loadingMsg =
+    payload.status === "APPROVED"
+      ? "Approving coordinator..."
+      : "Rejecting coordinator...";
+
+  const response = await toast.promise(
+    axiosInstance.patch(`/auth/coordinators/${id}/approval`, payload),
+    {
+      loading: loadingMsg,
+      success: (res) => res.data?.message || `Coordinator ${payload.status.toLowerCase()} successfully!`,
+      error: (err) => handleError(err, "Coordinator verification failed"),
+    },
+  );
+  return response.data;
+};
+
+export const fetchFamilyTree = async (userId) => {
+  const response = await axiosInstance.get(
+    `/family-tree/users/${userId}/get-family-tree`
+  );
   return response.data;
 };

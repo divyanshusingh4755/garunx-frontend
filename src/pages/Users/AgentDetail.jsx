@@ -3,8 +3,8 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getUserById,
-  deactivateUser,
   verifyUserDocuments,
+  verifyCoordinator,
 } from "../../services/userServices";
 import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
 import {
@@ -32,6 +32,7 @@ const AgentDetail = () => {
   // --- States ---
   const [activeTab, setActiveTab] = useState("Details");
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectType, setRejectType] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [openSections, setOpenSections] = useState({
     personal: true,
@@ -105,6 +106,16 @@ const AgentDetail = () => {
     },
   });
 
+  const approveCoordinatorMutation = useMutation({
+    mutationFn: (payload) => verifyCoordinator(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["user", id]);
+      setShowRejectModal(false);
+      setRejectionReason("");
+      alert("Coordinator status updated successfully!");
+    },
+  });
+
   // --- Handlers ---
   const handleApproveKYC = () => {
     // Check if documents exist before approving
@@ -120,12 +131,16 @@ const AgentDetail = () => {
 
   const handleRejectSubmit = () => {
     if (!rejectionReason.trim()) return alert("Please enter a reason");
-    verifyMutation.mutate({
-      userId: id,
-      type: "document",
-      status: "REJECTED",
-      rejectionReason,
-    });
+    if (rejectType === "COORDINATOR") {
+      approveCoordinatorMutation.mutate({ status: "REJECTED", rejectionReason });
+    } else {
+      verifyMutation.mutate({
+        userId: id,
+        type: "document",
+        status: "REJECTED",
+        rejectionReason,
+      });
+    }
   };
 
   if (isLoading) return <Loader fullPage={true} text="Loading Agent Details..." />;
@@ -180,6 +195,58 @@ const AgentDetail = () => {
         <div className={styles.headerActions}>
           <h1 className={styles.pageTitle}>{labelType} Detail</h1>
           <div className={styles.adminActionBtns}>
+            {isCoordinatorPath && (
+              <>
+                <button
+                  className={styles.approveBtn}
+                  style={{
+                    opacity: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? 0.5 : 1,
+                    cursor: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "not-allowed" : "pointer",
+                  }}
+                  onClick={() => approveCoordinatorMutation.mutate({ status: "APPROVED" })}
+                  disabled={approveCoordinatorMutation.isPending || userData?.coordinatorProfile?.approvalStatus === "APPROVED"}
+                >
+                  <CheckCircle size={14} /> {userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "Coordinator Approved" : "Approve Coordinator"}
+                </button>
+                <button
+                  className={styles.rejectBtn}
+                  style={{
+                    opacity: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? 0.5 : 1,
+                    cursor: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "not-allowed" : "pointer",
+                  }}
+                  onClick={() => { setRejectType("COORDINATOR"); setShowRejectModal(true); }}
+                  disabled={approveCoordinatorMutation.isPending || userData?.coordinatorProfile?.approvalStatus === "APPROVED"}
+                >
+                  <XCircle size={14} /> Reject Coordinator
+                </button>
+              </>
+            )}
+            {/* Header Approve/Reject for KYC */}
+            <button
+              className={styles.approveBtn}
+              style={{
+                background: "#fff",
+                opacity: (!userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED") ? 0.5 : 1,
+                cursor: (!userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED")
+                  ? "not-allowed"
+                  : "pointer",
+              }}
+              onClick={handleApproveKYC}
+              disabled={!userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED"} // Agar Aadhar nahi hai ya already approved hai toh disable
+            >
+              <CheckCircle size={14} /> {userData?.documentVerification?.status === "APPROVED" ? "KYC Approved" : "Approve KYC"}
+            </button>
+            <button
+              className={styles.rejectBtn}
+              style={{
+                opacity: userData?.documentVerification?.status === "APPROVED" ? 0.5 : 1,
+                cursor: userData?.documentVerification?.status === "APPROVED" ? "not-allowed" : "pointer",
+              }}
+              onClick={() => { setRejectType("KYC"); setShowRejectModal(true); }}
+              disabled={userData?.documentVerification?.status === "APPROVED"}
+            >
+              <XCircle size={18} /> Reject KYC
+            </button>
             <button
               className={
                 userData?.isActive ? styles.rejectBtn : styles.approveBtn
@@ -192,27 +259,6 @@ const AgentDetail = () => {
                 <CheckCircle size={14} />
               )}
               {userData?.isActive ? "Deactivate" : "Activate"}
-            </button>
-            {/* Header Approve/Reject for KYC */}
-            <button
-              className={styles.approveBtn}
-              style={{
-                background: "#fff",
-                opacity: !userData?.documentVerification?.aadharCard ? 0.5 : 1,
-                cursor: !userData?.documentVerification?.aadharCard
-                  ? "not-allowed"
-                  : "pointer",
-              }}
-              onClick={handleApproveKYC}
-              disabled={!userData?.documentVerification?.aadharCard} // Agar Aadhar nahi hai toh disable
-            >
-              <CheckCircle size={14} /> Approve KYC
-            </button>
-            <button
-              className={styles.rejectBtn}
-              onClick={() => setShowRejectModal(true)}
-            >
-              <XCircle size={18} /> Reject KYC
             </button>
           </div>
         </div>
@@ -467,7 +513,7 @@ const AgentDetail = () => {
                 marginBottom: "15px",
               }}
             >
-              <h3>Reject KYC</h3>
+              <h3>{rejectType === "COORDINATOR" ? "Reject Coordinator" : "Reject KYC"}</h3>
               <X
                 style={{ cursor: "pointer" }}
                 onClick={() => setShowRejectModal(false)}

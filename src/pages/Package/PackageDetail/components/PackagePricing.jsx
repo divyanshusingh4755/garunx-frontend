@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Search, Loader2, X, Plus, Pencil, Check, Trash2 } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
-import { fetchPackageFullDetails, bulkSavePackagePricing } from "../../../../services/packageServices";
+import { fetchPackageFullDetails, bulkSavePackagePricing, fetchResolvedPackagePricing } from "../../../../services/packageServices";
 import { fetchTiers } from "../../../../services/tierServices";
+import { fetchAllTaxes } from "../../../../services/taxServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
 
@@ -76,9 +77,13 @@ const PackagePricing = ({ pkg }) => {
   const [singleLocId, setSingleLocId] = useState("");
   const [singlePrice, setSinglePrice] = useState("");
   const [singlePriceType, setSinglePriceType] = useState("FIXED");
+  const [singleTaxProfileId, setSingleTaxProfileId] = useState("");
+  const [singleTaxPriceMode, setSingleTaxPriceMode] = useState("EXCLUSIVE");
 
   const [prices, setPrices] = useState({}); // { [compositeKey]: price_value }
   const [priceTypes, setPriceTypes] = useState({}); // { [compositeKey]: 'FIXED' | 'DISCOUNT' }
+  const [bulkTaxProfiles, setBulkTaxProfiles] = useState({}); // { [compositeKey]: taxProfileId }
+  const [bulkTaxModes, setBulkTaxModes] = useState({}); // { [compositeKey]: taxPriceMode }
   const [isSavingBulkPrices, setIsSavingBulkPrices] = useState(false);
 
   // Close dropdown on outside click
@@ -113,6 +118,19 @@ const PackagePricing = ({ pkg }) => {
     [allTiersRes]
   );
 
+  const { data: taxesRes } = useQuery({
+    queryKey: ["taxes"],
+    queryFn: fetchAllTaxes,
+    enabled: true,
+  });
+  const taxesList = useMemo(
+    () => taxesRes?.data || taxesRes || [],
+    [taxesRes]
+  );
+  const defaultTaxProfileId = useMemo(() => {
+    return taxesList && taxesList.length > 0 ? findId(taxesList[0]) : "";
+  }, [taxesList]);
+
   // Fetch full package details containing mappings and pricing
   const { data: packageFullRes, isFetching: isFetchingPricing } = useQuery({
     queryKey: ["packageFullDetails", pkgId],
@@ -121,8 +139,46 @@ const PackagePricing = ({ pkg }) => {
   });
 
   const fullPackageData = useMemo(() => {
-    return packageFullRes?.data || packageFullRes || {};
+    const data = packageFullRes?.data || packageFullRes || {};
+    return data;
   }, [packageFullRes]);
+
+  // --- 📡 RESOLVE QUERIES: Fetch resolved pricing per tier+location for Tax display ---
+  const locsToResolve = selectedPricingLocIds.length > 0 ? selectedPricingLocIds : (pkg.locations?.map(l => findId(l)) || []);
+  const tiersToResolve = selectedPricingTierId ? [selectedPricingTierId] : (pkg.tiers?.map(t => resolveTierId(t, allTiersList)) || []);
+
+  // Build all tier+location combos to resolve
+  const resolveKeys = useMemo(() => {
+    const combos = [];
+    tiersToResolve.forEach(tId => {
+      locsToResolve.forEach(lId => {
+        if (tId && lId) combos.push({ tId, lId });
+      });
+    });
+    return combos;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(tiersToResolve), JSON.stringify(locsToResolve)]);
+
+  // Store resolved pricing map: `${tId}_${lId}` => services array
+  const [resolvedPricingMap, setResolvedPricingMap] = React.useState({});
+
+  useEffect(() => {
+    if (!pkgId || resolveKeys.length === 0) return;
+    const fetchAll = async () => {
+      const map = {};
+      await Promise.all(resolveKeys.map(async ({ tId, lId }) => {
+        try {
+          const res = await fetchResolvedPackagePricing(pkgId, tId, lId);
+          const services = res?.services || [];
+          map[`${tId}_${lId}`] = services;
+        } catch {
+          map[`${tId}_${lId}`] = [];
+        }
+      }));
+      setResolvedPricingMap(map);
+    };
+    fetchAll();
+  }, [pkgId, resolveKeys]);
 
   // Extract mapped services dynamically from package full details mappings object
   const allMappedServices = useMemo(() => {
@@ -288,6 +344,8 @@ const PackagePricing = ({ pkg }) => {
               if (p._id) item._id = findId(p._id);
               if (p.fixedPrice !== undefined && p.fixedPrice !== null) item.fixedPrice = p.fixedPrice;
               if (p.discountPercent !== undefined && p.discountPercent !== null) item.discountPercent = p.discountPercent;
+              item.taxProfileId = findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
+              item.taxPriceMode = p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE";
               
               locMap[lId][sId] = item;
             });
@@ -305,6 +363,8 @@ const PackagePricing = ({ pkg }) => {
             if (s._id) item._id = findId(s._id);
             if (s.fixedPrice !== undefined && s.fixedPrice !== null) item.fixedPrice = s.fixedPrice;
             if (s.discountPercent !== undefined && s.discountPercent !== null) item.discountPercent = s.discountPercent;
+            item.taxProfileId = findId(s.tax?.taxProfileId || s.taxProfileId) || defaultTaxProfileId;
+            item.taxPriceMode = s.tax?.priceMode || s.taxPriceMode || "EXCLUSIVE";
             locMap[lId][sId] = item;
           });
         }
@@ -330,6 +390,9 @@ const PackagePricing = ({ pkg }) => {
           
           if (type === "FIXED") item.fixedPrice = val;
           else item.discountPercent = val;
+
+          item.taxProfileId = bulkTaxProfiles[compositeKey] || existingItem.taxProfileId || defaultTaxProfileId;
+          item.taxPriceMode = bulkTaxModes[compositeKey] || existingItem.taxPriceMode || "EXCLUSIVE";
           
           locMap[locId][sId] = item;
           newServicesArray.push(item);
@@ -441,14 +504,21 @@ const PackagePricing = ({ pkg }) => {
       tierServices.forEach((s) => {
         const sId = findId(s.serviceId) || findId(s);
         const tId = findId(s.tierId);
+
+        // Try resolved pricing first (has taxConfiguration)
+        const resolvedServices = resolvedPricingMap[`${tId}_${locId}`] || [];
+        const resolvedService = resolvedServices.find(rs => findId(rs.serviceId) === sId);
+
+        // Fallback to fullPackageData for price string
         const sPricing = getPricingFromDoc(sId, tId, locId);
 
         let pricingStr = "—";
-        if (sPricing) {
-          if (sPricing.fixedPrice !== undefined && sPricing.fixedPrice !== null) {
-            pricingStr = `Fixed Price: ₹${sPricing.fixedPrice}`;
-          } else if (sPricing.discountPercent !== undefined && sPricing.discountPercent !== null) {
-            pricingStr = `Discount: ${sPricing.discountPercent}%`;
+        const priceSource = resolvedService || sPricing;
+        if (priceSource) {
+          if (priceSource.fixedPrice !== undefined && priceSource.fixedPrice !== null) {
+            pricingStr = `Fixed Price: ₹${priceSource.fixedPrice}`;
+          } else if (priceSource.discountPercent !== undefined && priceSource.discountPercent !== null) {
+            pricingStr = `Discount: ${priceSource.discountPercent}%`;
           }
         }
 
@@ -461,13 +531,13 @@ const PackagePricing = ({ pkg }) => {
           serviceName: s.name,
           locationName: locName,
           pricingDetail: pricingStr,
-          rawPricing: sPricing || null
+          rawPricing: resolvedService || sPricing || null
         });
       });
     });
 
     return rows;
-  }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, pkg.locations, fullPackageData]);
+  }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, pkg.locations, fullPackageData, resolvedPricingMap]);
 
   const handleOpenSingleEdit = (tId, sId, locId, existingPricing) => {
     setSingleTierId(tId);
@@ -481,9 +551,17 @@ const PackagePricing = ({ pkg }) => {
         setSinglePrice(existingPricing.discountPercent);
         setSinglePriceType("DISCOUNT");
       }
+      // Handle taxConfiguration (resolve API) or flat taxProfileId fields
+      const taxCfg = existingPricing.taxConfiguration;
+      const taxProfileId = findId(taxCfg?.taxProfile?._id || taxCfg?.taxProfile || existingPricing.tax?.taxProfileId || existingPricing.taxProfileId) || defaultTaxProfileId;
+      const taxPriceMode = taxCfg?.taxPriceMode || existingPricing.tax?.priceMode || existingPricing.taxPriceMode || "EXCLUSIVE";
+      setSingleTaxProfileId(taxProfileId);
+      setSingleTaxPriceMode(taxPriceMode);
     } else {
       setSinglePrice("");
       setSinglePriceType("FIXED");
+      setSingleTaxProfileId(defaultTaxProfileId);
+      setSingleTaxPriceMode("EXCLUSIVE");
     }
     setIsSingleModalOpen(true);
   };
@@ -494,7 +572,9 @@ const PackagePricing = ({ pkg }) => {
     
     // Build payload to update only the specific service in the specific location for the selected tier
     const payload = buildPayloadForCell(singleTierId, singleLocId, singleServiceId, {
-      [singlePriceType === "FIXED" ? "fixedPrice" : "discountPercent"]: Number(singlePrice)
+      [singlePriceType === "FIXED" ? "fixedPrice" : "discountPercent"]: Number(singlePrice),
+      taxProfileId: singleTaxProfileId || defaultTaxProfileId,
+      taxPriceMode: singleTaxPriceMode || "EXCLUSIVE"
     });
 
     pricingMutation.mutate(payload);
@@ -544,6 +624,8 @@ const PackagePricing = ({ pkg }) => {
               if (p._id) item._id = findId(p._id);
               if (p.fixedPrice != null) item.fixedPrice = p.fixedPrice;
               if (p.discountPercent != null) item.discountPercent = p.discountPercent;
+              item.taxProfileId = findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
+              item.taxPriceMode = p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE";
               locMap[lId].push(item);
             });
           }
@@ -826,6 +908,35 @@ const PackagePricing = ({ pkg }) => {
               )}
             </div>
           </div>
+          <div style={{ display: "flex", gap: "12px", alignItems: "flex-end" }}>
+            <div style={{ flex: 1 }}>
+              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>Tax Profile</label>
+              <select
+                className={styles.priceInput}
+                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                value={singleTaxProfileId}
+                onChange={(e) => setSingleTaxProfileId(e.target.value)}
+              >
+                {(taxesList || []).map((tax) => (
+                  <option key={findId(tax)} value={findId(tax)}>
+                    {tax.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>Tax Mode</label>
+              <select
+                className={styles.priceInput}
+                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                value={singleTaxPriceMode}
+                onChange={(e) => setSingleTaxPriceMode(e.target.value)}
+              >
+                <option value="EXCLUSIVE">EXCLUSIVE</option>
+                <option value="INCLUSIVE">INCLUSIVE</option>
+              </select>
+            </div>
+          </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "16px" }}>
             <button
               onClick={() => setIsSingleModalOpen(false)}
@@ -894,6 +1005,23 @@ const PackagePricing = ({ pkg }) => {
                     }}
                   >
                     {isNotSet ? "Not set" : row.pricingDetail}
+                  </span>
+                );
+              }
+            },
+            {
+              header: "Tax Info",
+              key: "taxInfo",
+              render: (row) => {
+                const taxCfg = row.rawPricing?.taxConfiguration;
+                const taxProfileId = findId(taxCfg?.taxProfile?._id || taxCfg?.taxProfile) || findId(row.rawPricing?.tax?.taxProfileId) || findId(row.rawPricing?.taxProfileId);
+                const taxMode = taxCfg?.taxPriceMode || row.rawPricing?.tax?.priceMode || row.rawPricing?.taxPriceMode;
+                const taxName = taxCfg?.taxProfile?.name || row.rawPricing?.tax?.profileName || (taxesList?.find(t => findId(t) === taxProfileId)?.name) || "—";
+
+                if (!taxProfileId) return <span style={{ color: "#a3aed0" }}>—</span>;
+                return (
+                  <span style={{ fontSize: "12px", color: "#475569" }}>
+                    {taxName} ({taxMode})
                   </span>
                 );
               }
@@ -1119,7 +1247,7 @@ const PackagePricing = ({ pkg }) => {
                             border: "1px solid #e2e8f0"
                           }}
                         >
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "8px" }}>
                             <div>
                               <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px", flex: 1 }}>
                                 {s.name}
@@ -1161,6 +1289,36 @@ const PackagePricing = ({ pkg }) => {
                                   <span style={{ position: "absolute", bottom: "-14px", right: "2px", color: "#ef4444", fontSize: "10px", whiteSpace: "nowrap" }}>Max 100 allowed</span>
                                 )}
                               </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: "flex", gap: "12px", alignItems: "center", borderTop: "1px dashed #e2e8f0", paddingTop: "8px", marginTop: "8px" }}>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}>
+                              <label style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", whiteSpace: "nowrap" }}>Tax Profile:</label>
+                              <select
+                                className={styles.priceInput}
+                                style={{ width: "100%", height: "32px", padding: "4px 8px", fontSize: "12px", borderRadius: "6px" }}
+                                value={bulkTaxProfiles[compositeKey] || ""}
+                                onChange={(e) => setBulkTaxProfiles(prev => ({ ...prev, [compositeKey]: e.target.value }))}
+                              >
+                                {(taxesList || []).map((tax) => (
+                                  <option key={findId(tax)} value={findId(tax)}>
+                                    {tax.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}>
+                              <label style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", whiteSpace: "nowrap" }}>Tax Mode:</label>
+                              <select
+                                className={styles.priceInput}
+                                style={{ width: "100%", height: "32px", padding: "4px 8px", fontSize: "12px", borderRadius: "6px" }}
+                                value={bulkTaxModes[compositeKey] || "EXCLUSIVE"}
+                                onChange={(e) => setBulkTaxModes(prev => ({ ...prev, [compositeKey]: e.target.value }))}
+                              >
+                                <option value="EXCLUSIVE">EXCLUSIVE</option>
+                                <option value="INCLUSIVE">INCLUSIVE</option>
+                              </select>
                             </div>
                           </div>
                         </div>

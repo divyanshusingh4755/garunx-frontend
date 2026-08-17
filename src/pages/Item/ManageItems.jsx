@@ -10,6 +10,7 @@ import ItemForm from "./ItemForm";
 import styles from "../Product/manageProduct.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
 
 const ManageItems = () => {
@@ -119,14 +120,14 @@ const ManageItems = () => {
       header: "PRICE", 
       key: "price",
       render: (row) => (
-        <span style={{ fontWeight: "700", color: "#1089cb" }}>₹{row.price?.toLocaleString()}</span>
+        <span className={commonStyles.cellText}>₹{row.price?.toLocaleString()}</span>
       )
     },
     { 
       header: "STATUS", 
       key: "isActive",
       render: (row) => (
-        <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
+        <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
           {row.isActive !== false ? "Active" : "Inactive"}
         </span>
       )
@@ -135,18 +136,18 @@ const ManageItems = () => {
       header: "ACTIONS",
       key: "actions",
       render: (row) => (
-        <div className={usersStyles.actionGroup}>
+        <div className={commonStyles.actionBtns}>
           <button 
-            className={usersStyles.deleteBtn}
+            className={commonStyles.editBtn}
             onClick={() => { 
               setSelectedItem(row); 
               setView("detail");
             }}
           >
-            <Pencil size={18} color="#4f46e5" />
+            <Pencil size={16} />
           </button>
           <button 
-            className={usersStyles.deleteBtn}
+            className={commonStyles.deleteBtn}
             onClick={() => {
               const id = row._id?.$oid || row._id;
               if (window.confirm(`Are you sure you want to ${row.isActive !== false ? 'deactivate' : 'activate'} this item?`)) {
@@ -155,9 +156,9 @@ const ManageItems = () => {
             }}
           >
             {row.isActive !== false ? (
-              <Trash2 size={18} color="#ee5d50" />
+              <Trash2 size={16} />
             ) : (
-              <UserCheck size={18} color="#1089CB" />
+              <UserCheck size={16} color="#1089CB" />
             )}
           </button>
         </div>
@@ -247,37 +248,36 @@ const ManageItems = () => {
   }
 
   return (
-    <div className={usersStyles.pageContainer}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Fetching items..." />}
 
-      <div className={locationStyles.tableCard}>
-        <div className={locationStyles.tableHeaderSection}>
-          <h2 className={locationStyles.tableTitle}>Component Items</h2>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Component Items</h1>
 
-          <div className={locationStyles.rightActions}>
-            <div className={locationStyles.searchContainer}>
-              <input
-                type="text"
-                placeholder="Quick Search..."
-                className={locationStyles.searchInput}
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-              />
-            </div>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+            />
+          </div>
 
-            <div className={locationStyles.relative}>
-              <button className={locationStyles.ghostBtn} onClick={() => setShowFilters(!showFilters)}>
-                <Filter size={12} /> Filter
+          <div className={commonStyles.relative}>
+              <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
+                <Filter size={16} /> Filter
               </button>
               {showFilters && (
                 <>
-                  <div className={locationStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                  <div className={locationStyles.filterPopup}>
-                    <div className={locationStyles.popupHeader}>
+                  <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                  <div className={commonStyles.filterPopup}>
+                    <div className={commonStyles.popupHeader}>
                       <span>Advanced Filters</span>
-                      <X size={12} onClick={() => setShowFilters(false)} style={{ cursor: 'pointer' }} />
+                      <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
                     </div>
-                    <div className={locationStyles.popupBody}>
+                    <div className={commonStyles.popupBody}>
                        <p style={{ fontSize: '12px', color: '#a3aed0' }}>Filter logic coming soon...</p>
                     </div>
                   </div>
@@ -285,25 +285,25 @@ const ManageItems = () => {
               )}
             </div>
 
-            <button className={locationStyles.ghostBtn} onClick={handleExport}>
-              <Download size={12} /> Export
+            <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+              <Download size={14} /> Export
             </button>
 
-            <div className={locationStyles.columnManagerWrapper}>
-              <button className={locationStyles.ghostBtn} onClick={() => setShowColManager(!showColManager)}>
-                <Settings2 size={12} /> Settings
+            <div className={commonStyles.relative}>
+              <button className={commonStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
+                <Settings2 size={14} /> Settings
               </button>
               {showColManager && (
                 <>
-                  <div className={locationStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-                  <div className={locationStyles.colDropdown}>
-                    <div className={locationStyles.dropdownHeader}>
+                  <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                  <div className={commonStyles.colDropdown}>
+                    <div className={commonStyles.popupHeader}>
                       <span>Manage Columns</span>
-                      <X size={12} onClick={() => setShowColManager(false)} style={{ cursor: 'pointer' }} />
+                      <X size={14} onClick={() => setShowColManager(false)} className={commonStyles.cursorPointer} />
                     </div>
-                    <div className={locationStyles.optionsList}>
+                    <div className={commonStyles.optionsList}>
                       {columns.map(col => (
-                        <label key={col.key} className={locationStyles.colOption}>
+                        <label key={col.key} className={commonStyles.colOption}>
                           <input type="checkbox" checked={true} readOnly />
                           {col.header}
                         </label>
@@ -315,27 +315,28 @@ const ManageItems = () => {
             </div>
 
             <button 
-              className={locationStyles.primaryBtn}
+              className={commonStyles.primaryBtn}
               onClick={() => { setSelectedItem(null); setIsModalOpen(true); }}
             >
-              <Plus size={12} /> Add Item
+              <Plus size={16} /> Add Item
             </button>
           </div>
         </div>
 
-        <div className={usersStyles.tabs} style={{ padding: '0 25px', marginBottom: '15px' }}>
-          {["All", "Active", "Inactive"].map((s) => (
-            <button
-              key={s}
-              className={activeStatus === s ? usersStyles.tabActive : usersStyles.tab}
-              onClick={() => setActiveStatus(s)}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => setActiveStatus(s)}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
 
-        <div style={{ padding: '0 25px 25px', overflow: 'hidden' }}>
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
           <Table columns={columns} data={filteredItems} className="no-scroll-table" />
         </div>
       </div>

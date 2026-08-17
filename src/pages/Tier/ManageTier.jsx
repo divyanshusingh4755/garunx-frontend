@@ -30,7 +30,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import TierForm from "./TierForm";
-import styles from "./tier.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
@@ -182,16 +182,13 @@ const ManageTier = () => {
 
       if (key === "_id") {
         config.render = (row) => (
-          <span className={styles.idText}>
+          <span className={commonStyles.cellText}>
             {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
           </span>
         );
       } else if (key === "name") {
         config.render = (row) => (
-          <span
-            className={styles.tierNameLink}
-            onClick={() => handleEdit(row)}
-          >
+          <span className={commonStyles.cellText}>
             {row.name}
           </span>
         );
@@ -203,8 +200,14 @@ const ManageTier = () => {
         );
       } else if (key === "createdAt") {
         config.render = (row) => (
-          <span className={styles.idText}>
+          <span className={commonStyles.cellDate}>
             {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
+          </span>
+        );
+      } else {
+        config.render = (row) => (
+          <span className={commonStyles.cellText}>
+            {row[key]}
           </span>
         );
       }
@@ -216,16 +219,16 @@ const ManageTier = () => {
       header: "Actions",
       key: "actions",
       render: (row) => (
-        <div className={styles.actionBtns}>
+        <div className={commonStyles.actionBtns}>
           <button
-            className={styles.editBtn}
+            className={commonStyles.editBtn}
             onClick={() => handleEdit(row)}
             title="Edit"
           >
             <Pencil size={16} />
           </button>
           <button
-            className={styles.deleteBtn}
+            className={commonStyles.deleteBtn}
             onClick={async () => {
               const id = row._id?.$oid || row._id;
               if (row.isActive) {
@@ -244,13 +247,15 @@ const ManageTier = () => {
               } else {
                 // Activating -> Direct confirm
                 if (window.confirm("Are you sure you want to activate this tier?")) {
-                  statusMutation.mutate({ id, payload: { isActive: true, confirmed: true } });
+                  statusMutation.mutate({ id, payload: { status: true, isActive: true, confirmed: true } });
                 }
               }
             }}
+            disabled={isCheckingDiagnosis && tierToDeactivate && (tierToDeactivate._id?.$oid || tierToDeactivate._id) === (row._id?.$oid || row._id)}
+            title={row.isActive ? "Deactivate" : "Activate"}
           >
-            {statusMutation.isPending && statusMutation.variables?.id === (row._id?.$oid || row._id) ? (
-              <Loader2 size={16} className={usersStyles.spin} />
+            {isCheckingDiagnosis && tierToDeactivate && (tierToDeactivate._id?.$oid || tierToDeactivate._id) === (row._id?.$oid || row._id) ? (
+              <Loader2 size={16} className={usersStyles.spin} color="#ee5d50" />
             ) : row.isActive ? (
               <Trash2 size={16} />
             ) : (
@@ -267,8 +272,8 @@ const ManageTier = () => {
 
   if (view === "detail" && selectedTier) {
     return (
-      <div className={locationStyles.container}>
-        <div className={locationStyles.tableCard}>
+      <div className={commonStyles.pageContainer}>
+        <div className={commonStyles.card}>
           <div
             style={{
               display: "flex",
@@ -294,23 +299,15 @@ const ManageTier = () => {
             >
               <ArrowLeft size={18} /> Back
             </button>
-            <h2 className={locationStyles.tableTitle}>Tier Detail</h2>
+            <h2 className={commonStyles.title}>Tier Detail</h2>
           </div>
 
-          <div className={locationStyles.tabNav}>
-            <span className={locationStyles.activeTab}>Details</span>
+          <div className={commonStyles.tabs}>
+            <span className={commonStyles.tabActive}>Details</span>
           </div>
 
-          <div className={locationStyles.detailsContentWrapper}>
-            <div
-              className={locationStyles.detailsGridContainer}
-              style={{
-                padding: "0 25px",
-                border: "none",
-                background: "transparent",
-                boxShadow: "none",
-              }}
-            >
+          <div>
+            <div className={locationStyles.detailsGridContainer} style={{ padding: "0 25px" }}>
               {[
                 { label: "Tier Name", key: "name", value: selectedTier.name },
                 { label: "Tier Reference", key: "tierReference", value: selectedTier.tierReference },
@@ -366,30 +363,30 @@ const ManageTier = () => {
   }
 
   return (
-    <div className={styles.container}>
+    <div className={commonStyles.pageContainer}>
       {isLoading && <Loader fullPage={true} text="Loading Tiers..." />}
 
-      <div className={styles.tableHeaderSection}>
-        <h2 className={styles.tableTitle}>Tier Management</h2>
+      <div className={commonStyles.header}>
+        <h2 className={commonStyles.title}>Tier Management</h2>
 
-        <div className={styles.rightActions}>
-          <div className={styles.searchContainer}>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
             <input
               type="text"
               placeholder="Search tiers..."
-              className={styles.searchInput}
+              className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
             />
           </div>
 
-          <button className={styles.ghostBtn} onClick={handleExport}>
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
             <Download size={16} /> Export
           </button>
 
-          <div className={styles.relative}>
+          <div className={commonStyles.columnManagerContainer}>
             <button
-              className={styles.ghostBtn}
+              className={commonStyles.ghostBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
               <Settings2 size={16} /> Settings
@@ -398,21 +395,21 @@ const ManageTier = () => {
             {showColManager && (
               <>
                 <div
-                  className={styles.invisibleOverlay}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={styles.colDropdown}>
-                  <div className={styles.dropdownHeader}>
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.dropdownHeader}>
                     <span>Manage Columns</span>
                     <X
                       size={14}
-                      className={styles.cursorPointer}
+                      className={commonStyles.cursorPointer}
                       onClick={() => setShowColManager(false)}
                     />
                   </div>
-                  <div className={styles.optionsList}>
+                  <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={styles.colOption}>
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -434,22 +431,22 @@ const ManageTier = () => {
           </div>
 
           <button
-            className={styles.primaryBtn}
+            className={commonStyles.primaryBtn}
             onClick={() => {
               setSelectedTier(null);
               setIsModalOpen(true);
             }}
           >
-            <Plus size={12} /> Add Tier
+            <Plus size={16} /> Add Tier
           </button>
         </div>
       </div>
 
-      <div className={usersStyles.tabs}>
+      <div className={commonStyles.tabs}>
         {["All", "Active", "Inactive"].map((s) => (
           <button
             key={s}
-            className={activeStatusFilter === s ? usersStyles.tabActive : usersStyles.tab}
+            className={activeStatusFilter === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
               setActiveStatusFilter(s);
               setCurrentPage(1);
@@ -460,19 +457,21 @@ const ManageTier = () => {
         ))}
       </div>
 
-      <div className={styles.tableCard}>
-        <Table
-          columns={dynamicColumns}
-          data={tiers}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable}>
+          <Table
+            columns={dynamicColumns}
+            data={tiers}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
+          />
+        </div>
       </div>
 
       {tiers.length > 10 && (

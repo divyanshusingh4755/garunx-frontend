@@ -21,7 +21,7 @@ const CityForm = ({ editData, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
-    stateId: editData?.stateId || editData?.state?._id || "", 
+    stateId: editData?.stateIdVal || editData?.stateId || editData?.state?._id || "", 
     city: editData?.city || editData?.name || "",
     image: editData?.image || "",
     description: editData?.description || "",

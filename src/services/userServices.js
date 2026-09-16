@@ -87,6 +87,23 @@ export const verifyCoordinator = async (id, payload) => {
   return response.data;
 };
 
+export const verifyBankDocument = async (payload) => {
+  const loadingMsg =
+    payload.status === "APPROVED"
+      ? "Approving bank details..."
+      : "Rejecting bank details...";
+
+  const response = await toast.promise(
+    axiosInstance.patch(`/auth/verify-documents`, payload),
+    {
+      loading: loadingMsg,
+      success: (res) => res.data?.message || `Bank details ${payload.status.toLowerCase()} successfully!`,
+      error: (err) => handleError(err, "Bank verification failed"),
+    }
+  );
+  return response.data;
+};
+
 export const fetchFamilyTree = async (userId) => {
   const response = await axiosInstance.get(
     `/family-tree/users/${userId}/get-family-tree`

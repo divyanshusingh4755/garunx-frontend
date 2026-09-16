@@ -35,6 +35,7 @@ const AddServicePage = () => {
     categoryId: "",
     thumbnailImage: "",
     bannerImage: "",
+    commissionPercentage: 0,
     isActive: true
   });
 
@@ -79,8 +80,16 @@ const AddServicePage = () => {
   const findId = (obj) => {
     if (!obj) return null;
     if (typeof obj === "string") return obj;
-    const val = obj._id || obj.id || (obj.data && (obj.data._id || obj.data.id)) || obj;
-    if (typeof val === "object" && val?.$oid) return val.$oid;
+    const val =
+      obj._id ||
+      obj.id ||
+      obj.data?._id ||
+      obj.data?.id ||
+      obj.service?._id ||
+      obj.data?.service?._id ||
+      obj.serviceId ||
+      obj;
+    if (typeof val === "object") return val.$oid || val._id || val.id || null;
     return val;
   };
 
@@ -98,8 +107,12 @@ const AddServicePage = () => {
 
     setIsSubmitting(true);
     try {
-      console.log("[DEBUG] Creating service with payload:", serviceData);
-      const res = await createService(serviceData);
+      const payload = {
+        ...serviceData,
+        commissionPercentage: Number(serviceData.commissionPercentage) || 0
+      };
+      console.log("[DEBUG] Creating service with payload:", payload);
+      const res = await createService(payload);
       const id = findId(res);
       
       if (id) {
@@ -161,6 +174,19 @@ const AddServicePage = () => {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="gx-input-group">
+            <label className="gx-label">COMMISSION PERCENTAGE (%)</label>
+            <input
+              type="number"
+              className="gx-input"
+              placeholder="e.g. 10"
+              value={serviceData.commissionPercentage}
+              onChange={(e) => setServiceData({ ...serviceData, commissionPercentage: e.target.value })}
+              min="0"
+              max="100"
+            />
           </div>
 
           <div className="gx-input-group">

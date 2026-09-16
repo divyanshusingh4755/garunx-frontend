@@ -69,6 +69,16 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
         delete payload.packages;
       }
       
+      if (editData?._id) {
+        delete payload.isActive;
+        delete payload.version;
+        delete payload.usedCount;
+        delete payload._id;
+        delete payload.__v;
+        delete payload.createdAt;
+        delete payload.updatedAt;
+      }
+      
       return editData?._id ? updateCoupon(editData._id, payload) : createCoupon(payload);
     },
     onSuccess: () => {

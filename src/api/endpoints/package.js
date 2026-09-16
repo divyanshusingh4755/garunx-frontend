@@ -1,6 +1,6 @@
 export const API_ENDPOINTS = {
   CREATE_PACKAGE: "/package",
-  GET_ALL_PACKAGES: "/package",
+  GET_ALL_PACKAGES: "/package/admin",
   GET_PACKAGE_DETAIL: (id) => `/package/${id}`,
   UPDATE_PACKAGE: (id) => `/package/${id}`,
   DELETE_PACKAGE: (id) => `/package/${id}`,
@@ -14,5 +14,5 @@ export const API_ENDPOINTS = {
   DELETE_PACKAGE_TIER_MAP: (packageId, tierId) => `/package-tier-map/${packageId}/${tierId}`,
   BULK_PACKAGE_TIER_PRICING: "/package-tier-pricing/bulk",
   GET_PACKAGE_TIER_PRICING: "/package-tier-pricing/resolve",
-  GET_PACKAGE_FULL: (id) => `/package/${id}/full`,
+  GET_PACKAGE_FULL: (id) => `/package/admin/${id}/full`,
 };

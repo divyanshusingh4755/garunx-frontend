@@ -19,6 +19,7 @@ import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import { exportToCSV } from "../../utils/exportUtils";
 import { toast } from "react-hot-toast";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./packageList.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css";
@@ -43,6 +44,8 @@ const ManagePackage = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState(""); // "", "true", "false"
   const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "isActive"]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   // --- Debounce Search ---
   useEffect(() => {
@@ -254,6 +257,13 @@ const ManagePackage = () => {
   }, [visibleKeys, navigate, statusMutation]);
 
   const filteredData = packages; // Search handled by API query
+  
+  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredData.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredData, currentPage]);
 
   return (
     <div className={commonStyles.pageContainer}>
@@ -386,9 +396,18 @@ const ManagePackage = () => {
           <div className={commonStyles.responsiveTable}>
             <Table
               columns={dynamicColumns}
-              data={filteredData}
+              data={paginatedData}
             />
           </div>
+          {totalPages >= 1 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredData.length}
+              onPageChange={setCurrentPage}
+              itemName="packages"
+            />
+          )}
         </div>
     </div>
   );

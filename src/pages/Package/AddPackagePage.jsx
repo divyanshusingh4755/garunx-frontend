@@ -25,6 +25,7 @@ const AddPackagePage = () => {
     categoryId: "",
     thumbnailImage: "",
     bannerImage: "",
+    commissionPercentage: 0,
     isActive: true,
   });
 
@@ -73,9 +74,14 @@ const AddPackagePage = () => {
     if (!obj) return null;
     if (typeof obj === "string") return obj;
     const val =
-      obj._id || obj.id || (obj.data && (obj.data._id || obj.data.id)) || obj;
+      obj._id ||
+      obj.id ||
+      (obj.data?.package && (obj.data.package._id || obj.data.package.id)) ||
+      (obj.data && (obj.data._id || obj.data.id)) ||
+      obj;
     if (typeof val === "object" && val?.$oid) return val.$oid;
-    return val;
+    // Prevent [object Object] by returning null if it's still an object
+    return typeof val === "object" ? null : val;
   };
 
   const handleCreatePackage = async (e) => {
@@ -95,11 +101,13 @@ const AddPackagePage = () => {
     setIsSubmitting(true);
     try {
       console.log("[DEBUG] Creating package with payload:", packageData);
-      const res = await createPackage({
+      const payload = {
         ...packageData,
+        commissionPercentage: Number(packageData.commissionPercentage) || 0,
         locations: [], // Base package doesn't have locations mapped initially
         tiers: [], // Base package doesn't have tiers mapped initially
-      });
+      };
+      const res = await createPackage(payload);
       const id = findId(res);
 
       if (id) {
@@ -173,6 +181,24 @@ const AddPackagePage = () => {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="gx-input-group">
+            <label className="gx-label">COMMISSION PERCENTAGE (%)</label>
+            <input
+              type="number"
+              className="gx-input"
+              placeholder="e.g. 19"
+              value={packageData.commissionPercentage}
+              onChange={(e) =>
+                setPackageData({
+                  ...packageData,
+                  commissionPercentage: e.target.value,
+                })
+              }
+              min="0"
+              max="100"
+            />
           </div>
 
           <div className="gx-input-group">

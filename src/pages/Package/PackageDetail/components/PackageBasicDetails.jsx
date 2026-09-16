@@ -111,6 +111,21 @@ const PackageBasicDetails = ({ pkg }) => {
               ...categoriesList.map(c => ({ value: c._id || c.id, label: c.name || c.label || c.value }))
             ]}
          />
+         <EditableRow 
+            label="Commission Percentage (%)" 
+            field="commissionPercentage" 
+            value={pkg.commissionPercentage != null ? `${pkg.commissionPercentage}%` : "0%"} 
+            isEditing={editingField === "commissionPercentage"}
+            editValue={editValue}
+            setEditValue={setEditValue}
+            onStart={() => startEditing("commissionPercentage", pkg.commissionPercentage || 0)}
+            onSave={() => {
+              if (editValue === "") return toast.error("Required field");
+              updateMutation.mutate({ commissionPercentage: Number(editValue) });
+            }}
+            onCancel={() => setEditingField(null)}
+            type="number"
+         />
       </div>
 
       {/* Middle Column */}

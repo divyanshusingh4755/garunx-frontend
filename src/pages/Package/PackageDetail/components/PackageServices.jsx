@@ -4,7 +4,7 @@ import { PlusCircle, Search, Trash2, Loader2, X, Plus, Pencil } from "lucide-rea
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchServices } from "../../../../services/serviceServices";
-import { bulkSavePackageTierMap, fetchPackageServicesByTier } from "../../../../services/packageServices";
+import { bulkSavePackageTierMap, fetchPackageServicesByTier, deletePackageTierMap } from "../../../../services/packageServices";
 import { fetchTiers } from "../../../../services/tierServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
@@ -277,6 +277,12 @@ const PackageServices = ({ pkg }) => {
         const existingServiceId = findId(e.serviceId) || findId(e);
         return String(existingServiceId) !== String(serviceIdToRemove);
       });
+
+      if (filtered.length === 0) {
+        await deletePackageTierMap(pkgId, actualTierId);
+        queryClient.invalidateQueries(["packageTierMappings", pkgId]);
+        return;
+      }
 
       const payload = {
         packageId: pkgId,

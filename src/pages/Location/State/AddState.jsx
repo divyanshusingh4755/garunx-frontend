@@ -28,6 +28,7 @@ import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
 import StateForm from "./StateForm";
 import RichTextEditor from "../../../components/UI/RichTextEditor";
+import Pagination from "../../../components/UI/Pagination/Pagination";
 import styles from "./addState.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
@@ -50,8 +51,9 @@ const AddState = () => {
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   // Search & Filter States
   const [quickSearch, setQuickSearch] = useState("");
@@ -143,6 +145,13 @@ const AddState = () => {
     }
     return list;
   }, [data, activeStatus]);
+
+  const totalPages = Math.ceil(states.length / itemsPerPage);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return states.slice(startIndex, startIndex + itemsPerPage);
+  }, [states, currentPage]);
 
 
   const updateMutation = useMutation({
@@ -615,7 +624,7 @@ const AddState = () => {
         <div className={commonStyles.responsiveTable}>
           <Table
           columns={dynamicColumns}
-          data={states}
+          data={paginatedData}
           sortConfig={sortConfig}
           onSort={(key) =>
             setSortConfig((prev) => ({
@@ -626,6 +635,15 @@ const AddState = () => {
           }
         />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={states.length}
+            onPageChange={setCurrentPage}
+            itemName="states"
+          />
+        )}
       </div>
 
       <Modal

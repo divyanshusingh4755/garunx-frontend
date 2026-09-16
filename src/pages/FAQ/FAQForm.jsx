@@ -82,8 +82,6 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
               >
                 <option value="User">User</option>
                 <option value="Coordinator">Coordinator</option>
-                <option value="User_Query">User Query</option>
-                <option value="Coordinator_Query">Coordinator Query</option>
               </select>
             </div>
             <div className={styles.field} style={{ flex: 1 }}>

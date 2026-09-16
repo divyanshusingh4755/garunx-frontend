@@ -48,6 +48,7 @@ import {
   fetchServiceComponentsByTier,
   fetchServicePricing,
   fetchServiceFullPricing,
+  updateServiceStatusAPI,
 } from "../../services/serviceServices";
 import { fetchCategories } from "../../services/categoryServices";
 import {
@@ -219,6 +220,32 @@ const ServiceDetail = () => {
   });
 
   const serviceData = useMemo(() => service?.data || service || {}, [service]);
+
+  // --- 🪄 AUTO-ACTIVATION EFFECT ---
+  React.useEffect(() => {
+    if (serviceData && serviceData.isActive === false) {
+      // Run diagnosis in background whenever service data updates
+      fetchServiceFullPricing(id).then(data => {
+        const serviceObj = data?.service || {};
+        if (!serviceObj.isActive) {
+          const reasons = [];
+          if (!serviceObj.name) reasons.push("Name missing");
+          if (!serviceObj.description && !serviceObj.fullDescription && !serviceObj.shortDescription) reasons.push("Description missing");
+          if (!serviceObj.thumbnailImage) reasons.push("Thumbnail missing");
+          if (!data.tiers || data.tiers.length === 0) reasons.push("No Tiers");
+          if (!data.locations || data.locations.length === 0) reasons.push("No Locations");
+          if (!data.components || Object.keys(data.components || {}).length === 0) reasons.push("No Components mapped");
+          
+          if (reasons.length === 0) {
+            updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true).then(() => {
+              queryClient.invalidateQueries(["serviceDetail", id]);
+              toast.success(`Service "${serviceObj.name}" is now fully configured and AUTO-ACTIVATED! 🚀`, { duration: 5000, icon: "✨" });
+            }).catch(console.error);
+          }
+        }
+      }).catch(console.error);
+    }
+  }, [serviceData, id, queryClient]);
 
   // --- 📡 FETCH FULL PRICING DATA ---
   const { data: fullPricingRes, isFetching: isFetchingFullPricing } = useQuery({
@@ -682,8 +709,8 @@ const ServiceDetail = () => {
       });
     });
 
-    const validComponentIds = new Set(existingTierComps.map(c => findId(c.componentId)));
-
+    const mappedCompsForTier = allMappedComponents.filter(c => String(c.tierId) === String(findId(targetTierId)));
+    const validComponentIds = new Set(mappedCompsForTier.map(c => findId(c.componentId) || findId(c.component) || findId(c)));
     selectedPricingLocIds.forEach((locId) => {
       if (!locCompMap[locId]) locCompMap[locId] = {};
       Object.entries(pricesMap).forEach(([compositeKey, priceVal]) => {
@@ -829,52 +856,62 @@ const ServiceDetail = () => {
     const targetTiers = pricingTierId ? [pricingTierId] : (serviceData.tiers || []).map(t => resolveTierId(t, allTiersList));
     const targetLocs = pricingLocId ? [pricingLocId] : (serviceData.locations || []).map(l => findId(l));
 
-    targetTiers.forEach((tId) => {
-      const tierObj = fullServiceData.components?.[tId] || { components: [] };
-      const componentsList = tierObj.components || [];
+    allMappedComponents.forEach((comp) => {
+      const cTierId = String(comp.tierId);
       
-      componentsList.forEach((comp) => {
-        const compId = findId(comp.componentId) || findId(comp);
+      if (!targetTiers.map(String).includes(cTierId)) return;
+      
+      const compId = findId(comp.componentId) || findId(comp.component) || findId(comp);
+      
+      targetLocs.forEach((lId) => {
+        let price = null;
+        let taxProfileId = null;
+        let taxPriceMode = null;
         
-        targetLocs.forEach((lId) => {
-          const locPricing = (comp.pricing || []).find(p => findId(p.locationId) === String(lId));
-          const price = locPricing?.price;
-          const isPriceConfigured = price != null;
-          
-          // Skip unconfigured prices when viewing "All" to avoid massive empty tables, 
-          // unless they specifically selected a Tier OR Location
-          if (!pricingTierId && !pricingLocId && !isPriceConfigured) {
-             return; 
+        let tierObj = { components: [] };
+        if (Array.isArray(fullServiceData.components)) {
+          tierObj = fullServiceData.components.find(t => String(findId(t.tierId)) === String(cTierId)) || { components: [] };
+        } else if (fullServiceData.components) {
+          tierObj = fullServiceData.components[cTierId] || { components: [] };
+        }
+        
+        const fullComp = (tierObj.components || []).find(c => String(findId(c.componentId)) === String(compId));
+        
+        if (fullComp) {
+          const locPricing = (fullComp.pricing || []).find(p => String(findId(p.locationId)) === String(lId));
+          if (locPricing) {
+             price = locPricing.price;
+             taxProfileId = findId(locPricing.tax?.taxProfileId || locPricing.taxProfileId);
+             taxPriceMode = locPricing.tax?.priceMode || locPricing.taxPriceMode;
           }
+        }
+        
+        const isPriceConfigured = price != null;
+        
+        let pricingStr = "—";
+        if (isPriceConfigured) {
+          pricingStr = `₹${price}`;
+        }
 
-          const taxProfileId = findId(locPricing?.tax?.taxProfileId || locPricing?.taxProfileId);
-          const taxPriceMode = locPricing?.tax?.priceMode || locPricing?.taxPriceMode;
-
-          let pricingStr = "—";
-          if (isPriceConfigured) {
-            pricingStr = `₹${price}`;
-          }
-
-          rows.push({
-            id: `${tId}-${lId}-${compId}`,
-            tierId: tId,
-            tierName: allTiersList.find(t => String(findId(t)) === String(tId))?.name || "Tier",
-            componentId: compId,
-            locationId: lId,
-            componentName: comp.name || "Component",
-            locationName: serviceData.locations?.find(l => String(findId(l)) === String(lId))?.name || "Location",
-            pricingDetail: pricingStr,
-            rawPrice: isPriceConfigured ? price : null,
-            taxProfileId,
-            taxPriceMode,
-            componentData: comp
-          });
+        rows.push({
+          id: `${cTierId}-${lId}-${compId}`,
+          tierId: cTierId,
+          tierName: comp.tierName || "Tier",
+          componentId: compId,
+          locationId: lId,
+          componentName: comp.name || "Component",
+          locationName: serviceData.locations?.find(l => String(findId(l)) === String(lId))?.name || "Location",
+          pricingDetail: pricingStr,
+          rawPrice: isPriceConfigured ? price : null,
+          taxProfileId,
+          taxPriceMode,
+          componentData: comp
         });
       });
     });
 
     return rows;
-  }, [fullServiceData, pricingTierId, pricingLocId, allTiersList, serviceData.tiers, serviceData.locations]);
+  }, [fullServiceData, pricingTierId, pricingLocId, allTiersList, serviceData.tiers, serviceData.locations, allMappedComponents]);
 
   const openPricingModal = (compId = "") => {
     setPricingCompId(compId);
@@ -944,27 +981,35 @@ const ServiceDetail = () => {
             onClick={async () => {
               setIsDiagnosticsLoading(true);
               try {
-                const res = await fetchServiceDetail(id);
-                const data = res?.data || res || {};
-                if (data.isActive === true) {
+                // Use fetchServiceFullPricing to get the complete tree (service, tiers, locations, components)
+                const data = await fetchServiceFullPricing(id);
+                const serviceObj = data?.service || {};
+                
+                if (serviceObj.isActive === true) {
                   toast.success(
                     `✅ Service is ACTIVE`,
                     { duration: 4000, icon: "🟢" }
                   );
                 } else {
                   const reasons = [];
-                  if (!data.name) reasons.push("Name missing");
-                  if (!data.description && !data.fullDescription) reasons.push("Description missing");
-                  if (!data.thumbnailImage) reasons.push("Thumbnail missing");
+                  if (!serviceObj.name) reasons.push("Name missing");
+                  if (!serviceObj.description && !serviceObj.fullDescription && !serviceObj.shortDescription) reasons.push("Description missing");
+                  if (!serviceObj.thumbnailImage) reasons.push("Thumbnail missing");
                   if (!data.tiers || data.tiers.length === 0) reasons.push("No Tiers");
                   if (!data.locations || data.locations.length === 0) reasons.push("No Locations");
                   if (!data.components || Object.keys(data.components || {}).length === 0) reasons.push("No Components mapped");
-                  toast.error(
-                    reasons.length > 0
-                      ? `Service is INACTIVE — ${reasons.join(", ")}`
-                      : `Service is INACTIVE. Please review and activate.`,
-                    { duration: 6000 }
-                  );
+                  
+                  if (reasons.length === 0) {
+                    try {
+                      await updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true);
+                      queryClient.invalidateQueries(["serviceDetail", id]);
+                      toast.success(`Service has been AUTO-ACTIVATED successfully!`);
+                    } catch (e) {
+                      // Error handled in API
+                    }
+                  } else {
+                    toast.error(`Service is INACTIVE — ${reasons.join(", ")}`, { duration: 6000 });
+                  }
                 }
               } catch (e) {
                 toast.error("Failed to fetch diagnostics");
@@ -1072,6 +1117,52 @@ const ServiceDetail = () => {
                           onClick={() => {
                             setEditingField("categoryId");
                             setEditValue(serviceData.categoryId || "");
+                          }}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.detailRow}>
+                  <label className={styles.fieldLabel}>COMMISSION PERCENTAGE (%)</label>
+                  <div className={styles.valueWithIcon}>
+                    {editingField === "commissionPercentage" ? (
+                      <>
+                        <input
+                          type="number"
+                          className={styles.priceInput}
+                          value={editValue}
+                          onChange={(e) => setEditValue(e.target.value)}
+                          autoFocus
+                        />
+                        <Check
+                          size={18}
+                          color="#1089cb"
+                          style={{ cursor: "pointer" }}
+                          onClick={() => {
+                            if (!editValue) return toast.error("Required field");
+                            updateMutation.mutate({ commissionPercentage: Number(editValue) });
+                          }}
+                        />
+                        <X
+                          size={18}
+                          color="#747474"
+                          style={{ cursor: "pointer" }}
+                          onClick={() => setEditingField(null)}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <div className={styles.descriptionValue}>
+                          {serviceData.commissionPercentage != null ? `${serviceData.commissionPercentage}%` : "0%"}
+                        </div>
+                        <button
+                          className={styles.editBtnGhost}
+                          onClick={() => {
+                            setEditingField("commissionPercentage");
+                            setEditValue(serviceData.commissionPercentage || 0);
                           }}
                         >
                           <Pencil size={14} />
@@ -2718,13 +2809,8 @@ const ServiceDetail = () => {
                     }}
                     onClick={() => {
                       const newLocObjects = selectedLocIds.map((locId) => {
-                        const loc = allLocationsList.find(
-                          (l) => findId(l) === locId,
-                        );
                         return {
-                          locationId: locId,
-                          name: loc?.name || loc?.cityName || "Location",
-                          isActive: true,
+                          locationId: locId
                         };
                       });
                       addLocationsMutation.mutate(newLocObjects);
@@ -2978,13 +3064,8 @@ const ServiceDetail = () => {
                     }}
                     onClick={() => {
                       const newTierObjects = selectedTierIds.map((tId) => {
-                        const tier = allTiersList.find(
-                          (t) => findId(t) === tId,
-                        );
                         return {
-                          tierId: tId,
-                          name: tier?.name || tier?.tierName || "Tier",
-                          isActive: true,
+                          tierId: tId
                         };
                       });
                       addTiersMutation.mutate(newTierObjects);

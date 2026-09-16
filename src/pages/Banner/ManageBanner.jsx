@@ -29,6 +29,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import BannerForm from "./BannerForm";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./banner.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
@@ -135,6 +136,8 @@ const ManageBanner = () => {
     }
     return list;
   }, [data, activeStatusFilter]);
+
+  const totalPages = data?.totalPages || 1;
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateBanner(selectedBanner._id?.$oid || selectedBanner._id, payload),
@@ -656,6 +659,15 @@ const ManageBanner = () => {
           }
         />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={data?.total || banners.length}
+            onPageChange={setCurrentPage}
+            itemName="banners"
+          />
+        )}
       </div>
 
       <Modal

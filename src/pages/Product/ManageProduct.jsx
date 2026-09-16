@@ -27,8 +27,9 @@ import { exportToCSV } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
-import ComponentForm from "./ProductForm"; // This is actually ComponentForm now
+import ComponentForm from "./ProductForm"; // This import ProductForm from "./ProductForm";
 import RichTextEditor from "../../components/UI/RichTextEditor";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./manageProduct.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
@@ -665,14 +666,13 @@ const ManageComponent = () => {
         </div>
 
         {showPagination && (
-          <div className={locationStyles.paginationStickyBar}>
-            <div className={locationStyles.paginationInfo}>Showing <b>{apiResponse?.totalCount || components.length}</b> components</div>
-            <div className={locationStyles.paginationControls}>
-              <button className={locationStyles.pageBtn} disabled={page === 1} onClick={() => setPage(p => p - 1)}><ChevronLeft size={18} /></button>
-              <span className={locationStyles.pageNumber}>Page <b>{page}</b> of <b>{totalPagesCount}</b></span>
-              <button className={locationStyles.pageBtn} disabled={page === totalPagesCount} onClick={() => setPage(p => p + 1)}><ChevronRight size={18} /></button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={page}
+            totalPages={totalPagesCount}
+            totalItems={apiResponse?.totalCount || components.length}
+            onPageChange={setPage}
+            itemName="products"
+          />
         )}
       </div>
 

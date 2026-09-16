@@ -11,8 +11,9 @@
 /* Main Content Grid - Balanced Spacing */
 .contentGrid {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
-  /* Form ko thoda zyada space diya */
+  grid-template-columns: 1fr;
+  max-width: 800px;
+  margin: 0 auto;
   gap: 20px;
   width: 100%;
 }

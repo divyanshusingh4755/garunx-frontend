@@ -29,6 +29,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import AddLocation from "./Location";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./locationList.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 
@@ -553,46 +554,14 @@ const LocationList = () => {
           />
         </div>
       </div>
-      {/* --- Step 3: Pagination UI Add Karein --- */}
-      {/* 👇 Condition: Jab locations 10 se zyada honge tabhi ye bar dikhegi */}
-      {totalPages > 1 && (
-        <div className={styles.paginationStickyBar}>
-          <div className={styles.paginationInfo}>
-            Showing <b>{locations.length}</b> locations
-          </div>
-
-          <div className={styles.paginationControls}>
-            {/* PREVIOUS BUTTON */}
-            <button
-              className={styles.pageBtn}
-              onClick={() => {
-                setCurrentPage((prev) => Math.max(prev - 1, 1));
-                window.scrollTo(0, 0);
-              }}
-              disabled={currentPage === 1}
-              title="Previous Page"
-            >
-              <ChevronLeft size={18} />
-            </button>
-
-            <span className={styles.pageNumber}>
-              Page <b>{currentPage}</b> of <b>{totalPages}</b>
-            </span>
-
-            {/* NEXT BUTTON */}
-            <button
-              className={styles.pageBtn}
-              onClick={() => {
-                setCurrentPage((prev) => Math.min(prev + 1, totalPages));
-                window.scrollTo(0, 0);
-              }}
-              disabled={currentPage === totalPages}
-              title="Next Page"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </div>
+      {totalPages >= 1 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={data?.totalLocations || locations.length}
+          onPageChange={setCurrentPage}
+          itemName="locations"
+        />
       )}
       {diagnosisModalOpen && locationToDeactivate && (
         <Modal
@@ -758,34 +727,19 @@ const LocationList = () => {
 
       {/* Add Location Modal */}
       {isModalOpen && (
-        <div
-          className={styles.modalOverlay}
-          onClick={() => setIsModalOpen(false)}
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title="Add New Location"
         >
-          <div
-            className={styles.modalContent}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.modalHeader}>
-              <h3>Add New Location</h3>
-              <button
-                className={styles.closeBtn}
-                onClick={() => setIsModalOpen(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className={styles.modalBody}>
-              <AddLocation
-                onClose={() => {
-                  setIsModalOpen(false);
-                  refetch();
-                }}
-                isPopup={true}
-              />
-            </div>
-          </div>
-        </div>
+          <AddLocation
+            onClose={() => {
+              setIsModalOpen(false);
+              refetch();
+            }}
+            isPopup={true}
+          />
+        </Modal>
       )}
     </div>
   );

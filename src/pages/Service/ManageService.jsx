@@ -92,6 +92,11 @@ const ManageService = () => {
     category: "",
   });
 
+  const [sortConfig, setSortConfig] = useState({
+    key: "createdAt",
+    direction: "desc",
+  });
+
   // Table Config
   const [visibleKeys, setVisibleKeys] = useState([
     "name",
@@ -553,7 +558,18 @@ const ManageService = () => {
 
       <div className={commonStyles.card}>
         <div className={commonStyles.responsiveTable}>
-          <Table columns={columns} data={displayServices} />
+          <Table 
+            columns={columns} 
+            data={displayServices} 
+            sortConfig={sortConfig}
+            onSort={(key) => {
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }));
+            }}
+          />
         </div>
 
         {/* Global Pagination Footer - Fixed Design */}

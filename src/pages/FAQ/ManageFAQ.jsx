@@ -23,6 +23,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import FAQForm from "./FAQForm";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "../Coupon/coupon.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
@@ -93,13 +94,16 @@ const ManageFAQ = () => {
 
   const faqs = useMemo(() => {
     const list = Array.isArray(data) ? data : (data?.data || []);
+    // Filter out Query Reasons
+    let filteredList = list.filter(item => item.faqType !== "User_Query" && item.faqType !== "Coordinator_Query");
+    
     if (activeStatusFilter === "Active") {
-      return list.filter(c => c.isActive !== false);
+      return filteredList.filter(c => c.isActive !== false);
     }
     if (activeStatusFilter === "Inactive") {
-      return list.filter(c => c.isActive === false);
+      return filteredList.filter(c => c.isActive === false);
     }
-    return list;
+    return filteredList;
   }, [data, activeStatusFilter]);
 
   const totalPages = data?.totalPages || 1;
@@ -519,6 +523,15 @@ const ManageFAQ = () => {
             }
           />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={data?.total || faqs.length}
+            onPageChange={setCurrentPage}
+            itemName="FAQs"
+          />
+        )}
       </div>
 
       <Modal

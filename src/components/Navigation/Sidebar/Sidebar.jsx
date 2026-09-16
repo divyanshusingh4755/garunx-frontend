@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { AuthContext } from "../../../context/authContext";
 import {
   LayoutDashboard,
@@ -25,13 +25,16 @@ import {
   ChevronDown,
   Layers,
   Image,
+  Ticket,
+  Shield,
 } from "lucide-react";
 import logo from "../../../assets/images/gx-logo.png";
 import styles from "./sidebar.module.css";
 
 const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
   const { logout } = useContext(AuthContext);
-  const [isLocationOpen, setIsLocationOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState("");
+  const location = useLocation();
 
   const menuItems = [
     {
@@ -48,9 +51,10 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     {
       name: "Locations",
       icon: <MapPin size={20} />,
-      path: "/manage-location",
+      path: "#",
       hasDropdown: true,
       subItems: [
+        { name: "Manage Location", path: "/manage-location" },
         { name: "Manage City", path: "/manage-city" },
         { name: "Manage State", path: "/manage-state" },
       ],
@@ -97,9 +101,20 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       icon: <ShieldCheck size={20} />,
       path: "/policy",
     },
+    {
+      name: "RBAC Settings",
+      icon: <Shield size={20} />,
+      path: "#", // Dummy path for dropdown parent
+      hasDropdown: true,
+      subItems: [
+        { name: "Roles", path: "/rbac/roles" },
+        { name: "Permissions", path: "/rbac/permissions" },
+        { name: "Admin Users", path: "/rbac/users" },
+      ]
+    },
     { name: "Coupons & Offers", icon: <Tag size={20} />, path: "/coupons" },
     { name: "Tax Management", icon: <Settings size={20} />, path: "/tax-management" },
-    { name: "Reviews", icon: <Star size={20} />, path: "/reviews" },
+    { name: "Reviews", icon: <Star size={20} />, path: "/manage-reviews" },
     { name: "Queries", icon: <HelpCircle size={20} />, path: "/queries" },
     {
       name: "Theme Setting",
@@ -109,6 +124,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     // Remaining items not in the requested list
     { name: "Payments", icon: <CreditCard size={20} />, path: "/payments" },
     { name: "FAQs", icon: <HelpCircle size={20} />, path: "/faq" },
+    { name: "Query Reason", icon: <HelpCircle size={20} />, path: "/query-reason" },
     { name: "Notifications", icon: <Bell size={20} />, path: "/notifications" },
   ];
 
@@ -137,12 +153,16 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
               <div className={styles.navItemContainer}>
                 <NavLink
                   to={item.path}
-                  className={({ isActive }) =>
-                    `${styles.navItem} ${isActive ? styles.active : ""}`
-                  }
-                  onClick={() =>
-                    item.hasDropdown && setIsLocationOpen(!isLocationOpen)
-                  }
+                  className={({ isActive }) => {
+                    const isDropdownActive = item.hasDropdown && item.subItems.some(sub => location.pathname.startsWith(sub.path));
+                    return `${styles.navItem} ${(isActive && !item.hasDropdown) || isDropdownActive ? styles.active : ""}`;
+                  }}
+                  onClick={(e) => {
+                    if (item.hasDropdown) {
+                      e.preventDefault();
+                      setOpenDropdown(openDropdown === item.name ? "" : item.name);
+                    }
+                  }}
                 >
                   <span className={styles.icon}>{item.icon}</span>
                   {!isCollapsed && (
@@ -153,16 +173,16 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
                 {item.hasDropdown && !isCollapsed && (
                   <ChevronDown
                     size={16}
-                    className={`${styles.chevron} ${isLocationOpen ? styles.rotate : ""}`}
+                    className={`${styles.chevron} ${openDropdown === item.name ? styles.rotate : ""}`}
                     onClick={(e) => {
                       e.preventDefault();
-                      setIsLocationOpen(!isLocationOpen);
+                      setOpenDropdown(openDropdown === item.name ? "" : item.name);
                     }}
                   />
                 )}
               </div>
 
-              {item.hasDropdown && isLocationOpen && !isCollapsed && (
+              {item.hasDropdown && openDropdown === item.name && !isCollapsed && (
                 <div className={styles.subMenu}>
                   {item.subItems.map((sub, i) => (
                     <NavLink

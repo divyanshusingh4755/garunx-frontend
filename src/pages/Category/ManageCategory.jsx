@@ -35,6 +35,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import CategoryForm from "./CategoryForm";
 import RichTextEditor from "../../components/UI/RichTextEditor";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./manageCategory.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css"; // Reuse some layout styles
@@ -664,24 +665,14 @@ const ManageCategory = () => {
           <Table columns={dynamicColumns} data={categories} />
         </div>
 
-        {totalPages > 1 && (
-          <div className={styles.pagination}>
-            <span className={styles.entryText}>
-              Showing page <b>{page}</b> of <b>{totalPages}</b>
-            </span>
-            <button
-              disabled={page === 1}
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              disabled={page >= totalPages}
-              onClick={() => setPage(p => p + 1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={data?.pagination?.total || categories.length}
+            onPageChange={setPage}
+            itemName="categories"
+          />
         )}
       </div>
 

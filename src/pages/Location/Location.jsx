@@ -10,7 +10,7 @@ import {
 import styles from "./addLocation.module.css";
 import { toast } from "react-hot-toast";
 
-const AddLocation = ({ onClose }) => {
+const AddLocation = ({ onClose, isPopup }) => {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
@@ -104,8 +104,8 @@ const AddLocation = ({ onClose }) => {
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.contentGrid}>
+    <div className={isPopup ? "" : styles.container}>
+      <div className={isPopup ? "" : styles.contentGrid}>
         <div className={styles.formCard}>
           <div className={styles.sectionTitle}>
              <MapPin size={18} color="#0076BE" /> <span>General Information</span>
@@ -196,23 +196,63 @@ const AddLocation = ({ onClose }) => {
               </div>
             </div>
 
-            <div className={styles.inputGroup}>
-              <label>FULL ADDRESS *</label>
-              <textarea
-                required
-                rows="2"
-                placeholder="Enter complete building/street address..."
-                value={formData.fullAddress}
-                onChange={(e) =>
-                  setFormData({ ...formData, fullAddress: e.target.value })
-                }
-              ></textarea>
+            <div className={styles.inputGrid}>
+              <div className={styles.inputGroup}>
+                <label>FULL ADDRESS *</label>
+                <textarea
+                  required
+                  style={{ height: "120px" }}
+                  placeholder="Enter complete building/street address..."
+                  value={formData.fullAddress}
+                  onChange={(e) =>
+                    setFormData({ ...formData, fullAddress: e.target.value })
+                  }
+                ></textarea>
+              </div>
+              
+              <div className={styles.inputGroup}>
+                <label>LOCATION IMAGE</label>
+                <label
+                  className={`${styles.imageDropzone} ${imageUrl ? styles.hasPreview : ""}`}
+                  style={{ height: "120px", borderRadius: "12px", border: "1px dashed #e0e5f2" }}
+                >
+                  {uploading ? (
+                    <div className={styles.uploadStatus}>
+                      <Loader2 className="gx-spin" size={24} />
+                    </div>
+                  ) : imageUrl ? (
+                    <div className={styles.previewContainer}>
+                      <img
+                        src={imageUrl}
+                        alt="Preview"
+                        className={styles.previewImage}
+                        style={{ borderRadius: "10px" }}
+                      />
+                      <div className={styles.reuploadOverlay}>
+                        <Upload size={16} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={styles.placeholder} style={{ gap: "4px" }}>
+                      <Upload size={18} />
+                      <strong style={{ fontSize: "12px" }}>Select Image</strong>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    hidden
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    disabled={uploading}
+                  />
+                </label>
+              </div>
             </div>
 
             <div className={styles.inputGroup}>
               <label>DESCRIPTION</label>
               <textarea
-                rows="3"
+                rows="2"
                 placeholder="Briefly describe this location..."
                 value={formData.description}
                 onChange={(e) =>
@@ -237,47 +277,6 @@ const AddLocation = ({ onClose }) => {
                 </button>
             </div>
           </form>
-        </div>
-
-        {/* --- IMAGE UPLOAD CARD --- */}
-        <div className={styles.mediaCard}>
-          <div className={styles.sectionTitle}>
-            <Info size={18} /> <span>Visual Documentation</span>
-          </div>
-          <label
-            className={`${styles.imageDropzone} ${imageUrl ? styles.hasPreview : ""}`}
-          >
-            {uploading ? (
-              <div className={styles.uploadStatus}>
-                <Loader2 className={styles.spin} size={40} />
-                <p>Uploading...</p>
-              </div>
-            ) : imageUrl ? (
-              <div className={styles.previewContainer}>
-                <img
-                  src={imageUrl}
-                  alt="Preview"
-                  className={styles.previewImage}
-                />
-                <div className={styles.reuploadOverlay}>
-                  <Upload size={20} />
-                  <span>Change Image</span>
-                </div>
-              </div>
-            ) : (
-              <div className={styles.placeholder}>
-                <Upload size={20} />
-                <strong>Select Image</strong>
-              </div>
-            )}
-            <input
-              type="file"
-              hidden
-              accept="image/*"
-              onChange={handleImageUpload}
-              disabled={uploading}
-            />
-          </label>
         </div>
       </div>
     </div>

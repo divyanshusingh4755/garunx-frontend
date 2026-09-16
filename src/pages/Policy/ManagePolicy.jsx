@@ -27,6 +27,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import PolicyForm from "./PolicyForm";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./policy.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
@@ -104,6 +105,8 @@ const ManagePolicy = () => {
     }
     return list;
   }, [data, activeStatusFilter]);
+
+  const totalPages = data?.totalPages || 1;
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updatePolicy(selectedPolicy._id?.$oid || selectedPolicy._id, payload),
@@ -469,6 +472,15 @@ const ManagePolicy = () => {
           }
         />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={data?.total || policies.length}
+            onPageChange={setCurrentPage}
+            itemName="policies"
+          />
+        )}
       </div>
 
       <Modal

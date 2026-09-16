@@ -5,6 +5,7 @@ import {
   getUserById,
   verifyUserDocuments,
   verifyCoordinator,
+  verifyBankDocument,
 } from "../../services/userServices";
 import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
 import {
@@ -116,6 +117,16 @@ const AgentDetail = () => {
     },
   });
 
+  const verifyBankMutation = useMutation({
+    mutationFn: (payload) => verifyBankDocument(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["user", id]);
+      setShowRejectModal(false);
+      setRejectionReason("");
+      alert("Bank verification status updated successfully!");
+    },
+  });
+
   // --- Handlers ---
   const handleApproveKYC = () => {
     // Check if documents exist before approving
@@ -129,10 +140,25 @@ const AgentDetail = () => {
     verifyMutation.mutate({ userId: id, type: "document", status: "APPROVED" });
   };
 
+  const handleApproveBank = () => {
+    const hasBankDoc = userData?.bankDocumentVerification?.bankPassbook;
+    if (!hasBankDoc) {
+      return alert("Cannot approve! Bank document is missing.");
+    }
+    verifyBankMutation.mutate({ userId: id, type: "bank", status: "APPROVED" });
+  };
+
   const handleRejectSubmit = () => {
     if (!rejectionReason.trim()) return alert("Please enter a reason");
     if (rejectType === "COORDINATOR") {
       approveCoordinatorMutation.mutate({ status: "REJECTED", rejectionReason });
+    } else if (rejectType === "BANK") {
+      verifyBankMutation.mutate({
+        userId: id,
+        type: "bank",
+        status: "REJECTED",
+        rejectionReason,
+      });
     } else {
       verifyMutation.mutate({
         userId: id,
@@ -246,6 +272,33 @@ const AgentDetail = () => {
               disabled={userData?.documentVerification?.status === "APPROVED"}
             >
               <XCircle size={18} /> Reject KYC
+            </button>
+
+            {/* Header Approve/Reject for Bank */}
+            <button
+              className={styles.approveBtn}
+              style={{
+                background: "#fff",
+                opacity: (!userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED") ? 0.5 : 1,
+                cursor: (!userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED")
+                  ? "not-allowed"
+                  : "pointer",
+              }}
+              onClick={handleApproveBank}
+              disabled={!userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED"}
+            >
+              <CheckCircle size={14} /> {userData?.bankDocumentVerification?.status === "APPROVED" ? "Bank Approved" : "Approve Bank"}
+            </button>
+            <button
+              className={styles.rejectBtn}
+              style={{
+                opacity: userData?.bankDocumentVerification?.status === "APPROVED" ? 0.5 : 1,
+                cursor: userData?.bankDocumentVerification?.status === "APPROVED" ? "not-allowed" : "pointer",
+              }}
+              onClick={() => { setRejectType("BANK"); setShowRejectModal(true); }}
+              disabled={userData?.bankDocumentVerification?.status === "APPROVED"}
+            >
+              <XCircle size={18} /> Reject Bank
             </button>
             <button
               className={

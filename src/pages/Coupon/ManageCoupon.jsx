@@ -26,6 +26,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import CouponForm from "./CouponForm";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./coupon.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
@@ -218,6 +219,16 @@ const ManageCoupon = () => {
     if (Array.isArray(payload.packages)) {
       payload.packages = payload.packages.map(p => typeof p === 'object' && p !== null ? (p._id || p.id || p) : p);
     }
+
+    // Clean up restricted fields
+    delete payload.version;
+    delete payload.usedCount;
+    delete payload.isActive;
+    delete payload.createdAt;
+    delete payload.updatedAt;
+    delete payload._id;
+    delete payload.__v;
+    delete payload.id;
 
     updateMutation.mutate(payload);
   };
@@ -854,6 +865,15 @@ const ManageCoupon = () => {
             }
           />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={data?.total || coupons.length}
+            onPageChange={setCurrentPage}
+            itemName="coupons"
+          />
+        )}
       </div>
 
       <Modal

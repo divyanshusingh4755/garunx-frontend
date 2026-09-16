@@ -42,7 +42,14 @@ import ManagePolicy from "./pages/Policy/ManagePolicy";
 import ManageBanner from "./pages/Banner/ManageBanner";
 import ManageCoupon from "./pages/Coupon/ManageCoupon";
 import ManageFAQ from "./pages/FAQ/ManageFAQ";
+import ManageQueryReason from "./pages/QueryReason/ManageQueryReason";
 import TaxManagement from "./pages/TaxManagement/TaxManagement";
+import ManagePermissions from "./pages/RBAC/Permissions/ManagePermissions";
+import ManageRoles from "./pages/RBAC/Roles/ManageRoles";
+import ManageAdminUsers from "./pages/RBAC/AdminUsers/ManageAdminUsers";
+import ManageReview from "./pages/Review/ManageReview";
+import ManageQuery from "./pages/Query/ManageQuery";
+import ManageNotificationTemplates from "./pages/Notification/ManageNotificationTemplates";
 
 function App() {
   const { token, role } = useAuth();
@@ -119,7 +126,14 @@ function App() {
           <Route path="/banner" element={<ManageBanner />} />
           <Route path="/coupons" element={<ManageCoupon />} />
           <Route path="/faq" element={<ManageFAQ />} />
+          <Route path="/query-reason" element={<ManageQueryReason />} />
           <Route path="/tax-management" element={<TaxManagement />} />
+          <Route path="/manage-reviews" element={<ManageReview />} />
+          <Route path="/queries" element={<ManageQuery />} />
+          <Route path="/notifications" element={<ManageNotificationTemplates />} />
+          <Route path="/rbac/permissions" element={<ManagePermissions />} />
+          <Route path="/rbac/roles" element={<ManageRoles />} />
+          <Route path="/rbac/users" element={<ManageAdminUsers />} />
         </Route>
 
         {/* Global Redirect */}

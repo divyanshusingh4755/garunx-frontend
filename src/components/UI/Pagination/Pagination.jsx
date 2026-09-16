@@ -19,12 +19,8 @@ const Pagination = ({
       </div>
 
       <div className={styles.paginationControls}>
-        <span className={styles.pageNumber}>
-          Page <b>{currentPage}</b> of <b>{totalPages}</b>
-        </span>
-
         <button
-          className={styles.pageBtn}
+          className={`${styles.pageBtn} ${currentPage === 1 ? styles.disabledBtn : ""}`}
           onClick={() => {
             onPageChange(Math.max(currentPage - 1, 1));
             window.scrollTo(0, 0);
@@ -33,11 +29,14 @@ const Pagination = ({
           title="Previous Page"
         >
           <ChevronLeft size={16} />
-          <span>Prev</span>
         </button>
 
+        <span className={styles.pageNumber}>
+          <b>{currentPage}</b> / {totalPages}
+        </span>
+
         <button
-          className={styles.pageBtn}
+          className={`${styles.pageBtn} ${currentPage >= totalPages ? styles.disabledBtn : ""}`}
           onClick={() => {
             onPageChange(Math.min(currentPage + 1, totalPages));
             window.scrollTo(0, 0);
@@ -45,7 +44,6 @@ const Pagination = ({
           disabled={currentPage >= totalPages}
           title="Next Page"
         >
-          <span>Next</span>
           <ChevronRight size={16} />
         </button>
       </div>

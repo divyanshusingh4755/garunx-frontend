@@ -30,6 +30,9 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import TierForm from "./TierForm";
+import RichTextEditor from "../../components/UI/RichTextEditor";
+import Pagination from "../../components/UI/Pagination/Pagination";
+import styles from "./tier.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
@@ -474,10 +477,14 @@ const ManageTier = () => {
         </div>
       </div>
 
-      {tiers.length > 10 && (
-        <div className={styles.paginationStickyBar}>
-          {/* Pagination UI logic here if needed */}
-        </div>
+      {totalPages >= 1 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={data?.total || tiers.length}
+          onPageChange={setCurrentPage}
+          itemName="tiers"
+        />
       )}
 
       <Modal

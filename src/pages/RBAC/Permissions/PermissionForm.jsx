@@ -1,0 +1,109 @@
+import React, { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Loader2, AlignLeft, Shield, Layers } from "lucide-react";
+import { createPermission, updatePermission } from "../../../services/rbacServices";
+import styles from "./permissions.module.css";
+import { toast } from "react-hot-toast";
+
+const PermissionForm = ({ editData, onClose, onSuccess }) => {
+  const queryClient = useQueryClient();
+  const [formData, setFormData] = useState({
+    name: editData?.name || "",
+    description: editData?.description || "",
+    module: editData?.module || "",
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data) =>
+      editData?._id ? updatePermission({ id: editData._id?.$oid || editData._id, payload: data }) : createPermission(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["permissions"]);
+      if (onSuccess) onSuccess();
+      if (onClose) onClose();
+      toast.success(editData?._id ? "Permission updated successfully" : "Permission created successfully");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || err?.message || "Something went wrong");
+    }
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.name || !formData.module) {
+      return toast.error("Name and Module are required");
+    }
+    mutation.mutate(formData);
+  };
+
+  return (
+    <div className={styles.formContainer}>
+      <form onSubmit={handleSubmit}>
+        <div className={styles.formGrid} style={{ gridTemplateColumns: "1fr", gap: "20px" }}>
+          {/* Full Width Column */}
+          <div className={styles.inputsColumn} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
+            
+            <div className={styles.fieldRow} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" }}>
+              <div className={styles.field}>
+                <label>
+                  <Shield size={14} /> PERMISSION NAME
+                </label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g. USER_CREATE"
+                  required
+                />
+              </div>
+
+              <div className={styles.field}>
+                <label>
+                  <Layers size={14} /> MODULE
+                </label>
+                <input
+                  type="text"
+                  value={formData.module}
+                  onChange={(e) => setFormData({ ...formData, module: e.target.value })}
+                  placeholder="e.g. USER_MANAGEMENT"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className={styles.field}>
+              <label>
+                <AlignLeft size={14} /> DESCRIPTION
+              </label>
+              <textarea
+                rows="4"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                required
+                placeholder="Enter permission description..."
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.formActions} style={{ marginTop: "20px" }}>
+          <button type="button" onClick={onClose} className={styles.cancelBtn}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={mutation.isPending}
+            className={styles.submitBtn}
+          >
+            {mutation.isPending ? (
+               <>
+                 <Loader2 size={16} className="gx-spin" /> Saving...
+               </>
+            ) : editData?._id ? "Update Permission" : "Create Permission"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default PermissionForm;

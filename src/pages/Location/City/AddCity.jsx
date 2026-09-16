@@ -33,6 +33,7 @@ import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
 import CityForm from "./CityForm";
 import RichTextEditor from "../../../components/UI/RichTextEditor";
+import Pagination from "../../../components/UI/Pagination/Pagination";
 import styles from "./addCity.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
@@ -56,6 +57,8 @@ const AddCity = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   // Search & Filter States
   const [quickSearch, setQuickSearch] = useState("");
@@ -190,6 +193,13 @@ const AddCity = () => {
     }
     return list;
   }, [cities, activeStatus]);
+
+  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredData.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredData, currentPage]);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleCityStatus(id, currentStatus),
@@ -668,7 +678,7 @@ const AddCity = () => {
         <div className={commonStyles.responsiveTable}>
           <Table
           columns={dynamicColumns}
-          data={filteredData}
+          data={paginatedData}
           sortConfig={sortConfig}
           onSort={(key) =>
             setSortConfig((prev) => ({
@@ -679,6 +689,15 @@ const AddCity = () => {
           }
         />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredData.length}
+            onPageChange={setCurrentPage}
+            itemName="cities"
+          />
+        )}
       </div>
 
       <Modal

@@ -11,6 +11,7 @@ import usersStyles from "../Users/users.module.css";
 import detailStyles from "../Location/City/addCity.module.css";
 import { toast } from "react-hot-toast";
 import { exportToCSV } from "../../utils/exportUtils";
+import Pagination from "../../components/UI/Pagination/Pagination";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Tax Name", key: "name", sortable: true },
@@ -33,6 +34,8 @@ const TaxManagement = () => {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [activeStatus, setActiveStatus] = useState("All");
   const [sortConfig, setSortConfig] = useState({ key: "name", direction: "asc" });
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
   
   // Inline edit states for Detail view
   const [editingField, setEditingField] = useState(null);
@@ -105,6 +108,13 @@ const TaxManagement = () => {
     });
   }, [taxesData, appliedSearch, sortConfig, activeStatus]);
 
+  const totalPages = Math.ceil(taxes.length / itemsPerPage);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return taxes.slice(startIndex, startIndex + itemsPerPage);
+  }, [taxes, currentPage]);
+
   const handleEdit = (tax) => {
     setSelectedTax(tax);
     setView("detail");
@@ -132,6 +142,16 @@ const TaxManagement = () => {
       ...selectedTax,
       [key]: valueToUse,
     };
+
+    // Clean up restricted fields that the backend might reject
+    delete payload._id;
+    delete payload.__v;
+    delete payload.id;
+    delete payload.createdAt;
+    delete payload.updatedAt;
+    delete payload.version;
+    delete payload.isActive; // isActive is handled by toggleMutation
+
     updateMutation.mutate(payload);
   };
 
@@ -418,12 +438,21 @@ const TaxManagement = () => {
         <div className={commonStyles.responsiveTable}>
           <Table
             columns={dynamicColumns}
-            data={taxes}
+            data={paginatedData}
             loading={isLoading}
             onSort={(key, direction) => setSortConfig({ key, direction })}
             sortConfig={sortConfig}
           />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={taxes.length}
+            onPageChange={setCurrentPage}
+            itemName="taxes"
+          />
+        )}
       </div>
 
       <Modal

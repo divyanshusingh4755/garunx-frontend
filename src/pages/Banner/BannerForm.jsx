@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { createBanner, updateBanner } from "../../services/bannerServices";
 import { uploadLocationImage } from "../../services/locationServices";
+import { fetchServices } from "../../services/serviceServices";
+import { fetchPackages } from "../../services/packageServices";
 import styles from "./banner.module.css";
 import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -17,9 +19,17 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     image: "",
     displayOrder: "",
     redirectType: "SERVICE",
+    redirectRefId: "",
     isActive: true,
   });
   const [hoveredIndex, setHoveredIndex] = useState(null);
+
+  // Queries for dropdowns
+  const { data: servicesRes } = useQuery({ queryKey: ["servicesForBanner"], queryFn: () => fetchServices({}), enabled: formData.redirectType === "SERVICE" });
+  const servicesList = Array.isArray(servicesRes?.data) ? servicesRes.data : Array.isArray(servicesRes?.services) ? servicesRes.services : Array.isArray(servicesRes) ? servicesRes : [];
+
+  const { data: packagesRes } = useQuery({ queryKey: ["packagesForBanner"], queryFn: () => fetchPackages({}), enabled: formData.redirectType === "PACKAGE" });
+  const packagesList = Array.isArray(packagesRes?.data) ? packagesRes.data : Array.isArray(packagesRes?.packages) ? packagesRes.packages : Array.isArray(packagesRes) ? packagesRes : [];
 
   useEffect(() => {
     if (editData) {
@@ -32,6 +42,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
         image: editData.image || (Array.isArray(editData.images) ? editData.images[0] : ""),
         displayOrder: editData.displayOrder || "",
         redirectType: editData.redirect?.type || "SERVICE",
+        redirectRefId: editData.redirect?.refId || "",
         isActive: editData.isActive !== false,
       });
     }
@@ -82,6 +93,10 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     if (!formData.displayOrder) {
       return toast.error("Display order is required");
     }
+    
+    if (!formData.redirectRefId) {
+      return toast.error("Please select a target for the redirect");
+    }
 
     const orderNum = Number(formData.displayOrder);
     if (isNaN(orderNum) || orderNum < 1) {
@@ -100,11 +115,13 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
       ...formData,
       displayOrder: orderNum,
       redirect: { 
-        type: formData.redirectType
+        type: formData.redirectType,
+        refId: formData.redirectRefId
       },
     };
     
     delete payload.redirectType;
+    delete payload.redirectRefId;
 
     if (editData) {
       updateMutation.mutate(payload);
@@ -188,12 +205,31 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <select
             value={formData.redirectType}
             onChange={(e) =>
-              setFormData({ ...formData, redirectType: e.target.value })
+              setFormData({ ...formData, redirectType: e.target.value, redirectRefId: "" })
             }
             required
           >
             <option value="SERVICE">Service</option>
             <option value="PACKAGE">Package</option>
+          </select>
+        </div>
+
+        <div className={styles.field}>
+          <label>Redirect Target *</label>
+          <select
+            value={formData.redirectRefId}
+            onChange={(e) =>
+              setFormData({ ...formData, redirectRefId: e.target.value })
+            }
+            required
+          >
+            <option value="">Select {formData.redirectType === "SERVICE" ? "Service" : "Package"}</option>
+            {formData.redirectType === "SERVICE" && servicesList.map(s => (
+              <option key={s._id || s.id} value={s._id || s.id}>{s.name}</option>
+            ))}
+            {formData.redirectType === "PACKAGE" && packagesList.map(p => (
+              <option key={p._id || p.id} value={p._id || p.id}>{p.name}</option>
+            ))}
           </select>
         </div>
 

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "../Location/locationList.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 
@@ -170,6 +171,20 @@ const BookingList = () => {
             }}
           >
             {row.customerName || "N/A"}
+          </span>
+        );
+      } else if (key === "bookingReference") {
+        config.render = (row) => (
+          <span
+            className={styles.locationNameLink}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const locId = row._id?.$oid || row._id;
+              navigate(`/booking/${locId}`);
+            }}
+          >
+            {row.bookingReference || "N/A"}
           </span>
         );
       } else if (key === "status") {
@@ -343,42 +358,14 @@ const BookingList = () => {
         </div>
       </div>
       
-      {totalPages > 1 && (
-        <div className={styles.paginationStickyBar}>
-          <div className={styles.paginationInfo}>
-            Showing <b>{bookings.length}</b> bookings
-          </div>
-
-          <div className={styles.paginationControls}>
-            <button
-              className={styles.pageBtn}
-              onClick={() => {
-                setCurrentPage((prev) => Math.max(prev - 1, 1));
-                window.scrollTo(0, 0);
-              }}
-              disabled={currentPage === 1}
-              title="Previous Page"
-            >
-              <ChevronLeft size={18} />
-            </button>
-
-            <span className={styles.pageNumber}>
-              Page <b>{currentPage}</b> of <b>{totalPages}</b>
-            </span>
-
-            <button
-              className={styles.pageBtn}
-              onClick={() => {
-                setCurrentPage((prev) => Math.min(prev + 1, totalPages));
-                window.scrollTo(0, 0);
-              }}
-              disabled={currentPage === totalPages}
-              title="Next Page"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </div>
+      {totalPages >= 1 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={data?.totalItems || data?.totalBookings || bookings.length}
+          onPageChange={setCurrentPage}
+          itemName="bookings"
+        />
       )}
     </div>
   );

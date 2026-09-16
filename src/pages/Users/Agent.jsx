@@ -15,6 +15,7 @@ import { fetchUsers, deactivateUser } from "../../services/userServices";
 import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./users.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { useEffect } from "react";
@@ -390,32 +391,15 @@ const Agents = () => {
           />
         </div>
 
-        {/* 👇 Condition: Sirf 10 se zyada coordinators hone par hi pagination dikhega */}
-        {rawData.length > 10 && (
-          <div className={styles.footer}>
-            <span className={styles.entryText}>
-              Showing <b>{rawData.length}</b> coordinators
-            </span>
-            <div className={styles.pagination}>
-              <button
-                disabled={page === 1}
-                onClick={() => setPage((p) => p - 1)}
-                className={styles.deleteBtn}
-              >
-                <ChevronLeft size={24} />
-              </button>
-              <span className={styles.pageInfo}>
-                Page {page} of {apiResponse?.pagination?.pages || 1}
-              </span>
-              <button
-                disabled={page >= (apiResponse?.pagination?.pages || 1)}
-                onClick={() => setPage((p) => p + 1)}
-                className={styles.deleteBtn}
-              >
-                <ChevronRight size={24} />
-              </button>
-            </div>
-          </div>
+        {/* Always show pagination if there are pages */}
+        {((apiResponse?.pagination?.pages || 1) >= 1) && (
+          <Pagination
+            currentPage={page}
+            totalPages={apiResponse?.pagination?.pages || 1}
+            totalItems={apiResponse?.pagination?.total || rawData.length}
+            onPageChange={setPage}
+            itemName="coordinators"
+          />
         )}
       </div>
     </div>

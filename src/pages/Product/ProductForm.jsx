@@ -45,13 +45,15 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
   });
 
   const categoriesList = useMemo(() => {
-    if (!categoriesRes) return [];
-    if (Array.isArray(categoriesRes)) return categoriesRes;
-    if (Array.isArray(categoriesRes?.data?.data)) return categoriesRes.data.data;
-    if (Array.isArray(categoriesRes?.data?.categories)) return categoriesRes.data.categories;
-    if (Array.isArray(categoriesRes?.categories)) return categoriesRes.categories;
-    if (Array.isArray(categoriesRes?.data)) return categoriesRes.data;
-    return [];
+    let list = [];
+    if (!categoriesRes) list = [];
+    else if (Array.isArray(categoriesRes)) list = categoriesRes;
+    else if (Array.isArray(categoriesRes?.data?.data)) list = categoriesRes.data.data;
+    else if (Array.isArray(categoriesRes?.data?.categories)) list = categoriesRes.data.categories;
+    else if (Array.isArray(categoriesRes?.categories)) list = categoriesRes.categories;
+    else if (Array.isArray(categoriesRes?.data)) list = categoriesRes.data;
+
+    return list.filter(cat => String(cat.type).toLowerCase() === "product");
   }, [categoriesRes]);
 
   const itemsList = useMemo(() => {
@@ -196,39 +198,7 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
               </div>
             </div>
 
-            {formData.isBundled && (
-              <div className="gx-input-group" style={{ marginTop: '20px' }}>
-                <label className="gx-label">BUNDLED ITEMS</label>
-                <div style={{ 
-                  display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '150px', 
-                  overflowY: 'auto', padding: '10px', border: '1px solid #ddd', borderRadius: '8px',
-                  background: '#fcfcfc'
-                }}>
-                  {itemsList.length === 0 ? (
-                    <span style={{ fontSize: '13px', color: '#888' }}>No items available</span>
-                  ) : itemsList.map(item => {
-                    const isChecked = (formData.items || []).includes(item._id);
-                    return (
-                      <label key={item._id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '14px', color: '#333', padding: '4px 0' }}>
-                        <input 
-                          type="checkbox" 
-                          checked={isChecked} 
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setFormData({ ...formData, items: [...(formData.items || []), item._id] });
-                            } else {
-                              setFormData({ ...formData, items: (formData.items || []).filter(id => id !== item._id) });
-                            }
-                          }}
-                          style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                        />
-                        <span>{item.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+
           </div>
           
           {/* Right: Media */}

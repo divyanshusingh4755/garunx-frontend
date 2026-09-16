@@ -37,13 +37,28 @@ const PackageDetail = () => {
     queryFn: () => fetchPackageDetail(id),
   });
 
-  const statusMutation = useMutation({
-    mutationFn: (isActive) => updatePackageStatus(id, isActive),
-    onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", id]);
-      queryClient.invalidateQueries(["packages"]);
-    },
-  });
+
+
+  // --- 🪄 AUTO-ACTIVATION EFFECT ---
+  React.useEffect(() => {
+    if (pkg && pkg.isActive === false) {
+      // Run diagnosis in background whenever package data updates
+      fetchPackageDiagnostics(id).then(diag => {
+        if (!diag.isActive) {
+          const issues = diag.issues || [];
+          const actualIssues = issues.filter(i => !i.message.toLowerCase().includes("is inactive"));
+          if (actualIssues.length === 0) {
+            // Background auto-activate
+            updatePackageStatus(id, true).then(() => {
+              queryClient.invalidateQueries(["packageDetail", id]);
+              queryClient.invalidateQueries(["packages"]);
+              toast.success(`Package "${pkg.name}" is now fully configured and AUTO-ACTIVATED! 🚀`, { duration: 5000, icon: "✨" });
+            }).catch(console.error);
+          }
+        }
+      }).catch(console.error);
+    }
+  }, [pkg, id, queryClient]);
 
   if (isLoading) return <Loader fullPage={true} text="Loading Package..." />;
 
@@ -121,13 +136,21 @@ const PackageDetail = () => {
                   toast.success(`✅ Package is ACTIVE`, { duration: 4000, icon: "🟢" });
                 } else {
                   const issues = diag.issues || [];
-                  const issueMessages = issues.map(i => i.message).join(" | ");
-                  toast.error(
-                    issues.length > 0
-                      ? `Package is INACTIVE — ${issueMessages}`
-                      : `Package is INACTIVE. Please review and activate.`,
-                    { duration: 6000 }
-                  );
+                  // The backend might return an issue saying the package itself is inactive. We ignore that to check real issues.
+                  const actualIssues = issues.filter(i => !i.message.toLowerCase().includes("is inactive"));
+                  
+                  if (actualIssues.length === 0) {
+                    try {
+                      await updatePackageStatus(id, true);
+                      queryClient.invalidateQueries(["packageDetail", id]);
+                      toast.success(`Package has been AUTO-ACTIVATED successfully!`);
+                    } catch (e) {
+                      toast.error("Auto-activation failed.");
+                    }
+                  } else {
+                    const issueMessages = actualIssues.map(i => i.message).join(" | ");
+                    toast.error(`Package is INACTIVE — ${issueMessages}`, { duration: 6000 });
+                  }
                 }
               } catch (e) {
                 toast.error("Failed to fetch diagnostics");

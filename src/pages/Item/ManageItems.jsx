@@ -7,6 +7,7 @@ import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import ItemForm from "./ItemForm";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "../Product/manageProduct.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
@@ -27,6 +28,8 @@ const ManageItems = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   // Debounce search
   useEffect(() => {
@@ -87,6 +90,13 @@ const ManageItems = () => {
       return matchesSearch && matchesStatus;
     });
   }, [itemsList, appliedSearch, activeStatus]);
+
+  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredItems.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredItems, currentPage]);
 
   const handleInlineSave = (key) => {
     if (!selectedItem) return;
@@ -337,8 +347,17 @@ const ManageItems = () => {
 
       <div className={commonStyles.card}>
         <div className={commonStyles.responsiveTable}>
-          <Table columns={columns} data={filteredItems} className="no-scroll-table" />
+          <Table columns={columns} data={paginatedData} className="no-scroll-table" />
         </div>
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredItems.length}
+            onPageChange={setCurrentPage}
+            itemName="items"
+          />
+        )}
       </div>
 
       <Modal 

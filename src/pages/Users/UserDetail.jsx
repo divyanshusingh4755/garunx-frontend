@@ -2,10 +2,16 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getUserById, fetchFamilyTree } from "../../services/userServices";
-import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
-import { Pencil, ChevronUp, ChevronDown, User } from "lucide-react";
+import { fetchBookings } from "../../services/bookingServices";
+import { Pencil, ChevronUp, ChevronDown, User, Download } from "lucide-react";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
+import Table from "../../components/UI/Table/Table";
+import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./userDetail.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
+import bookingStyles from "../Location/locationList.module.css";
+import usersStyles from "../Users/users.module.css";
 
 const UserDetail = () => {
   const { id } = useParams(); // Ye hi hamari userId hai
@@ -16,10 +22,26 @@ const UserDetail = () => {
     address: true,
   });
 
+  // Booking states
+  const [bookingPage, setBookingPage] = useState(1);
+  const [bookingSort, setBookingSort] = useState({ key: "createdAt", direction: "desc" });
+
   const { data: apiResponse, isLoading } = useQuery({
     queryKey: ["user", id],
     queryFn: () => getUserById(id),
     enabled: !!id,
+  });
+
+  const { data: bookingsResponse, isLoading: isLoadingBookings } = useQuery({
+    queryKey: ["userBookings", id, bookingPage, bookingSort.key, bookingSort.direction],
+    queryFn: () => fetchBookings({
+      userId: id,
+      page: bookingPage,
+      limit: 10,
+      sortBy: bookingSort.key,
+      sortOrder: bookingSort.direction
+    }),
+    enabled: !!id && activeTab === "Bookings",
   });
 
   const { data: familyTreeResponse } = useQuery({
@@ -30,40 +52,77 @@ const UserDetail = () => {
   const familyTreePayload = familyTreeResponse?.data || familyTreeResponse;
   const familyTreeData = familyTreePayload?.familyTree || familyTreePayload;
 
-  const { data: locationsData } = useQuery({
-    queryKey: ["locations"],
-    queryFn: () => fetchLocations({ limit: 1000 }),
-  });
 
-  const { data: citiesData } = useQuery({
-    queryKey: ["cities"],
-    queryFn: () => fetchAllCities({ limit: 1000 }),
-  });
-
-  const { data: statesData } = useQuery({
-    queryKey: ["states"],
-    queryFn: () => fetchAllStates({ limit: 1000 }),
-  });
   
-  const locations = Array.isArray(locationsData) ? locationsData : (locationsData?.data || []);
-  const cities = Array.isArray(citiesData) ? citiesData : (citiesData?.data || []);
-  const states = Array.isArray(statesData) ? statesData : (statesData?.data || []);
-
-  const getLocationName = (locId) => {
-    if (!locId) return "Unknown";
-    let loc = locations.find(l => l.id === locId || l._id === locId);
-    if (loc) return loc.name || loc.city || loc.state || locId;
-
-    loc = cities.find(c => c.id === locId || c._id === locId);
-    if (loc) return loc.city || loc.name || locId;
-
-    loc = states.find(s => s.id === locId || s._id === locId);
-    if (loc) return loc.state || loc.name || locId;
-
-    return locId;
-  };
-
   const userData = apiResponse?.data || apiResponse;
+
+  const bookingColumns = [
+    {
+      header: "BOOKING - ID",
+      key: "bookingReference",
+      render: (row) => (
+        <span
+          className={bookingStyles.locationNameLink}
+          onClick={() => navigate(`/bookings/${row.id}`)}
+        >
+          {row.bookingReference}
+        </span>
+      ),
+    },
+    {
+      header: "BOOKED ON",
+      key: "createdAt",
+      render: (row) => (
+        <span className={commonStyles.cellText}>
+          {new Date(row.createdAt).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })}
+        </span>
+      ),
+    },
+    {
+      header: "BOOKING - STATUS",
+      key: "status",
+      render: (row) => {
+        const val = row.status || "N/A";
+        const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
+        const isOngoing = val === "ACCEPTED" || val === "IN_PROGRESS" || val === "ASSIGNED" || val === "STARTED";
+        
+        const className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
+        let displayVal = val;
+        
+        // Show execution stage if ongoing
+        if (val !== "COMPLETED" && val !== "CANCELLED" && row.execution?.stage) {
+          displayVal = `${val} - ${row.execution.stage}`;
+        }
+        
+        return (
+          <div title={displayVal}>
+            <span className={className}>
+              {displayVal.replace(/_/g, " ")}
+            </span>
+          </div>
+        );
+      }
+    },
+    {
+      header: "SCHEDULED FOR",
+      key: "scheduledAt",
+      render: (row) => (
+        <span className={commonStyles.cellText}>
+          {new Date(row.scheduledAt).toLocaleString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </span>
+      ),
+    },
+  ];
 
   const getFamilyFields = () => {
     const fields = [];
@@ -106,22 +165,11 @@ const UserDetail = () => {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <div className={styles.breadcrumb}>
-          <span onClick={() => navigate("/users")}>Users</span> /{" "}
-          <strong>user Detail</strong>
-        </div>
-        <h1 className={styles.pageTitle}>User Detail</h1>
-      </div>
-
-      <div className={styles.summaryCard}>
-        <div className={styles.profileIconBox}>
-          <User size={20} color="#fff" />
-        </div>
-        <div className={styles.summaryInfo}>
-          {/* user Id ki jagah ab userId (id) dikhegi */}
-          <p>
-            User Id : <strong>{id}</strong>
-          </p>
+        <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+          <button className={commonStyles.backBtn} onClick={() => navigate(-1)}>
+            Back
+          </button>
+          <h1 className={styles.pageTitle} style={{ margin: 0 }}>User Detail</h1>
         </div>
       </div>
 
@@ -138,34 +186,19 @@ const UserDetail = () => {
         >
           Details
         </button>
+        <button
+          className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
+          onClick={() => setActiveTab("Bookings")}
+        >
+          All my bookings
+        </button>
       </div>
 
       <div className={styles.mainContent}>
-        <div className={styles.infoSection}>
-          <div className={styles.detailsGrid}>
-            <div className={styles.column}>
-              <div className={styles.field}>
-                <label>User Id</label>
-                <span>{id}</span>
-              </div>
-              <div className={styles.field}>
-                <label>Email</label>
-                <div className={styles.editableField}>
-                  <span>{userData?.email || "N/A"}</span>
-                </div>
-              </div>
-              <div className={styles.field}>
-                <label>Saved Location</label>
-                <div className={styles.editableField}>
-                  <span>
-                    {userData?.savedLocations && userData.savedLocations.length > 0
-                      ? userData.savedLocations.map(locId => getLocationName(locId)).join(", ")
-                      : "N/A"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
+        {activeTab === "Details" && (
+          <React.Fragment>
+            <div className={styles.infoSection}>
+              <div className={styles.detailsGrid}>
             <div className={styles.column}>
               <div className={styles.field}>
                 <label>Full Name</label>
@@ -180,6 +213,21 @@ const UserDetail = () => {
                 </div>
               </div>
             </div>
+
+            <div className={styles.column}>
+              {userData?.userId && (
+                <div className={styles.field}>
+                  <label>User Id</label>
+                  <span>{userData.userId}</span>
+                </div>
+              )}
+              <div className={styles.field}>
+                <label>Email</label>
+                <div className={styles.editableField}>
+                  <span>{userData?.email || "N/A"}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -188,13 +236,26 @@ const UserDetail = () => {
           <div
             className={styles.sectionHeader}
             onClick={() => toggleSection("family")}
+            style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
           >
             <h3>Family Tree Information</h3>
-            {openSections.family ? (
-              <ChevronUp size={20} />
-            ) : (
-              <ChevronDown size={20} />
-            )}
+            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+              <button 
+                className={commonStyles.secondaryBtn} 
+                style={{ padding: "4px 10px", fontSize: "12px", height: "auto" }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  exportDataAPI(`/family-tree/users/${id}/export`, { memberIds: (familyTreeData?.nodes || []).map(extractExportId).filter(Boolean) }, "Family_Tree_Export");
+                }}
+              >
+                <Download size={14} /> Export
+              </button>
+              {openSections.family ? (
+                <ChevronUp size={20} />
+              ) : (
+                <ChevronDown size={20} />
+              )}
+            </div>
           </div>
           {openSections.family && (
             <div className={styles.detailsGrid}>
@@ -281,6 +342,42 @@ const UserDetail = () => {
           )}
         </div>
         */}
+        </React.Fragment>
+        )}
+
+        {activeTab === "Bookings" && (
+          <div className={commonStyles.card}>
+            {isLoadingBookings ? (
+              <Loader text="Loading Bookings..." />
+            ) : (
+              <>
+                <div className={commonStyles.responsiveTable} style={{ height: '350px', overflowY: 'auto', width: '100%', margin: '0', marginBottom: '60px' }}>
+                  <Table
+                    columns={bookingColumns}
+                    data={bookingsResponse?.data || []}
+                    sortConfig={bookingSort}
+                    onSort={(key) =>
+                      setBookingSort((p) => ({
+                        key,
+                        direction:
+                          p.key === key && p.direction === "asc" ? "desc" : "asc",
+                      }))
+                    }
+                  />
+                </div>
+                {((bookingsResponse?.totalPages || 1) >= 1) && (
+                  <Pagination
+                    currentPage={bookingPage}
+                    totalPages={bookingsResponse?.totalPages || 1}
+                    totalItems={bookingsResponse?.total || (bookingsResponse?.data || []).length}
+                    onPageChange={setBookingPage}
+                    itemName="bookings"
+                  />
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

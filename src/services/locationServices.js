@@ -70,7 +70,7 @@ export const fetchLocations = async (filters = {}) => {
     
     // Normalize function
     const normalize = (item) => {
-      const normalizedId = item._id?.$oid || item._id || item.id || item._id;
+      const normalizedId = item.id || item._id?.$oid || item._id;
       return {
         ...item,
         id: normalizedId,
@@ -118,6 +118,22 @@ export const fetchLocationById = async (id) => {
   } catch (error) {
     console.error("Fetch Single Location Error:", error);
     throw error;
+  }
+};
+
+export const fetchLocationsByIds = async (ids) => {
+  if (!ids || ids.length === 0) return [];
+  try {
+    const response = await axiosInstance.post(API_ENDPOINTS.GET_SINGLE_LOCATION, {
+      locationIds: ids
+    });
+    let responseData = response.data?.data || response.data?.locations || response.data;
+    if (responseData?.locations) responseData = responseData.locations;
+    if (!Array.isArray(responseData)) return responseData ? [responseData] : [];
+    return responseData;
+  } catch (error) {
+    console.error("Fetch Locations by IDs Error:", error);
+    return [];
   }
 };
 
@@ -265,7 +281,7 @@ export const fetchAllCities = async (params = {}) => {
 
     const normalize = (item) => ({
       ...item,
-      id: item._id?.$oid || item._id,
+      id: item.id || item._id?.$oid || item._id,
       city: item.name || item.city, // Map 'name' from backend to 'city' for UI
       state: item.stateId?.name || item.state, // Extract state name from nested stateId object
       // Store IDs separately for editing/selection
@@ -425,13 +441,13 @@ export const fetchAllStates = async (params = {}) => {
     if (Array.isArray(result)) {
       result = result.map(item => ({
         ...item,
-        id: item._id?.$oid || item._id,
+        id: item.id || item._id?.$oid || item._id,
         state: item.state || item.name // Backward compatibility for UI
       }));
     } else if (result?.data && Array.isArray(result.data)) {
       result.data = result.data.map(item => ({
         ...item,
-        id: item._id?.$oid || item._id,
+        id: item.id || item._id?.$oid || item._id,
         state: item.state || item.name
       }));
     }

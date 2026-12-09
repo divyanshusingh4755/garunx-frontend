@@ -18,7 +18,7 @@
 .pageTitle { font-size: 24px; font-weight: 600; color: #000; margin: 0; }
 
 /* Admin Buttons */
-.adminActionBtns { display: flex; gap: 10px; }
+.adminActionBtns { display: flex; gap: 10px; flex-wrap: wrap; }
 .approveBtn { background: #fff; 
   border: 1px solid #e0e5f2; 
   padding: 8px 12px; 

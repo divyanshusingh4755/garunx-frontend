@@ -39,7 +39,7 @@ export const fetchFAQs = async (params = {}) => {
 export const updateFAQ = async (id, data) => {
   const tid = toast.loading("Updating FAQ...");
   try {
-    const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+    const { _id, __v, createdAt, updatedAt, version, isActive, ...restOfData } = data;
     const response = await axiosInstance.put(
       API_ENDPOINTS.UPDATE_FAQ(id),
       restOfData,

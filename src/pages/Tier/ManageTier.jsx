@@ -25,7 +25,7 @@ import {
   updateTierStatusAPI
 } from "../../services/tierServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -38,8 +38,8 @@ import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
-  tierReference: { header: "Reference", key: "tierReference", sortable: true },
   name: { header: "Tier Name", key: "name", sortable: true },
+  tierReference: { header: "Reference", key: "tierReference", sortable: true },
   _id: { header: "ID", key: "_id" },
   isActive: { header: "Status", key: "isActive" },
   createdAt: { header: "Created At", key: "createdAt" },
@@ -54,6 +54,8 @@ const ManageTier = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [tempFilters, setTempFilters] = useState({ status: "" });
+  const [appliedFilters, setAppliedFilters] = useState({ status: "" });
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [quickSearch, setQuickSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -66,21 +68,15 @@ const ManageTier = () => {
   const [tierToDeactivate, setTierToDeactivate] = useState(null);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
 
   const [visibleKeys, setVisibleKeys] = useState([
-    "tierReference",
     "name",
+    "tierReference",
     "isActive",
     "createdAt",
   ]);
@@ -98,55 +94,50 @@ const ManageTier = () => {
         search: appliedSearch || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
-        isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
+        isActive:
+          activeStatusFilter === "Active"
+            ? true
+            : activeStatusFilter === "Inactive"
+            ? false
+            : undefined,
         page: currentPage,
-        limit: 10
+        limit: 10,
       }),
+    placeholderData: (previousData) => previousData,
   });
 
-  const tiers = useMemo(() => {
-    const list = Array.isArray(data) ? data : (data?.data || []);
-    // Local filter fallback as per category functionality
-    if (activeStatusFilter === "Active") {
-      return list.filter(t => t.isActive !== false);
-    }
-    if (activeStatusFilter === "Inactive") {
-      return list.filter(t => t.isActive === false);
-    }
-    return list;
-  }, [data, activeStatusFilter]);
+  const tiers = data?.data || data || [];
+  const totalPages = data?.pagination?.pages || Math.ceil(tiers.length / 10) || 1;
+  const totalItems = data?.pagination?.total || tiers.length;
 
-  const totalPages = data?.totalPages || 1;
-
+  // --- Mutations ---
   const deleteMutation = useMutation({
     mutationFn: removeTier,
-    onSuccess: () => queryClient.invalidateQueries(["tiers"]),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["tiers"]);
+    },
   });
 
   const updateMutation = useMutation({
-    mutationFn: (payload) => updateTier(selectedTier._id?.$oid || selectedTier._id, payload),
+    mutationFn: (payload) => updateTier(selectedTier?._id || selectedTier?._id?.$oid, payload),
     onSuccess: (updatedData) => {
       queryClient.invalidateQueries(["tiers"]);
-      const newData = updatedData.data || updatedData;
-      setSelectedTier(newData);
+      const newDoc = updatedData?.data || updatedData;
+      setSelectedTier(newDoc);
       setEditingField(null);
-    }
+    },
   });
-
-
 
   const statusMutation = useMutation({
     mutationFn: ({ id, payload }) => updateTierStatusAPI(id, payload, false),
     onSuccess: () => {
       queryClient.invalidateQueries(["tiers"]);
     },
-    onError: (err) => {
-      console.error("Status update failed:", err);
-    }
   });
 
-  const handleEdit = (item) => {
-    setSelectedTier(item);
+  // --- Handlers ---
+  const handleEdit = (tier) => {
+    setSelectedTier(tier);
     setView("detail");
   };
 
@@ -173,7 +164,7 @@ const ManageTier = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(tiers, "Tiers_Report", visibleKeys);
+    exportDataAPI("/tier/export", { tierIds: tiers.map(extractExportId).filter(Boolean) }, "Tiers_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -191,7 +182,10 @@ const ManageTier = () => {
         );
       } else if (key === "name") {
         config.render = (row) => (
-          <span className={commonStyles.cellText}>
+          <span
+            className={usersStyles.clickableName}
+            onClick={() => handleEdit(row)}
+          >
             {row.name}
           </span>
         );
@@ -277,28 +271,10 @@ const ManageTier = () => {
     return (
       <div className={commonStyles.pageContainer}>
         <div className={commonStyles.card}>
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              alignItems: "center",
-              marginBottom: "20px",
-            }}
-          >
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button
               onClick={handleBackToList}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
+              className={commonStyles.backBtn}
             >
               <ArrowLeft size={18} /> Back
             </button>
@@ -380,19 +356,58 @@ const ManageTier = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 
+          <div className={commonStyles.relative}>
+            <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
+              <Filter size={14} /> Filter
+            </button>
+            {showFilters && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div className={commonStyles.filterPopup}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
+                    <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
+                  </div>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label>Status</label>
+                      <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
           <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={16} /> Export
+            <Download size={14} /> Export
           </button>
 
           <div className={commonStyles.columnManagerContainer}>
             <button
-              className={commonStyles.ghostBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
-              <Settings2 size={16} /> Settings
+              <Settings2 size={14} /> Settings
             </button>
 
             {showColManager && (
@@ -402,7 +417,7 @@ const ManageTier = () => {
                   onClick={() => setShowColManager(false)}
                 />
                 <div className={commonStyles.colDropdown}>
-                  <div className={commonStyles.dropdownHeader}>
+                  <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
                       size={14}

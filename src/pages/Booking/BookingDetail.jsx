@@ -279,6 +279,35 @@ const BookingDetail = () => {
             </div>
           </Accordion>
 
+          {/* Execution & Tracking Updates Accordion */}
+          {executionData && (
+            <Accordion title="Booking Tracking Updates">
+              <div style={{ padding: '10px 0' }}>
+                {executionData.updates && executionData.updates.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                    {executionData.updates.map((update, idx) => (
+                      <div key={idx} style={{ padding: '10px', background: '#f8fafc', borderRadius: '8px', borderLeft: '4px solid #015F9D' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                          <strong>{update.status || "Status Updated"}</strong>
+                          <span style={{ fontSize: '12px', color: '#64748b' }}>
+                            {update.timestamp ? new Date(update.timestamp).toLocaleString() : "-"}
+                          </span>
+                        </div>
+                        {update.notes && <p style={{ margin: 0, fontSize: '14px', color: '#334155' }}>{update.notes}</p>}
+                        {update.location && <p style={{ margin: 0, fontSize: '12px', color: '#64748b', marginTop: '4px' }}>Location: {update.location}</p>}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: '#64748B' }}>
+                    <p>Current Stage: {executionData.stage || booking?.execution?.stage || "N/A"}</p>
+                    <p>No tracking updates available yet.</p>
+                  </div>
+                )}
+              </div>
+            </Accordion>
+          )}
+
           {/* Execution & Completion Status Accordion */}
           {booking.execution && (
             <Accordion title="Execution & Completion Status">

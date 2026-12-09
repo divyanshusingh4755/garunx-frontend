@@ -61,20 +61,7 @@ const ManagePermissions = () => {
   });
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -301,8 +288,8 @@ const ManagePermissions = () => {
     return (
       <div className={styles.container}>
         <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={styles.ghostBtn} onClick={handleBackToList}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={styles.tableTitle}>Permission Details</h2>
@@ -397,13 +384,17 @@ const ManagePermissions = () => {
               placeholder="Search permissions..."
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
               className={commonStyles.searchInput}
             />
           </div>
-
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
-          </button>
 
           {/* Filter Dropdown */}
           <div className={commonStyles.relative}>
@@ -411,7 +402,7 @@ const ManagePermissions = () => {
               onClick={() => setShowFilters(!showFilters)}
               className={commonStyles.secondaryBtn}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.searchTerm || appliedFilters.module) && (
                 <span className={styles.activeFilterDot}></span>
               )}
@@ -461,6 +452,10 @@ const ManagePermissions = () => {
               </>
             )}
           </div>
+
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
+          </button>
 
           {/* Column Manager */}
           <div className={commonStyles.relative}>

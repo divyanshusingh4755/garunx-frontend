@@ -18,7 +18,7 @@ import {
   toggleFAQStatus,
 } from "../../services/faqServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -53,13 +53,7 @@ const ManageFAQ = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -166,7 +160,7 @@ const ManageFAQ = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(faqs, "FAQs_Report", visibleKeys);
+    exportDataAPI("/faq/export", { faqIds: faqs.map(extractExportId).filter(Boolean) }, "FAQs_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -296,18 +290,7 @@ const ManageFAQ = () => {
           >
             <button
               onClick={handleBackToList}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
+              className={commonStyles.backBtn}
             >
               <ArrowLeft size={18} /> Back
             </button>
@@ -428,6 +411,13 @@ const ManageFAQ = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 

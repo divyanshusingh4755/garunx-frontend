@@ -43,22 +43,28 @@
 }
 
 /* Scrollbar Styles for Chrome/Edge/Safari */
+.tableWrapper {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
 .tableWrapper::-webkit-scrollbar {
-  height: 6px; /* Horizontal scrollbar ki height */
+  height: 8px;
+  width: 8px;
 }
 
 .tableWrapper::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 10px;
+  background: #f1f5f9;
+  border-radius: 6px;
 }
 
 .tableWrapper::-webkit-scrollbar-thumb {
-  background: #cbd5e0;
-  border-radius: 10px;
+  background: #cbd5e1;
+  border-radius: 6px;
 }
 
 .tableWrapper::-webkit-scrollbar-thumb:hover {
-  background: #a3aed0;
+  background: #94a3b8;
 }
 
 /* Sorting Header Wrapper */

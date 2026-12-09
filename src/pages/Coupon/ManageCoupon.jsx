@@ -21,7 +21,7 @@ import {
 import { fetchServices } from "../../services/serviceServices";
 import { fetchPackages } from "../../services/packageServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -57,13 +57,7 @@ const ManageCoupon = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -245,7 +239,7 @@ const ManageCoupon = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(coupons, "Coupons_Report", visibleKeys);
+    exportDataAPI("/coupon/export", { couponIds: coupons.map(extractExportId).filter(Boolean) }, "Coupons_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -353,34 +347,14 @@ const ManageCoupon = () => {
     return (
       <div className={locationStyles.container}>
         <div className={locationStyles.tableCard}>
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              alignItems: "center",
-              marginBottom: "20px",
-            }}
-          >
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button
+              className={commonStyles.backBtn}
               onClick={handleBackToList}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
             >
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={locationStyles.tableTitle}>Coupon Detail</h2>
-            
-
           </div>
 
           <div className={locationStyles.tabNav}>
@@ -770,6 +744,13 @@ const ManageCoupon = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 

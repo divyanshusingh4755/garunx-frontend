@@ -23,7 +23,7 @@ import { fetchCategories } from "../../services/categoryServices";
 import { fetchServices } from "../../services/serviceServices";
 import { fetchItems } from "../../services/itemServices";
 import { uploadLocationImage } from "../../services/locationServices";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
@@ -109,17 +109,7 @@ const ManageComponent = () => {
   });
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => ({
-        ...prev,
-        searchTerm: quickSearch,
-      }));
-      setPage(1);
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -311,7 +301,7 @@ const ManageComponent = () => {
   // --- 3. Handlers ---
   const handleExport = () => {
     if (!components.length) return toast.error("No data to export");
-    exportToCSV(components, "Components_Report", visibleKeys);
+    exportDataAPI("/component-item/export", { componentItemIds: components.map(extractExportId).filter(Boolean) }, "Components_Report");
   };
 
   const toggleColumn = (key) => {
@@ -590,6 +580,14 @@ const ManageComponent = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 

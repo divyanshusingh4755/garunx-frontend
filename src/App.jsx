@@ -50,6 +50,7 @@ import ManageAdminUsers from "./pages/RBAC/AdminUsers/ManageAdminUsers";
 import ManageReview from "./pages/Review/ManageReview";
 import ManageQuery from "./pages/Query/ManageQuery";
 import ManageNotificationTemplates from "./pages/Notification/ManageNotificationTemplates";
+import ManagePayment from "./pages/Payment/ManagePayment";
 
 function App() {
   const { token, role } = useAuth();
@@ -134,6 +135,7 @@ function App() {
           <Route path="/rbac/permissions" element={<ManagePermissions />} />
           <Route path="/rbac/roles" element={<ManageRoles />} />
           <Route path="/rbac/users" element={<ManageAdminUsers />} />
+          <Route path="/payments" element={<ManagePayment />} />
         </Route>
 
         {/* Global Redirect */}

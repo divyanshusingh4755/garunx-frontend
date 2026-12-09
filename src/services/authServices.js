@@ -24,6 +24,30 @@ export const loginUser = async (identifier, password) => {
   }
 };
 
+export const createAdminUser = async (data) => {
+  const tid = toast.loading("Creating admin user...");
+  try {
+    const response = await axiosInstance.post(AUTH_ENDPOINTS.CREATE_ADMIN, data);
+    toast.success("Admin created successfully!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to create admin"), { id: tid });
+    throw error.response?.data || { message: "Server Error" };
+  }
+};
+
+export const registerUser = async (data) => {
+  const tid = toast.loading("Registering user...");
+  try {
+    const response = await axiosInstance.post(AUTH_ENDPOINTS.REGISTER, data);
+    toast.success("Registration successful!", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Registration failed"), { id: tid });
+    throw error.response?.data || { message: "Server Error" };
+  }
+};
+
 export const forgotPassword = async (email) => {
   const tid = toast.loading("Sending OTP to your email...");
   console.log("📡 Sending OTP to:", email);

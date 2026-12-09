@@ -7,7 +7,7 @@ import {
   updateLocationStatusAPI
 } from "../../services/locationServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import { useNavigate, Link } from "react-router-dom";
 import {
   Plus,
@@ -222,16 +222,7 @@ const LocationList = () => {
     }
   };
 
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters((prev) => ({
@@ -264,11 +255,7 @@ const LocationList = () => {
   }, []);
 
   const handleExport = () => {
-    // Agar locations API response hai, toh data extract karein (e.g., locations.data)
-    const dataToExport = locations?.data || locations;
-
-    // visibleKeys wahi array hai jo aapne Settings ya Table ke liye rakha hai
-    exportToCSV(dataToExport, "Locations_Report", visibleKeys);
+    exportDataAPI("/location/export-locations", { locationIds: locations.map(extractExportId).filter(Boolean) }, "Locations_Report");
   };
 
   // Memoized Dynamic Columns
@@ -410,7 +397,7 @@ const LocationList = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.status ||
                 appliedFilters.searchTerm) && (
                   <span className={styles.activeFilterDot}></span>

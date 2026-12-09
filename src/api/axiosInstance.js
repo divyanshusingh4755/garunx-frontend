@@ -11,7 +11,7 @@ const axiosInstance = axios.create({
 // REQUEST Interceptor: Har request mein token add karne ke liye
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = Cookies.get("token");
+    const token = Cookies.get("token") || localStorage.getItem("token") || localStorage.getItem("accessToken");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

@@ -29,7 +29,7 @@ import {
   updateCategoryStatusAPI
 } from "../../services/categoryServices";
 import { uploadLocationImage } from "../../services/locationServices";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
@@ -103,17 +103,7 @@ const ManageCategory = () => {
   ]);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => ({
-        ...prev,
-        searchTerm: quickSearch,
-      }));
-      setPage(1);
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -240,7 +230,7 @@ const ManageCategory = () => {
 
   const handleExport = () => {
     if (!categories.length) return toast.error("No data to export");
-    exportToCSV(categories, "Categories_Report", visibleKeys);
+    exportDataAPI("/category/export", { categoryIds: categories.map(extractExportId).filter(Boolean) }, "Categories_Report");
   };
 
   const toggleColumn = (key) => {
@@ -555,6 +545,14 @@ const ManageCategory = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 
@@ -669,7 +667,7 @@ const ManageCategory = () => {
           <Pagination
             currentPage={page}
             totalPages={totalPages}
-            totalItems={data?.pagination?.total || categories.length}
+            totalItems={pagination.total || categories.length}
             onPageChange={setPage}
             itemName="categories"
           />

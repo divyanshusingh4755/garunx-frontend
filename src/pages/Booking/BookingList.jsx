@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchBookings } from "../../services/bookingServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import { useNavigate } from "react-router-dom";
+import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
 import {
   Search,
   Download,
@@ -21,12 +22,12 @@ import styles from "../Location/locationList.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
+  customerName: { header: "CUSTOMER NAME", key: "customerName", width: "200px", minWidth: "180px" },
   createdAt: { header: "BOOKED ON", key: "createdAt", width: "120px", minWidth: "120px" },
   status: { header: "BOOKING - STATUS", key: "status", width: "150px", minWidth: "130px" },
   bookingReference: { header: "BOOKING - ID", key: "bookingReference", width: "180px", minWidth: "150px" },
   bookedBy: { header: "BOOKING MADE BY", key: "bookedBy", width: "180px", minWidth: "150px" },
   role: { header: "ROLE", key: "role", width: "150px", minWidth: "130px" },
-  customerName: { header: "CUSTOMER NAME", key: "customerName", width: "200px", minWidth: "180px" },
   scheduledAt: { header: "SCHEDULED FOR", key: "scheduledAt", width: "180px", minWidth: "160px" },
 };
 
@@ -42,12 +43,12 @@ const BookingList = () => {
 
   // Table Config
   const [visibleKeys, setVisibleKeys] = useState([
+    "customerName",
     "createdAt",
     "status",
     "bookingReference",
     "bookedBy",
     "role",
-    "customerName",
     "scheduledAt"
   ]);
   const [sortConfig, setSortConfig] = useState({
@@ -102,16 +103,7 @@ const BookingList = () => {
     }));
   }, [data, activeStatus]);
 
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters((prev) => ({
@@ -143,7 +135,7 @@ const BookingList = () => {
   }, []);
 
   const handleExport = () => {
-    exportToCSV(bookings, "Bookings_Report", visibleKeys);
+    exportDataAPI(BOOKING_ENDPOINTS.EXPORT_BOOKINGS, { bookingIds: bookings.map(b => b.bookingId || b._id?.$oid || b._id).filter(Boolean) }, "Bookings_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -199,9 +191,21 @@ const BookingList = () => {
           if (val === "PAID" || val === "CONFIRMED" || val === "COMPLETED") displayVal = "Succeeded";
           
           return (
-            <span className={className} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              {isSuccess && <span style={{ color: "green", fontWeight: "bold" }}>✓</span>} 
-              {displayVal}
+            <span 
+              className={className} 
+              style={{ 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '4px',
+                maxWidth: '120px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+              title={val}
+            >
+              {isSuccess && <span style={{ color: "green", fontWeight: "bold", flexShrink: 0 }}>✓</span>} 
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayVal}</span>
             </span>
           );
         };
@@ -236,12 +240,16 @@ const BookingList = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
-
-          <button className={commonStyles.primaryBtn} style={{ background: '#0F88CA', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: '500' }}>
-            Instant Booking
-          </button>
 
           <div className={commonStyles.relative}>
             <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
@@ -277,11 +285,11 @@ const BookingList = () => {
           </div>
 
           <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Upload size={14} /> Export
+            <Download size={14} /> Export
           </button>
 
           <button className={commonStyles.secondaryBtn}>
-            <Download size={14} /> Import
+            <Upload size={14} /> Import
           </button>
 
           <div className={commonStyles.relative}>

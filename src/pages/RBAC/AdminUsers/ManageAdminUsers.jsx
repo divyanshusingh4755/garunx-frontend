@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Filter, X, Settings2, Loader2, Download, Check } from "lucide-react";
+import { Search, Filter, X, Settings2, Loader2, Download, Check, Plus } from "lucide-react";
+import Modal from "../../../components/UI/Modal/Modal";
 import { fetchUsers } from "../../../services/userServices";
 import { fetchAllRoles, assignRolesToUser } from "../../../services/rbacServices";
 import { exportToCSV } from "../../../utils/exportUtils";
@@ -23,6 +24,10 @@ const ManageAdminUsers = () => {
   const [quickSearch, setQuickSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [editingUserId, setEditingUserId] = useState(null);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [selectedAssignUser, setSelectedAssignUser] = useState("");
+  const [selectedAssignRole, setSelectedAssignRole] = useState("");
+  const [isAssigning, setIsAssigning] = useState(false);
   const [editRoleValue, setEditRoleValue] = useState("");
 
   const [sortConfig, setSortConfig] = useState({
@@ -38,14 +43,7 @@ const ManageAdminUsers = () => {
   ]);
 
   // Debounce Search
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      if (appliedSearch !== quickSearch) {
-        setAppliedSearch(quickSearch);
-      }
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const { data: usersResponse, isLoading, isError } = useQuery({
     queryKey: ["admin_users", appliedSearch, sortConfig],
@@ -104,6 +102,33 @@ const ManageAdminUsers = () => {
 
   const [localRoleOverrides, setLocalRoleOverrides] = useState({});
 
+  const nonAdminUsers = useMemo(() => {
+    if (!Array.isArray(allUsers)) return [];
+    return allUsers.filter(u => {
+      const uId = u._id?.$oid || u._id || u.id;
+      return !filteredData.some(adminUser => (adminUser._id?.$oid || adminUser._id || adminUser.id) === uId);
+    });
+  }, [allUsers, filteredData]);
+
+  const handleAssignNewAdmin = async (e) => {
+    e.preventDefault();
+    if (!selectedAssignUser) return toast.error("Please select a user");
+    if (!selectedAssignRole) return toast.error("Please select a role to assign");
+    setIsAssigning(true);
+    try {
+      await assignRolesToUser({ userId: selectedAssignUser, roles: [selectedAssignRole] });
+      toast.success("Admin role assigned successfully!");
+      queryClient.invalidateQueries(["admin_users"]);
+      setIsAssignModalOpen(false);
+      setSelectedAssignUser("");
+      setSelectedAssignRole("");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to assign role");
+    } finally {
+      setIsAssigning(false);
+    }
+  };
+
   const handleRoleUpdate = async (userId) => {
     if (!editRoleValue) return toast.error("Please select a role");
     try {
@@ -134,7 +159,13 @@ const ManageAdminUsers = () => {
       const config = { ...MASTER_COLUMN_CONFIGS[key] };
       if (!config.key) return;
 
-      if (key === "roles") {
+      if (key === "fullName") {
+        config.render = (row) => row.fullName || row.name || "New Admin";
+      } else if (key === "email") {
+        config.render = (row) => row.email || row.userEmail || "—";
+      } else if (key === "phoneNumber") {
+        config.render = (row) => row.phoneNumber || row.phone || "—";
+      } else if (key === "roles") {
         config.render = (row) => {
           const userId = row._id?.$oid || row._id || row.id;
           
@@ -214,6 +245,13 @@ const ManageAdminUsers = () => {
               placeholder="Search users..."
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
               className={commonStyles.searchInput}
             />
           </div>
@@ -260,6 +298,13 @@ const ManageAdminUsers = () => {
               </>
             )}
           </div>
+
+          <button
+            className={commonStyles.primaryBtn}
+            onClick={() => setIsAssignModalOpen(true)}
+          >
+            <Plus size={14} /> Assign Admin
+          </button>
         </div>
       </div>
 
@@ -297,6 +342,89 @@ const ManageAdminUsers = () => {
           />
         )}
       </div>
+
+      <Modal
+        isOpen={isAssignModalOpen}
+        onClose={() => setIsAssignModalOpen(false)}
+        maxWidth="480px"
+      >
+        <div style={{ padding: "20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <h3 style={{ margin: 0, fontSize: "18px", color: "#1b2559", fontWeight: 700 }}>
+              Assign Admin Role
+            </h3>
+            <X size={18} cursor="pointer" onClick={() => setIsAssignModalOpen(false)} style={{ color: "#64748b" }} />
+          </div>
+          <p style={{ fontSize: "13px", color: "#64748b", marginTop: 0, marginBottom: "16px" }}>
+            Select any registered user (such as from Join Garunx) and assign them an RBAC Admin Role.
+          </p>
+
+          <form onSubmit={handleAssignNewAdmin} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
+            <div>
+              <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+                Select User
+              </label>
+              <select
+                value={selectedAssignUser}
+                onChange={(e) => setSelectedAssignUser(e.target.value)}
+                required
+                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", background: "#fff" }}
+              >
+                <option value="">-- Choose User ({nonAdminUsers.length} available) --</option>
+                {nonAdminUsers.map((u) => {
+                  const uid = u._id?.$oid || u._id || u.id;
+                  const nameOrEmail = u.fullName || u.email || u.userEmail || u.phoneNumber || uid;
+                  return (
+                    <option key={uid} value={uid}>
+                      {nameOrEmail} {u.phoneNumber ? '(' + u.phoneNumber + ')' : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
+              <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+                Select Role
+              </label>
+              <select
+                value={selectedAssignRole}
+                onChange={(e) => setSelectedAssignRole(e.target.value)}
+                required
+                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", background: "#fff" }}
+              >
+                <option value="">-- Choose Role --</option>
+                {allRoles.map((r) => {
+                  const rid = r._id?.$oid || r._id;
+                  return (
+                    <option key={rid} value={rid}>
+                      {r.name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
+              <button
+                type="button"
+                className={commonStyles.secondaryBtn}
+                onClick={() => setIsAssignModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isAssigning}
+                className={commonStyles.primaryBtn}
+                style={{ background: "#1089CB", color: "#fff", border: "none", padding: "8px 16px" }}
+              >
+                {isAssigning ? "Assigning..." : "Assign Role"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </Modal>
     </div>
   );
 };

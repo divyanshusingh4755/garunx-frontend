@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
-  Trash2,
   Pencil,
   Download,
   X,
@@ -11,7 +10,6 @@ import {
 } from "lucide-react";
 import {
   fetchNotificationTemplates,
-  removeNotificationTemplate,
   updateNotificationTemplate
 } from "../../services/notificationServices";
 import usersStyles from "../Users/users.module.css";
@@ -47,13 +45,7 @@ const ManageNotificationTemplates = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const [visibleKeys, setVisibleKeys] = useState([
     "code",
@@ -81,17 +73,7 @@ const ManageNotificationTemplates = () => {
 
   const templates = useMemo(() => {
     if (!data) return [];
-    if (Array.isArray(data)) return data;
     
-    // Check known common fields
-    if (data.data && Array.isArray(data.data)) return data.data;
-    if (data.templates && Array.isArray(data.templates)) return data.templates;
-    if (data.data?.templates && Array.isArray(data.data.templates)) return data.data.templates;
-    if (data.data?.data && Array.isArray(data.data.data)) return data.data.data;
-    if (data.results && Array.isArray(data.results)) return data.results;
-    if (data.content && Array.isArray(data.content)) return data.content;
-
-    // Aggressive fallback: find any array inside the top-level object or data object
     const findArray = (obj) => {
       if (!obj || typeof obj !== 'object') return null;
       for (const key in obj) {
@@ -100,16 +82,23 @@ const ManageNotificationTemplates = () => {
       return null;
     };
     
-    return findArray(data.data) || findArray(data) || [];
+    let list = [];
+    if (Array.isArray(data)) list = data;
+    else if (data.data && Array.isArray(data.data)) list = data.data;
+    else if (data.templates && Array.isArray(data.templates)) list = data.templates;
+    else if (data.data?.templates && Array.isArray(data.data.templates)) list = data.data.templates;
+    else if (data.data?.data && Array.isArray(data.data.data)) list = data.data.data;
+    else if (data.results && Array.isArray(data.results)) list = data.results;
+    else if (data.content && Array.isArray(data.content)) list = data.content;
+    else list = findArray(data.data) || findArray(data) || [];
+
+    return list;
   }, [data]);
 
   const totalPages = data?.totalPages || data?.data?.totalPages || 1;
   const totalItems = data?.totalItems || data?.totalCount || data?.data?.totalItems || templates.length;
 
-  const deleteMutation = useMutation({
-    mutationFn: removeNotificationTemplate,
-    onSuccess: () => queryClient.invalidateQueries(["notificationTemplates"]),
-  });
+
 
   const statusMutation = useMutation({
     mutationFn: ({ id, payload }) => updateNotificationTemplate(id, payload),
@@ -199,8 +188,7 @@ const ManageNotificationTemplates = () => {
                   await sendPushNotification({
                     title: row.pushTitle || row.title || "Notification",
                     message: row.pushMessage || row.message || "Notification generated from system",
-                    type: row.type || "SYSTEM",
-                    audience: "USER"
+                    type: row.type || "SYSTEM"
                   });
                 } catch (err) {
                   // Handled by toast in service
@@ -230,18 +218,7 @@ const ManageNotificationTemplates = () => {
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
           </button>
 
-          <button
-            className={commonStyles.deleteBtn}
-            title="Delete Notification"
-            onClick={() => {
-              const id = row._id?.$oid || row._id || row.id;
-              if (window.confirm(`Are you sure you want to completely delete this notification?`)) {
-                deleteMutation.mutate(id);
-              }
-            }}
-          >
-            <Trash2 size={16} />
-          </button>
+
         </div>
       ),
       width: "120px",
@@ -265,8 +242,19 @@ const ManageNotificationTemplates = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
+
+          <button className={commonStyles.primaryBtn} onClick={() => { setSelectedTemplate(null); setIsModalOpen(true); }}>
+            <Plus size={14} /> Create Template
+          </button>
 
           <button className={commonStyles.secondaryBtn} onClick={handleExport}>
             <Download size={14} /> Export

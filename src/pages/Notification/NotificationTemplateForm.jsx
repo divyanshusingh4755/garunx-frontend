@@ -58,7 +58,8 @@ const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
     setIsSubmitting(true);
     try {
       if (templateId) {
-        await updateNotificationTemplate(templateId, formData);
+        const { code, ...updatePayload } = formData;
+        await updateNotificationTemplate(templateId, updatePayload);
       } else {
         await createNotificationTemplate(formData);
       }
@@ -97,16 +98,24 @@ const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
         </div>
         <div className="gx-input-group">
           <label className="gx-label">TYPE *</label>
-          <input
-            type="text"
-            className="gx-input"
+          <select
+            className="gx-select"
             name="type"
-            placeholder="e.g. REVIEW"
             value={formData.type}
             onChange={handleChange}
             required
-            disabled={true}
-          />
+            disabled={!!templateId}
+          >
+            <option value="" disabled>Select Type</option>
+            <option value="BOOKING">BOOKING</option>
+            <option value="PAYMENT">PAYMENT</option>
+            <option value="QUERY">QUERY</option>
+            <option value="REVIEW">REVIEW</option>
+            <option value="PROMOTIONAL">PROMOTIONAL</option>
+            <option value="APP_UPDATE">APP_UPDATE</option>
+            <option value="NEW_FEATURE">NEW_FEATURE</option>
+            <option value="SYSTEM">SYSTEM</option>
+          </select>
         </div>
       </div>
 
@@ -184,17 +193,6 @@ const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
           onChange={handleChange}
           rows={3}
         />
-      </div>
-
-      <div className="gx-input-group" style={{ flexDirection: "row", alignItems: "center", gap: "10px" }}>
-        <input
-          type="checkbox"
-          id="isActive"
-          name="isActive"
-          checked={formData.isActive}
-          onChange={handleChange}
-        />
-        <label htmlFor="isActive" className="gx-label" style={{ margin: 0 }}>Active Template</label>
       </div>
 
       <div className="gx-form-actions">

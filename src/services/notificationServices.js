@@ -50,7 +50,7 @@ export const createNotificationTemplate = async (templateData) => {
 export const updateNotificationTemplate = async (id, templateData) => {
   const tid = toast.loading("Updating template...");
   try {
-    const response = await axiosInstance.put(
+    const response = await axiosInstance.patch(
       `/notification/admin/templates/${id}`,
       templateData
     );
@@ -67,7 +67,7 @@ export const removeNotificationTemplate = async (id) => {
   const tid = toast.loading("Removing template...");
   try {
     const response = await axiosInstance.delete(
-      `/notification/${id}`
+      `/notification/admin/templates/${id}`
     );
     toast.success("Template removed successfully!", { id: tid });
     return response.data;

@@ -10,7 +10,7 @@ import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css";
 import detailStyles from "../Location/City/addCity.module.css";
 import { toast } from "react-hot-toast";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Pagination from "../../components/UI/Pagination/Pagination";
 
 const MASTER_COLUMN_CONFIGS = {
@@ -51,12 +51,7 @@ const TaxManagement = () => {
   ]);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const { data: taxesData, isLoading } = useQuery({
     queryKey: ["taxes"],
@@ -156,7 +151,7 @@ const TaxManagement = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(taxes, "Taxes_Report", visibleKeys);
+    exportDataAPI("/tax/export", { taxIds: taxes.map(extractExportId).filter(Boolean) }, "Taxes_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -245,8 +240,8 @@ const TaxManagement = () => {
     return (
       <div className={detailStyles.container} style={{ background: '#fff', padding: '24px', minHeight: '100vh' }}>
         <div className={detailStyles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={detailStyles.ghostBtn} onClick={handleBackToList} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={detailStyles.tableTitle} style={{ fontSize: '20px', fontWeight: '700', color: '#1b2559', margin: 0 }}>Tax Details</h2>
@@ -361,6 +356,13 @@ const TaxManagement = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 

@@ -17,7 +17,7 @@ import { fetchCategories } from "../../services/categoryServices";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import { toast } from "react-hot-toast";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./packageList.module.css";
@@ -130,7 +130,7 @@ const ManagePackage = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(packages, "Packages_Report", visibleKeys);
+    exportDataAPI("/package/export", { packageIds: packages.map(extractExportId).filter(Boolean) }, "Packages_Report");
   };
 
   // Dynamic Columns Configuration
@@ -286,7 +286,7 @@ const ManagePackage = () => {
           {/* Filter */}
           <div className={commonStyles.relative}>
             <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {searchTerm && <span className={styles.activeFilterDot}></span>}
             </button>
               {showFilters && (

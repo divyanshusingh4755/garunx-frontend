@@ -24,7 +24,7 @@ import {
 } from "../../services/bannerServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -79,13 +79,7 @@ const ManageBanner = () => {
   };
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -210,7 +204,7 @@ const ManageBanner = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(banners, "Banners_Report", visibleKeys);
+    exportDataAPI("/banner/export", { bannerIds: banners.map(extractExportId).filter(Boolean) }, "Banners_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -313,18 +307,7 @@ const ManageBanner = () => {
           >
             <button
               onClick={handleBackToList}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
+              className={commonStyles.backBtn}
             >
               <ArrowLeft size={18} /> Back
             </button>
@@ -536,6 +519,14 @@ const ManageBanner = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 
@@ -547,7 +538,7 @@ const ManageBanner = () => {
                 setShowFilters(!showFilters);
               }}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.placement || appliedFilters.format) && (
                 <div className={commonStyles.activeFilterDot} />
               )}
@@ -615,8 +606,53 @@ const ManageBanner = () => {
           </div>
 
           <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={16} /> Export
+            <Download size={14} /> Export
           </button>
+
+          <div className={commonStyles.relative}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
+            >
+              <Settings2 size={14} /> Settings
+            </button>
+            {showColManager && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key]
+                            )
+                          }
+                        />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
           <button
             className={commonStyles.primaryBtn}
             onClick={() => {

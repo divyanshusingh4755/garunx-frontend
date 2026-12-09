@@ -97,6 +97,24 @@
   border-color: #d1d9e8;
 }
 
+/* Detail View Back Button */
+.backBtn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  background: #f4f7fe;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #1b2559;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+.backBtn:hover {
+  background: #e2e8f0;
+}
+
 /* Tabs */
 .tabs {
   display: flex;
@@ -253,6 +271,10 @@
   position: relative;
 }
 
+.relative {
+  position: relative;
+}
+
 .invisibleOverlay {
   position: fixed;
   top: 0;
@@ -269,10 +291,50 @@
   background: #fff;
   border: 1px solid #e0e5f2;
   border-radius: 12px;
-  padding: 15px;
   z-index: 999;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   width: 200px;
+  overflow: hidden;
+}
+
+.filterPopup {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  background: #fff;
+  border: 1px solid #e0e5f2;
+  border-radius: 12px;
+  z-index: 999;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  width: 240px;
+  overflow: hidden;
+}
+
+.popupHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: #f4f7fe;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 700;
+  color: #1b2559;
+  font-size: 13px;
+}
+
+.popupBody {
+  padding: 12px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.popupFooter {
+  padding: 10px 12px;
+  background: #f4f7fe;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 .dropdownHeader {
@@ -293,6 +355,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: 15px;
 }
 
 .colOption {
@@ -302,6 +365,13 @@
   font-size: 13px;
   color: #1b2559;
   cursor: pointer;
+}
+
+.colOption input[type="checkbox"] {
+  accent-color: #1089CB;
+  cursor: pointer;
+  width: 14px;
+  height: 14px;
 }
 
 /* --- Detail View specific styles --- */
@@ -437,12 +507,30 @@
   font-weight: 600;
 }
 
+.inputBox input,
+.inputBox select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #e0e5f2;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #1b2559;
+  outline: none;
+  background-color: #fff;
+  box-sizing: border-box;
+}
+
+.inputBox input:focus,
+.inputBox select:focus {
+  border-color: #1089CB;
+}
+
 .popupFooter {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 15px;
-  border-top: 1px solid #f4f7fe;
+  margin-top: 10px;
+  border-top: 1px solid #e2e8f0;
   padding-top: 10px;
 }
 
@@ -452,19 +540,42 @@
   color: #a3aed1;
   font-weight: 600;
   cursor: pointer;
+  font-size: 13px;
 }
 
 .applyBtn {
-  background: #4318ff;
+  background: #1089CB;
   color: #fff;
   border: none;
-  padding: 6px 16px;
-  border-radius: 8px;
+  padding: 6px 14px;
+  border-radius: 6px;
   font-weight: 600;
   cursor: pointer;
+  font-size: 13px;
 }
 
 .responsiveTable {
   width: 100%;
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+.responsiveTable::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.responsiveTable::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 6px;
+}
+
+.responsiveTable::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 6px;
+}
+
+.responsiveTable::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }

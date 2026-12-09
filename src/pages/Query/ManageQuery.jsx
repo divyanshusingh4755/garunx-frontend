@@ -16,7 +16,7 @@ import { toast } from "react-hot-toast";
 import { fetchAllQueries, fetchQueryDetails, replyToQuery, updateQueryStatus, updateQueryPriority, updateQueryCategory, assignQuery } from "../../services/queryServices";
 import usersStyles from "../Users/users.module.css";
 import Cookies from "js-cookie";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import ErrorBoundary from "../../components/UI/ErrorBoundary/ErrorBoundary";
@@ -240,8 +240,8 @@ const QueryDetailView = ({ queryId, onBack }) => {
     <div className={styles.container}>
       {renderActionModal()}
         <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={styles.ghostBtn} onClick={onBack}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={onBack}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={styles.tableTitle}>Query Details - {queryInfo.queryReference || "N/A"}</h2>
@@ -516,20 +516,7 @@ const ManageQuery = () => {
   });
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -621,8 +608,7 @@ const ManageQuery = () => {
   };
 
   const handleExport = () => {
-    const dataToExport = filteredData || [];
-    exportToCSV(dataToExport, "Queries_Report", visibleKeys);
+    exportDataAPI("/queries/export", { queryIds: filteredData.map(extractExportId).filter(Boolean) }, "Queries_Report");
   };
 
   const toggleColumn = (key) => {
@@ -642,7 +628,11 @@ const ManageQuery = () => {
         config.render = (row) => {
           const req = row.requesterId || {};
           return (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div 
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+              onClick={() => handleView(row)}
+              className={styles.locationNameLink}
+            >
               {req.profileImage ? (
                 <img src={req.profileImage} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
               ) : (
@@ -654,7 +644,7 @@ const ManageQuery = () => {
                 </div>
               )}
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '14px', color: '#334155', fontWeight: 500, lineHeight: '1.2' }}>
+                <span style={{ fontSize: '14px', fontWeight: 500, lineHeight: '1.2' }}>
                   {req.fullName || "Anonymous"}
                 </span>
               </div>
@@ -664,15 +654,14 @@ const ManageQuery = () => {
       } else if (key === "subject") {
         config.render = (row) => (
           <div
-            className={styles.locationNameLink}
-            onClick={() => handleView(row)}
             style={{
               maxWidth: "200px",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
               fontSize: "13px",
-              fontWeight: 500
+              fontWeight: 500,
+              color: "#334155"
             }}
             title={row.subject}
           >
@@ -766,7 +755,7 @@ const ManageQuery = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.searchTerm || appliedFilters.priority) && (
                 <span className={styles.activeFilterDot}></span>
               )}

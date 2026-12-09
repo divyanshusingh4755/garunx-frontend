@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { fetchAllReviews, moderateReview } from "../../services/reviewServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Modal from "../../components/UI/Modal/Modal";
@@ -75,20 +75,7 @@ const ManageReview = () => {
   });
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -179,8 +166,7 @@ const ManageReview = () => {
   };
 
   const handleExport = () => {
-    const dataToExport = filteredData || [];
-    exportToCSV(dataToExport, "Reviews_Report", visibleKeys);
+    exportDataAPI("/review/export", { reviewIds: filteredData.map(extractExportId).filter(Boolean) }, "Reviews_Report");
   };
 
   const toggleColumn = (key) => {
@@ -309,8 +295,8 @@ const ManageReview = () => {
     return (
       <div className={styles.container}>
         <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={styles.ghostBtn} onClick={handleBackToList}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={styles.tableTitle}>Review Details</h2>
@@ -396,7 +382,7 @@ const ManageReview = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.searchTerm || appliedFilters.rating) && (
                 <span className={styles.activeFilterDot}></span>
               )}

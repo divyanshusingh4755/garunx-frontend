@@ -12,7 +12,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { fetchUsers, deactivateUser } from "../../services/userServices";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Pagination from "../../components/UI/Pagination/Pagination";
@@ -127,21 +127,7 @@ const Agents = () => {
     setShowFilters(false);
   };
 
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.search === quickSearch) return prev;
-        return { ...prev, search: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.search === quickSearch) return prev;
-        return { ...prev, search: quickSearch };
-      });
-      setPage(1); // Search badalne par page 1 par reset karein
-    }, 800); // 800ms ka wait karega typing rukne ke baad
 
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
   const columns = useMemo(() => {
     const cols = [{ render: () => <input type="checkbox" />, width: "40px" }];
 
@@ -237,7 +223,7 @@ const Agents = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={12} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.search || appliedFilters.phoneNumber) && (
                 <span className={styles.activeFilterDot}></span>
               )}
@@ -307,7 +293,7 @@ const Agents = () => {
 
           <button
             className={commonStyles.secondaryBtn}
-            onClick={() => exportToCSV(rawData, "Coordinators", visibleKeys)}
+            onClick={() => exportDataAPI("/auth/export-users", { userIds: filteredUsers.map(extractExportId).filter(Boolean) }, "Coordinators")}
           >
             <Download size={14} /> Export
           </button>

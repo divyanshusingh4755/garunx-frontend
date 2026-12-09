@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Trash2, Pencil, Package, Loader2, Download, Filter, Layers, Settings2, X, Check, ArrowLeft, UserCheck } from "lucide-react";
 import { fetchItems, deleteItem, updateItem, toggleItemStatus } from "../../services/itemServices";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -27,15 +27,15 @@ const ManageItems = () => {
   // UI States
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
+  const [visibleKeys, setVisibleKeys] = useState(["name", "price", "isActive"]);
+  const [tempFilters, setTempFilters] = useState({ status: "" });
+  const [appliedFilters, setAppliedFilters] = useState({ status: "" });
   const [activeStatus, setActiveStatus] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => setAppliedSearch(quickSearch), 500);
-    return () => clearTimeout(timer);
-  }, [quickSearch]);
+  
 
   const { data: itemsRes, isLoading } = useQuery({
     queryKey: ["componentItems"],
@@ -107,10 +107,10 @@ const ManageItems = () => {
 
   const handleExport = () => {
     if (!filteredItems.length) return toast.error("No data to export");
-    exportToCSV(filteredItems, "Component_Items_Report", ["name", "price", "isActive"]);
+    exportDataAPI("/component-item/export", { componentItemIds: filteredItems.map(extractExportId).filter(Boolean) }, "Component_Items_Report");
   };
 
-  const columns = [
+  const allColumns = [
     { 
       header: "ITEM NAME", 
       key: "name",
@@ -142,6 +142,10 @@ const ManageItems = () => {
         </span>
       )
     },
+  ];
+
+  const columns = [
+    ...allColumns.filter(c => visibleKeys.includes(c.key)),
     {
       header: "ACTIONS",
       key: "actions",
@@ -183,18 +187,7 @@ const ManageItems = () => {
           <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button
               onClick={() => setView("list")}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
+              className={commonStyles.backBtn}
             >
               <ArrowLeft size={18} /> Back
             </button>
@@ -272,12 +265,20 @@ const ManageItems = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 
           <div className={commonStyles.relative}>
               <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
-                <Filter size={16} /> Filter
+                <Filter size={14} /> Filter
               </button>
               {showFilters && (
                 <>
@@ -288,7 +289,18 @@ const ManageItems = () => {
                       <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
                     </div>
                     <div className={commonStyles.popupBody}>
-                       <p style={{ fontSize: '12px', color: '#a3aed0' }}>Filter logic coming soon...</p>
+                       <div className={commonStyles.inputBox}>
+                      <label>Status</label>
+                      <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
                     </div>
                   </div>
                 </>
@@ -312,9 +324,19 @@ const ManageItems = () => {
                       <X size={14} onClick={() => setShowColManager(false)} className={commonStyles.cursorPointer} />
                     </div>
                     <div className={commonStyles.optionsList}>
-                      {columns.map(col => (
+                      {allColumns.map(col => (
                         <label key={col.key} className={commonStyles.colOption}>
-                          <input type="checkbox" checked={true} readOnly />
+                          <input 
+                            type="checkbox" 
+                            checked={visibleKeys.includes(col.key)} 
+                            onChange={() =>
+                              setVisibleKeys((prev) =>
+                                prev.includes(col.key)
+                                  ? prev.filter((k) => k !== col.key)
+                                  : [...prev, col.key]
+                              )
+                            }
+                          />
                           {col.header}
                         </label>
                       ))}

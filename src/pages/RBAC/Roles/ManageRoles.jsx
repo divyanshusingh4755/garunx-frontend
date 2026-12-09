@@ -11,7 +11,7 @@ import {
   Loader2,
   Download,
 } from "lucide-react";
-import { exportToCSV } from "../../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../../utils/exportUtils";
 import {
   fetchAllRoles,
   updateRole,
@@ -48,15 +48,7 @@ const ManageRoles = () => {
   const [appliedSearch, setAppliedSearch] = useState("");
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      if (appliedSearch !== quickSearch) {
-        setAppliedSearch(quickSearch);
-      }
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const [sortConfig, setSortConfig] = useState({
     key: "name",
@@ -140,8 +132,7 @@ const ManageRoles = () => {
 
   // Handlers
   const handleExport = () => {
-    const dataToExport = filteredData;
-    exportToCSV(dataToExport, "Roles_Report", visibleKeys);
+    exportDataAPI("/rbac/roles/export", { roleIds: filteredData.map(extractExportId).filter(Boolean) }, "Roles_Report");
   };
 
   const handleEdit = (item) => {
@@ -243,8 +234,8 @@ const ManageRoles = () => {
     return (
       <div className={styles.container}>
         <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={styles.ghostBtn} onClick={handleBackToList}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={styles.tableTitle}>Role Details</h2>
@@ -380,6 +371,13 @@ const ManageRoles = () => {
               placeholder="Search roles..."
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
               className={commonStyles.searchInput}
             />
           </div>

@@ -1,0 +1,688 @@
+import React, { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Search, CheckCircle, Clock, Banknote, XCircle, Download, Settings2, X } from "lucide-react";
+import { toast } from "react-hot-toast";
+
+import { fetchWithdrawals, approveWithdrawal, processingWithdrawal, markWithdrawalPaid, rejectWithdrawal } from "../../services/paymentServices";
+import { exportToCSV } from "../../utils/exportUtils";
+import Table from "../../components/UI/Table/Table";
+import Pagination from "../../components/UI/Pagination/Pagination";
+import Loader from "../../components/UI/Loader/Loader";
+import Modal from "../../components/UI/Modal/Modal";
+import commonStyles from "../../styles/manageLayout.module.css";
+
+const MASTER_COLUMN_CONFIGS = {
+  requestedBy: { header: "Requested By", key: "ownerId", minWidth: "180px" },
+  amount: { header: "Amount (₹)", key: "amount", minWidth: "120px" },
+  status: { header: "Status", key: "status", minWidth: "120px" },
+  createdAt: { header: "Requested On", key: "createdAt", minWidth: "140px" },
+};
+
+const ManagePayment = () => {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("All");
+  const [quickSearch, setQuickSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [limit] = useState(10);
+  const [showColManager, setShowColManager] = useState(false);
+  const [processingModalState, setProcessingModalState] = useState({
+    isOpen: false,
+    withdrawalId: null,
+    adminNotes: "",
+  });
+  const [rejectModalState, setRejectModalState] = useState({
+    isOpen: false,
+    withdrawalId: null,
+    reason: "",
+    adminNotes: "",
+  });
+  const [paidModalState, setPaidModalState] = useState({
+    isOpen: false,
+    withdrawalId: null,
+    paymentMethod: "NEFT",
+    paymentReference: "",
+    adminNotes: "",
+  });
+
+  
+  const [visibleKeys, setVisibleKeys] = useState([
+    "requestedBy",
+    "amount",
+    "status",
+    "createdAt"
+  ]);
+
+  const handleExport = () => {
+    if (!withdrawals.length) return toast.error("No data to export");
+    exportToCSV(withdrawals, "Withdrawals_Report");
+  };
+
+
+  
+
+  
+
+  const { data, isLoading, isFetching } = useQuery({
+    queryKey: ["withdrawals", appliedSearch, activeTab, currentPage],
+    queryFn: () => fetchWithdrawals({
+      search: appliedSearch || undefined,
+      status: activeTab === "All" ? undefined : activeTab,
+      page: currentPage,
+      limit
+    }),
+    placeholderData: (previousData) => previousData,
+  });
+
+  const withdrawals = useMemo(() => {
+    let list = [];
+    if (Array.isArray(data)) {
+      list = data;
+    } else if (Array.isArray(data?.data)) {
+      list = data.data;
+    } else if (Array.isArray(data?.withdrawals)) {
+      list = data.withdrawals;
+    } else if (Array.isArray(data?.requests)) {
+      list = data.requests;
+    } else if (Array.isArray(data?.result)) {
+      list = data.result;
+    }
+    
+    // Client side filter fallback if backend doesn't handle status filtering
+    if (activeTab !== "All" && Array.isArray(list)) {
+       list = list.filter(item => String(item.status || "").toUpperCase() === activeTab.toUpperCase());
+    }
+    return list;
+  }, [data, activeTab]);
+
+  const isServerPaginated = Boolean(data?.pagination || data?.totalPages);
+  const totalPages = data?.pagination?.pages || data?.totalPages || Math.ceil(withdrawals.length / limit) || 1;
+  const totalItems = data?.pagination?.total || data?.total || withdrawals.length;
+
+  const displayData = useMemo(() => {
+    if (isServerPaginated) return withdrawals;
+    const startIndex = (currentPage - 1) * limit;
+    return withdrawals.slice(startIndex, startIndex + limit);
+  }, [withdrawals, isServerPaginated, currentPage, limit]);
+
+  const approveMutation = useMutation({
+    mutationFn: approveWithdrawal,
+    onSuccess: () => {
+      toast.success("Withdrawal Approved");
+      queryClient.invalidateQueries(["withdrawals"]);
+    },
+    onError: (err) => toast.error(err.message)
+  });
+
+  const processingMutation = useMutation({
+    mutationFn: processingWithdrawal,
+    onSuccess: () => {
+      toast.success("Withdrawal Processing");
+      setProcessingModalState((prev) => ({ ...prev, isOpen: false }));
+      queryClient.invalidateQueries(["withdrawals"]);
+    },
+    onError: (err) => toast.error(err.message || "Failed to mark as processing")
+  });
+
+  const paidMutation = useMutation({
+    mutationFn: markWithdrawalPaid,
+    onSuccess: () => {
+      toast.success("Withdrawal marked as Paid");
+      setPaidModalState((prev) => ({ ...prev, isOpen: false }));
+      queryClient.invalidateQueries(["withdrawals"]);
+    },
+    onError: (err) => toast.error(err.message || "Failed to mark withdrawal as paid")
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: rejectWithdrawal,
+    onSuccess: () => {
+      toast.success("Withdrawal Rejected");
+      setRejectModalState((prev) => ({ ...prev, isOpen: false }));
+      queryClient.invalidateQueries(["withdrawals"]);
+    },
+    onError: (err) => toast.error(err.message || "Failed to reject withdrawal")
+  });
+
+  const dynamicColumns = useMemo(() => {
+    const cols = [];
+    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
+      const config = { ...MASTER_COLUMN_CONFIGS[key] };
+      
+      if (key === "requestedBy") {
+        config.render = (row) => {
+          const owner = typeof row.ownerId === "object" ? row.ownerId : null;
+          const name = owner?.fullName || owner?.name || (typeof row.ownerId === "string" ? row.ownerId : "—");
+          return (
+            <span className={commonStyles.cellText} style={{ color: "#1b2559", whiteSpace: "nowrap" }}>
+              {name}
+            </span>
+          );
+        };
+
+      } else if (key === "amount") {
+        config.render = (row) => (
+          <span className={commonStyles.cellText}>
+            ₹{row.amount ?? row.withdrawalAmount ?? 0}
+          </span>
+        );
+
+      } else if (key === "status") {
+        config.render = (row) => {
+          let color = "#64748b";
+          let bg = "#f1f5f9";
+          const s = (row.status || "").toUpperCase();
+          if (s === "PENDING") { color = "#d97706"; bg = "#fef3c7"; }
+          if (s === "APPROVED") { color = "#059669"; bg = "#d1fae5"; }
+          if (s === "PROCESSING") { color = "#2563eb"; bg = "#dbeafe"; }
+          if (s === "PAID") { color = "#16a34a"; bg = "#dcfce7"; }
+          if (s === "REJECTED") { color = "#dc2626"; bg = "#fef2f2"; }
+          
+          return (
+            <span style={{ padding: "4px 10px", borderRadius: "12px", background: bg, color: color, fontSize: "12px", fontWeight: 600 }}>
+              {s || "PENDING"}
+            </span>
+          );
+        };
+      } else if (key === "createdAt") {
+        config.render = (row) => (
+          <span className={commonStyles.cellDate}>
+            {row.createdAt ? new Date(row.createdAt?.$date || row.createdAt).toLocaleDateString("en-GB") : "—"}
+          </span>
+        );
+      } else {
+        config.render = (row) => <span className={commonStyles.cellText}>{row[key]}</span>;
+      }
+      cols.push(config);
+    });
+
+    cols.push({
+      header: "Actions",
+      key: "actions",
+      minWidth: "330px",
+      render: (row) => {
+        const s = (row.status || "PENDING").toUpperCase();
+        const rowId = row._id?.$oid || (typeof row._id === "string" ? row._id : "") || row.id || row.withdrawalRequestId;
+        const isApproving = approveMutation.isPending && (approveMutation.variables === rowId || approveMutation.variables?.id === rowId);
+        const isProcessing = processingMutation.isPending && (processingMutation.variables === rowId || processingMutation.variables?.id === rowId);
+        const isPaying = paidMutation.isPending && (paidMutation.variables === rowId || paidMutation.variables?.id === rowId);
+        const isRejecting = rejectMutation.isPending && (rejectMutation.variables === rowId || rejectMutation.variables?.id === rowId);
+
+        // Lifecycle status flags
+        const isPending = s === "PENDING" || !s;
+        const isApproved = s === "APPROVED";
+        const isProcessingState = s === "PROCESSING";
+
+        // Workflow rules:
+        // 1. Approve: only enabled when PENDING
+        const isApproveDisabled = isApproving || !isPending;
+
+        // 2. Processing: enabled only when APPROVED (cannot process before approval)
+        const isProcessingDisabled = isProcessing || !isApproved;
+
+        // 3. Paid: enabled when APPROVED or PROCESSING (cannot pay before approval)
+        const isPaidDisabled = isPaying || (!isApproved && !isProcessingState);
+
+        // 4. Reject: only enabled when PENDING (cannot reject once approved)
+        const isRejectDisabled = isRejecting || !isPending;
+
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "nowrap", whiteSpace: "nowrap" }}>
+            {/* 1. Approve Button */}
+            <button
+              onClick={() => approveMutation.mutate(rowId)}
+              disabled={isApproveDisabled}
+              title={
+                isPending
+                  ? "Approve Withdrawal"
+                  : isApproved
+                  ? "Already Approved"
+                  : "Cannot approve in current status"
+              }
+              style={{
+                background: isApproved ? "#dcfce7" : "#f0fdf4",
+                color: "#16a34a",
+                border: "1px solid #16a34a",
+                borderRadius: "6px",
+                padding: "4px 8px",
+                cursor: isApproveDisabled ? "not-allowed" : "pointer",
+                fontSize: "12px",
+                fontWeight: 600,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                opacity: isApproveDisabled ? (isApproved ? 0.7 : 0.4) : 1,
+              }}
+            >
+              <CheckCircle size={13} />
+              {isApproving ? "Approving..." : "Approve"}
+            </button>
+
+            {/* 2. Processing Button */}
+            <button
+              onClick={() =>
+                setProcessingModalState({
+                  isOpen: true,
+                  withdrawalId: rowId,
+                  adminNotes: "",
+                })
+              }
+              disabled={isProcessingDisabled}
+              title={
+                isApproved
+                  ? "Mark as Processing"
+                  : isPending
+                  ? "Approve first before processing"
+                  : isProcessingState
+                  ? "Already Processing"
+                  : "Cannot process in current status"
+              }
+              style={{
+                background: isProcessingState ? "#dbeafe" : "#eff6ff",
+                color: "#2563eb",
+                border: "1px solid #2563eb",
+                borderRadius: "6px",
+                padding: "4px 8px",
+                cursor: isProcessingDisabled ? "not-allowed" : "pointer",
+                fontSize: "12px",
+                fontWeight: 600,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                opacity: isProcessingDisabled ? (isProcessingState ? 0.7 : 0.4) : 1,
+              }}
+            >
+              <Clock size={13} />
+              {isProcessing ? "Processing..." : "Processing"}
+            </button>
+
+            {/* 3. Paid Button */}
+            <button
+              onClick={() =>
+                setPaidModalState({
+                  isOpen: true,
+                  withdrawalId: rowId,
+                  paymentMethod: "NEFT",
+                  paymentReference: "",
+                  adminNotes: "",
+                })
+              }
+              disabled={isPaidDisabled}
+              title={
+                isApproved || isProcessingState
+                  ? "Mark as Paid"
+                  : isPending
+                  ? "Approve first before marking paid"
+                  : s === "PAID"
+                  ? "Already Paid"
+                  : "Cannot pay in current status"
+              }
+              style={{
+                background: s === "PAID" ? "#ccfbf1" : "#f0fdfa",
+                color: "#0d9488",
+                border: "1px solid #0d9488",
+                borderRadius: "6px",
+                padding: "4px 8px",
+                cursor: isPaidDisabled ? "not-allowed" : "pointer",
+                fontSize: "12px",
+                fontWeight: 600,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                opacity: isPaidDisabled ? (s === "PAID" ? 0.7 : 0.4) : 1,
+              }}
+            >
+              <Banknote size={13} />
+              {isPaying ? "Paying..." : "Paid"}
+            </button>
+
+            {/* 4. Reject Button */}
+            <button
+              onClick={() =>
+                setRejectModalState({
+                  isOpen: true,
+                  withdrawalId: rowId,
+                  reason: "",
+                  adminNotes: "",
+                })
+              }
+              disabled={isRejectDisabled}
+              title={
+                isPending
+                  ? "Reject Withdrawal"
+                  : isApproved || isProcessingState || s === "PAID"
+                  ? "Cannot reject once approved"
+                  : "Already rejected"
+              }
+              style={{
+                background: s === "REJECTED" ? "#fee2e2" : "#fef2f2",
+                color: "#dc2626",
+                border: "1px solid #dc2626",
+                borderRadius: "6px",
+                padding: "4px 8px",
+                cursor: isRejectDisabled ? "not-allowed" : "pointer",
+                fontSize: "12px",
+                fontWeight: 600,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                opacity: isRejectDisabled ? (s === "REJECTED" ? 0.7 : 0.4) : 1,
+              }}
+            >
+              <XCircle size={13} />
+              {isRejecting ? "Rejecting..." : "Reject"}
+            </button>
+          </div>
+        );
+      }
+    });
+
+    return cols;
+  }, [visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
+
+  return (
+    <div className={commonStyles.pageContainer}>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Withdrawal Requests</h1>
+        <div className={commonStyles.actions}>
+          <div className={commonStyles.searchContainer}>
+            <Search className={commonStyles.searchIcon} size={18} />
+            <input
+              type="text"
+              placeholder="Search withdrawals..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  setCurrentPage(1);
+                }
+              }}
+            />
+          </div>
+
+          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
+            <Download size={14} /> Export
+          </button>
+
+          <div className={commonStyles.relative}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
+            >
+              <Settings2 size={14} /> Settings
+            </button>
+            {showColManager && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={commonStyles.colDropdown}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key]
+                            )
+                          }
+                        />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className={commonStyles.tabs}>
+        {["All", "Pending", "Approved", "Processing", "Paid", "Rejected"].map(tab => (
+          <button
+            key={tab}
+            className={activeTab === tab ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => { setActiveTab(tab); setCurrentPage(1); }}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      <div className={commonStyles.card}>
+        <div className={commonStyles.responsiveTable} style={{ overflowX: "auto", width: "100%", paddingBottom: "6px" }}>
+          {isLoading && !isFetching ? (
+            <Loader text="Loading Withdrawals..." />
+          ) : (
+            <div style={{ minWidth: "1150px" }}>
+              <Table columns={dynamicColumns} data={displayData} />
+            </div>
+          )}
+        </div>
+        
+        {totalPages >= 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            itemName="withdrawals"
+          />
+        )}
+      </div>
+      <Modal
+        isOpen={processingModalState.isOpen}
+        onClose={() => setProcessingModalState((prev) => ({ ...prev, isOpen: false }))}
+        title="Mark as Processing"
+        maxWidth="480px"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            processingMutation.mutate({
+              id: processingModalState.withdrawalId,
+              adminNotes: processingModalState.adminNotes || "Transfer initiated",
+            });
+          }}
+          style={{ display: "flex", flexDirection: "column", gap: "14px", padding: "10px 0" }}
+        >
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+              Admin Notes
+            </label>
+            <textarea
+              rows={3}
+              value={processingModalState.adminNotes}
+              onChange={(e) => setProcessingModalState((prev) => ({ ...prev, adminNotes: e.target.value }))}
+              placeholder="e.g. Transfer initiated..."
+              style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", resize: "none" }}
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              onClick={() => setProcessingModalState((prev) => ({ ...prev, isOpen: false }))}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={processingMutation.isPending}
+              className={commonStyles.primaryBtn}
+              style={{ background: "#1089CB", color: "#fff", border: "none", padding: "8px 16px", borderRadius: "8px", fontWeight: 600, cursor: "pointer" }}
+            >
+              {processingMutation.isPending ? "Updating..." : "Confirm Processing"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={paidModalState.isOpen}
+        onClose={() => setPaidModalState((prev) => ({ ...prev, isOpen: false }))}
+        title="Mark Withdrawal as Paid"
+        maxWidth="480px"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            paidMutation.mutate({
+              id: paidModalState.withdrawalId,
+              paymentMethod: paidModalState.paymentMethod,
+              paymentReference: paidModalState.paymentReference,
+              adminNotes: paidModalState.adminNotes,
+            });
+          }}
+          style={{ display: "flex", flexDirection: "column", gap: "14px", padding: "10px 0" }}
+        >
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+              Payment Method
+            </label>
+            <select
+              value={paidModalState.paymentMethod}
+              onChange={(e) => setPaidModalState((prev) => ({ ...prev, paymentMethod: e.target.value }))}
+              required
+              style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", background: "#fff" }}
+            >
+              <option value="NEFT">NEFT</option>
+              <option value="IMPS">IMPS</option>
+              <option value="RTGS">RTGS</option>
+              <option value="UPI">UPI</option>
+              <option value="BANK_TRANSFER">BANK TRANSFER</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+              Payment Reference (UTR / Trans ID)
+            </label>
+            <input
+              type="text"
+              required
+              value={paidModalState.paymentReference}
+              onChange={(e) => setPaidModalState((prev) => ({ ...prev, paymentReference: e.target.value }))}
+              placeholder="Enter UTR / Reference number..."
+              style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+              Admin Notes
+            </label>
+            <textarea
+              rows={3}
+              value={paidModalState.adminNotes}
+              onChange={(e) => setPaidModalState((prev) => ({ ...prev, adminNotes: e.target.value }))}
+              placeholder="Enter admin notes (optional)..."
+              style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", resize: "none" }}
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              onClick={() => setPaidModalState((prev) => ({ ...prev, isOpen: false }))}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={paidMutation.isPending}
+              className={commonStyles.primaryBtn}
+              style={{ background: "#1089CB", color: "#fff", border: "none", padding: "8px 16px", borderRadius: "8px", fontWeight: 600, cursor: "pointer" }}
+            >
+              {paidMutation.isPending ? "Confirming..." : "Confirm Paid"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={rejectModalState.isOpen}
+        onClose={() => setRejectModalState((prev) => ({ ...prev, isOpen: false }))}
+        title="Reject Withdrawal Request"
+        maxWidth="480px"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            rejectMutation.mutate({
+              id: rejectModalState.withdrawalId,
+              reason: rejectModalState.reason,
+              adminNotes: rejectModalState.adminNotes,
+            });
+          }}
+          style={{ display: "flex", flexDirection: "column", gap: "14px", padding: "10px 0" }}
+        >
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+              Rejection Reason
+            </label>
+            <input
+              type="text"
+              required
+              value={rejectModalState.reason}
+              onChange={(e) => setRejectModalState((prev) => ({ ...prev, reason: e.target.value }))}
+              placeholder="Enter reason for rejection..."
+              style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none" }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
+              Admin Notes
+            </label>
+            <textarea
+              rows={3}
+              value={rejectModalState.adminNotes}
+              onChange={(e) => setRejectModalState((prev) => ({ ...prev, adminNotes: e.target.value }))}
+              placeholder="Enter admin notes (optional)..."
+              style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", resize: "none" }}
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              onClick={() => setRejectModalState((prev) => ({ ...prev, isOpen: false }))}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={rejectMutation.isPending}
+              className={commonStyles.primaryBtn}
+              style={{ background: "#1089CB", color: "#fff", border: "none", padding: "8px 16px", borderRadius: "8px", fontWeight: 600, cursor: "pointer" }}
+            >
+              {rejectMutation.isPending ? "Rejecting..." : "Confirm Reject"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};
+
+export default ManagePayment;

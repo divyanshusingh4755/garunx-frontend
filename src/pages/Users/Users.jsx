@@ -12,7 +12,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { fetchUsers, deactivateUser } from "../../services/userServices";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Pagination from "../../components/UI/Pagination/Pagination";
@@ -94,7 +94,6 @@ const Users = () => {
         page,
         limit: 10,
         role: "USER",
-        isComplete: true,
         search: appliedFilters.search || undefined, // Sirf applied val jayegi
         phoneNumber: appliedFilters.phoneNumber || undefined,
         sortBy: sortConfig.key,
@@ -152,21 +151,7 @@ const Users = () => {
     setShowFilters(false);
   };
 
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.search === quickSearch) return prev;
-        return { ...prev, search: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.search === quickSearch) return prev;
-        return { ...prev, search: quickSearch };
-      });
-      setPage(1); // Search badalne par page 1 par reset karein
-    }, 800); // 800ms wait after typing stops
 
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
   const columns = useMemo(() => {
     const cols = [
       {
@@ -180,7 +165,9 @@ const Users = () => {
       if (!visibleKeys.includes(key)) return; // Skip if not visible
 
       const config = { ...MASTER_USER_COLUMNS[key] };
-      if (key === "fullName") {
+      if (key === "email") {
+        config.render = (row) => row.email || row.userEmail || "—";
+      } else if (key === "fullName") {
         config.render = (row) => (
           <span
             className={styles.clickableName}
@@ -235,6 +222,7 @@ const Users = () => {
   }, [visibleKeys, mutation, handleUserClick, formatDate]);
 
   const rawData = apiResponse?.data || [];
+  const users = rawData;
 
   return (
     <div className={commonStyles.pageContainer}>
@@ -268,7 +256,7 @@ const Users = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={12} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.search || appliedFilters.phoneNumber) && (
                 <span className={styles.activeFilterDot}></span>
               )}
@@ -338,17 +326,17 @@ const Users = () => {
 
           <button
             className={commonStyles.secondaryBtn}
-            onClick={() => exportToCSV(rawData, "Users_Export", visibleKeys)}
+            onClick={() => exportDataAPI("/auth/export-users", { userIds: users.map(extractExportId).filter(Boolean) }, "Users_Export")}
           >
             <Download size={14} /> Export
           </button>
 
-          <div className={styles.columnManagerContainer}>
+          <div className={commonStyles.relative}>
             <button
-              className={styles.secondaryBtn}
+              className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
             >
-              <Settings2 size={12} /> Settings
+              <Settings2 size={14} /> Settings
             </button>
 
             {showColManager && (

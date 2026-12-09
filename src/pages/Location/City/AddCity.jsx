@@ -27,7 +27,7 @@ import {
   uploadLocationImage,
 } from "../../../services/locationServices";
 import usersStyles from "../../Users/users.module.css";
-import { exportToCSV } from "../../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../../utils/exportUtils";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -74,20 +74,7 @@ const AddCity = () => {
   });
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -221,8 +208,7 @@ const AddCity = () => {
   };
 
   const handleExport = () => {
-    const dataToExport = cities || [];
-    exportToCSV(dataToExport, "Cities_Report", visibleKeys);
+    exportDataAPI("/city/export-cities", { cityIds: cities.map(extractExportId).filter(Boolean) }, "Cities_Report");
   };
 
   const toggleColumn = (key) => {
@@ -365,8 +351,8 @@ const AddCity = () => {
     return (
       <div className={styles.container}>
         <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={styles.ghostBtn} onClick={handleBackToList}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={styles.tableTitle}>City Details</h2>
@@ -518,6 +504,7 @@ const AddCity = () => {
         <div className={commonStyles.actions}>
           {/* Search Bar grouped with buttons */}
           <div className={commonStyles.searchContainer}>
+            <Search className={commonStyles.searchIcon} size={16} />
             <input
               type="text"
               placeholder="Quick Search..."
@@ -538,7 +525,7 @@ const AddCity = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.city || appliedFilters.searchTerm || appliedFilters.state) && (
                 <span className={styles.activeFilterDot}></span>
               )}

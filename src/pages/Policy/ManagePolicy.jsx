@@ -22,7 +22,7 @@ import {
   togglePolicyStatus,
 } from "../../services/policyServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -56,13 +56,7 @@ const ManagePolicy = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -155,7 +149,7 @@ const ManagePolicy = () => {
   };
 
   const handleExport = () => {
-    exportToCSV(policies, "Policies_Report", visibleKeys);
+    exportDataAPI("/policy/export", { policyIds: policies.map(extractExportId).filter(Boolean) }, "Policies_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -250,10 +244,9 @@ const ManagePolicy = () => {
           >
             <button
               onClick={handleBackToList}
-              className={commonStyles.secondaryBtn}
-              title="Back"
+              className={commonStyles.backBtn}
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={18} /> Back
             </button>
             <h2 className={commonStyles.title}>Policy Details</h2>
           </div>
@@ -377,6 +370,13 @@ const ManagePolicy = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 

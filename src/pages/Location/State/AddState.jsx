@@ -22,7 +22,7 @@ import {
   uploadLocationImage,
 } from "../../../services/locationServices";
 import usersStyles from "../../Users/users.module.css";
-import { exportToCSV } from "../../../utils/exportUtils";
+import { exportDataAPI, extractExportId } from "../../../utils/exportUtils";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -51,6 +51,7 @@ const AddState = () => {
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -67,20 +68,7 @@ const AddState = () => {
   });
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-      setTempFilters((prev) => {
-        if (prev.searchTerm === quickSearch) return prev;
-        return { ...prev, searchTerm: quickSearch };
-      });
-    }, 800);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -189,8 +177,7 @@ const AddState = () => {
   };
 
   const handleExport = () => {
-    const dataToExport = states || [];
-    exportToCSV(dataToExport, "States_Report", visibleKeys);
+    exportDataAPI("/state/export", { stateIds: states.map(extractExportId).filter(Boolean) }, "States_Report");
   };
 
   const toggleColumn = (key) => {
@@ -332,8 +319,8 @@ const AddState = () => {
     return (
       <div className={styles.container}>
         <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <button className={styles.ghostBtn} onClick={handleBackToList}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
             <h2 className={styles.tableTitle}>State Details</h2>
@@ -480,6 +467,7 @@ const AddState = () => {
         <div className={commonStyles.actions}>
           {/* Search Bar grouped with buttons */}
           <div className={commonStyles.searchContainer}>
+            <Search className={commonStyles.searchIcon} size={16} />
             <input
               type="text"
               placeholder="Quick Search..."
@@ -500,7 +488,7 @@ const AddState = () => {
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
             >
-              <Filter size={16} /> Filter
+              <Filter size={14} /> Filter
               {(appliedFilters.state || appliedFilters.searchTerm) && (
                 <span className={styles.activeFilterDot}></span>
               )}

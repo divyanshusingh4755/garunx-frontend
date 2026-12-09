@@ -23,6 +23,18 @@ export const fetchBookings = async (params = {}) => {
     if (searchTerm) {
       queryString += `&search=${encodeURIComponent(searchTerm)}`;
     }
+
+    if (params.userId) {
+      queryString += `&userId=${params.userId}`;
+    }
+    
+    if (params.agentId) {
+      queryString += `&agentId=${params.agentId}`;
+    }
+    
+    if (params.coordinatorId) {
+      queryString += `&coordinatorId=${params.coordinatorId}&coordinator=${params.coordinatorId}`;
+    }
     
     if (status !== undefined) {
       queryString += `&status=${status}`;

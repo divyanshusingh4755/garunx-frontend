@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,7 +21,13 @@ import {
   X,
 } from "lucide-react";
 import Loader from "../../components/UI/Loader/Loader";
+import Table from "../../components/UI/Table/Table";
+import Pagination from "../../components/UI/Pagination/Pagination";
+import { fetchBookings } from "../../services/bookingServices";
 import styles from "./agentDetail.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
+import bookingStyles from "../Location/locationList.module.css";
+import usersStyles from "../Users/users.module.css";
 
 const AgentDetail = () => {
   const { id } = useParams();
@@ -41,7 +47,23 @@ const AgentDetail = () => {
     kyc: true,
   });
 
+  // Booking states
+  const [bookingPage, setBookingPage] = useState(1);
+  const [bookingSort, setBookingSort] = useState({ key: "createdAt", direction: "desc" });
+
   // --- Fetch Data ---
+  const { data: bookingsResponse, isLoading: isLoadingBookings } = useQuery({
+    queryKey: ["agentBookings", id, bookingPage, bookingSort.key, bookingSort.direction],
+    queryFn: () => fetchBookings({
+      [isCoordinatorPath ? "coordinatorId" : "agentId"]: id,
+      page: bookingPage,
+      limit: 10,
+      sortBy: bookingSort.key,
+      sortOrder: bookingSort.direction
+    }),
+    enabled: !!id && activeTab === "Bookings",
+  });
+
   const {
     data: apiResponse,
     isLoading,
@@ -87,6 +109,64 @@ const AgentDetail = () => {
   };
 
   const userData = apiResponse?.data || apiResponse;
+
+  const bookingColumns = [
+    {
+      header: "BOOKING - ID",
+      key: "bookingReference",
+      render: (row) => (
+        <span
+          className={bookingStyles.locationNameLink}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            navigate(`/booking/${row._id?.$oid || row._id}`);
+          }}
+        >
+          {row.bookingReference || "N/A"}
+        </span>
+      ),
+    },
+    {
+      header: "BOOKING - STATUS",
+      key: "status",
+      render: (row) => {
+        const val = row.status || "N/A";
+        const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
+        const isOngoing = val !== "COMPLETED" && val !== "CANCELLED";
+        
+        const className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
+        let displayVal = val;
+        
+        if (isOngoing && row.execution?.stage) {
+          displayVal = `${val} - ${row.execution.stage}`;
+        }
+        
+        return (
+          <div title={displayVal}>
+            <span className={className}>
+              {displayVal.replace(/_/g, " ")}
+            </span>
+          </div>
+        );
+      }
+    },
+    {
+      header: "SCHEDULED FOR",
+      key: "scheduledAt",
+      render: (row) => (
+        <span className={commonStyles.cellText}>
+          {new Date(row.scheduledAt).toLocaleString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </span>
+      ),
+    },
+  ];
 
   // --- Mutations ---
   const statusMutation = useMutation({
@@ -153,6 +233,10 @@ const AgentDetail = () => {
     if (rejectType === "COORDINATOR") {
       approveCoordinatorMutation.mutate({ status: "REJECTED", rejectionReason });
     } else if (rejectType === "BANK") {
+      const hasBankDoc = userData?.bankDocumentVerification?.bankPassbook;
+      if (!hasBankDoc) {
+        return alert("Cannot reject! Bank document is missing.");
+      }
       verifyBankMutation.mutate({
         userId: id,
         type: "bank",
@@ -212,38 +296,38 @@ const AgentDetail = () => {
     <div className={styles.container}>
       {/* Header Actions */}
       <div className={styles.header}>
-        <div className={styles.breadcrumb}>
-          <span className={styles.backLink} onClick={() => navigate(-1)}>
+        <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+          <button className={commonStyles.backBtn} onClick={() => navigate(-1)}>
             Back
-          </span>{" "}
-          / <strong>{labelType} Detail</strong>
+          </button>
+          <h1 className={styles.pageTitle} style={{ margin: 0 }}>{labelType} Detail</h1>
         </div>
         <div className={styles.headerActions}>
-          <h1 className={styles.pageTitle}>{labelType} Detail</h1>
           <div className={styles.adminActionBtns}>
             {isCoordinatorPath && (
               <>
                 <button
                   className={styles.approveBtn}
                   style={{
-                    opacity: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? 0.5 : 1,
-                    cursor: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "not-allowed" : "pointer",
+                    opacity: (!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || userData?.coordinatorProfile?.approvalStatus === "APPROVED") ? 0.5 : 1,
+                    cursor: (!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || userData?.coordinatorProfile?.approvalStatus === "APPROVED") ? "not-allowed" : "pointer",
                   }}
                   onClick={() => approveCoordinatorMutation.mutate({ status: "APPROVED" })}
-                  disabled={approveCoordinatorMutation.isPending || userData?.coordinatorProfile?.approvalStatus === "APPROVED"}
+                  disabled={!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || approveCoordinatorMutation.isPending || userData?.coordinatorProfile?.approvalStatus === "APPROVED"}
+                  title={userData?.documentVerification?.status !== "APPROVED" ? "Approve KYC first" : ""}
                 >
-                  <CheckCircle size={14} /> {userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "Coordinator Approved" : "Approve Coordinator"}
+                  <CheckCircle size={14} /> {userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "Approved" : "Approve"}
                 </button>
                 <button
                   className={styles.rejectBtn}
                   style={{
-                    opacity: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? 0.5 : 1,
-                    cursor: userData?.coordinatorProfile?.approvalStatus === "APPROVED" ? "not-allowed" : "pointer",
+                    opacity: (!userData?.isActive || userData?.coordinatorProfile?.approvalStatus === "APPROVED") ? 0.5 : 1,
+                    cursor: (!userData?.isActive || userData?.coordinatorProfile?.approvalStatus === "APPROVED") ? "not-allowed" : "pointer",
                   }}
                   onClick={() => { setRejectType("COORDINATOR"); setShowRejectModal(true); }}
-                  disabled={approveCoordinatorMutation.isPending || userData?.coordinatorProfile?.approvalStatus === "APPROVED"}
+                  disabled={!userData?.isActive || approveCoordinatorMutation.isPending || userData?.coordinatorProfile?.approvalStatus === "APPROVED"}
                 >
-                  <XCircle size={14} /> Reject Coordinator
+                  <XCircle size={14} /> Reject
                 </button>
               </>
             )}
@@ -252,24 +336,24 @@ const AgentDetail = () => {
               className={styles.approveBtn}
               style={{
                 background: "#fff",
-                opacity: (!userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED") ? 0.5 : 1,
-                cursor: (!userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED")
+                opacity: (!userData?.isActive || !userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED") ? 0.5 : 1,
+                cursor: (!userData?.isActive || !userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED")
                   ? "not-allowed"
                   : "pointer",
               }}
               onClick={handleApproveKYC}
-              disabled={!userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED"} // Agar Aadhar nahi hai ya already approved hai toh disable
+              disabled={!userData?.isActive || !userData?.documentVerification?.aadharCard || userData?.documentVerification?.status === "APPROVED"}
             >
               <CheckCircle size={14} /> {userData?.documentVerification?.status === "APPROVED" ? "KYC Approved" : "Approve KYC"}
             </button>
             <button
               className={styles.rejectBtn}
               style={{
-                opacity: userData?.documentVerification?.status === "APPROVED" ? 0.5 : 1,
-                cursor: userData?.documentVerification?.status === "APPROVED" ? "not-allowed" : "pointer",
+                opacity: (!userData?.isActive || userData?.documentVerification?.status === "APPROVED") ? 0.5 : 1,
+                cursor: (!userData?.isActive || userData?.documentVerification?.status === "APPROVED") ? "not-allowed" : "pointer",
               }}
               onClick={() => { setRejectType("KYC"); setShowRejectModal(true); }}
-              disabled={userData?.documentVerification?.status === "APPROVED"}
+              disabled={!userData?.isActive || userData?.documentVerification?.status === "APPROVED"}
             >
               <XCircle size={18} /> Reject KYC
             </button>
@@ -279,26 +363,40 @@ const AgentDetail = () => {
               className={styles.approveBtn}
               style={{
                 background: "#fff",
-                opacity: (!userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED") ? 0.5 : 1,
-                cursor: (!userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED")
+                opacity: (!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || !userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED") ? 0.5 : 1,
+                cursor: (!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || !userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED")
                   ? "not-allowed"
                   : "pointer",
               }}
               onClick={handleApproveBank}
-              disabled={!userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED"}
+              disabled={!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || !userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED"}
+              title={
+                !userData?.bankDocumentVerification?.bankPassbook
+                  ? "Bank document not uploaded"
+                  : userData?.documentVerification?.status !== "APPROVED"
+                  ? "Approve KYC first"
+                  : ""
+              }
             >
               <CheckCircle size={14} /> {userData?.bankDocumentVerification?.status === "APPROVED" ? "Bank Approved" : "Approve Bank"}
             </button>
             <button
               className={styles.rejectBtn}
               style={{
-                opacity: userData?.bankDocumentVerification?.status === "APPROVED" ? 0.5 : 1,
-                cursor: userData?.bankDocumentVerification?.status === "APPROVED" ? "not-allowed" : "pointer",
+                opacity: (!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || !userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED" || userData?.bankDocumentVerification?.status === "REJECTED") ? 0.5 : 1,
+                cursor: (!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || !userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED" || userData?.bankDocumentVerification?.status === "REJECTED") ? "not-allowed" : "pointer",
               }}
               onClick={() => { setRejectType("BANK"); setShowRejectModal(true); }}
-              disabled={userData?.bankDocumentVerification?.status === "APPROVED"}
+              disabled={!userData?.isActive || userData?.documentVerification?.status !== "APPROVED" || !userData?.bankDocumentVerification?.bankPassbook || userData?.bankDocumentVerification?.status === "APPROVED" || userData?.bankDocumentVerification?.status === "REJECTED"}
+              title={
+                !userData?.bankDocumentVerification?.bankPassbook
+                  ? "Bank document not uploaded"
+                  : userData?.documentVerification?.status !== "APPROVED"
+                  ? "Approve KYC first"
+                  : ""
+              }
             >
-              <XCircle size={18} /> Reject Bank
+              <XCircle size={18} /> {userData?.bankDocumentVerification?.status === "REJECTED" ? "Bank Rejected" : "Reject Bank"}
             </button>
             <button
               className={
@@ -317,32 +415,7 @@ const AgentDetail = () => {
         </div>
       </div>
 
-      {/* Summary Card */}
-      <div className={styles.summaryCard}>
-        <div className={styles.profileCircle}>
-          {userData?.profileImage ? (
-            <img src={userData.profileImage} alt="Profile" />
-          ) : (
-            <UserCheck size={30} color="#fff" />
-          )}
-        </div>
-        <div className={styles.summaryInfo}>
-          <h3>{userData?.fullName || "N/A"}</h3>
-          {/* <p>
-            {labelType} ID: <strong>{userData?._id}</strong>
-          </p> */}
-          <p>
-            Status:{" "}
-            <span
-              className={
-                userData?.isActive ? styles.statusActive : styles.statusInactive
-              }
-            >
-              {userData?.isActive ? "Active" : "Inactive"}
-            </span>
-          </p>
-        </div>
-      </div>
+
 
       {/* Tabs - setActiveTab now used */}
       <div className={styles.tabs}>
@@ -352,12 +425,12 @@ const AgentDetail = () => {
         >
           Details
         </button>
-        {/* <button
-          className={activeTab === "Related" ? styles.tabActive : styles.tab}
-          onClick={() => setActiveTab("Related")}
+        <button
+          className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
+          onClick={() => setActiveTab("Bookings")}
         >
-          Related
-        </button> */}
+          All my bookings
+        </button>
       </div>
 
       <div className={styles.mainContent}>
@@ -531,9 +604,33 @@ const AgentDetail = () => {
               )}
             </div>
           </>
-        ) : (
-          <div className={styles.centerBox}>Related Data Coming Soon...</div>
-        )}
+        ) : activeTab === "Bookings" ? (
+          <div className={commonStyles.card} style={{ marginTop: "20px" }}>
+            <div className={commonStyles.responsiveTable} style={{ height: '350px', overflowY: 'auto', width: '100%', margin: '0', marginBottom: '60px' }}>
+              <Table
+                columns={bookingColumns}
+                data={bookingsResponse?.data || []}
+                isLoading={isLoadingBookings}
+                sortConfig={bookingSort}
+                onSort={(key) =>
+                  setBookingSort((p) => ({
+                    key,
+                    direction: p.key === key && p.direction === "asc" ? "desc" : "asc",
+                  }))
+                }
+              />
+            </div>
+            {((bookingsResponse?.totalPages || 1) >= 1) && (
+              <Pagination
+                currentPage={bookingPage}
+                totalPages={bookingsResponse?.totalPages || 1}
+                totalItems={bookingsResponse?.total || (bookingsResponse?.data || []).length}
+                onPageChange={setBookingPage}
+                itemName="bookings"
+              />
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* REJECTION MODAL */}

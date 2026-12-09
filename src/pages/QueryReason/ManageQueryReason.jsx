@@ -53,13 +53,7 @@ const ManageQueryReason = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setAppliedSearch(quickSearch);
-      setCurrentPage(1);
-    }, 800);
-    return () => clearTimeout(delayDebounceFn);
-  }, [quickSearch]);
+  
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -286,29 +280,8 @@ const ManageQueryReason = () => {
     return (
       <div className={locationStyles.container}>
         <div className={locationStyles.tableCard}>
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              alignItems: "center",
-              marginBottom: "20px",
-            }}
-          >
-            <button
-              onClick={handleBackToList}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
-            >
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={locationStyles.tableTitle}>FAQ Detail</h2>
@@ -417,10 +390,10 @@ const ManageQueryReason = () => {
     return (
       <div className={commonStyles.container}>
         <div className={commonStyles.header}>
-          <div className={commonStyles.titleGroup}>
+          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button
               onClick={() => setView("list")}
-              className={commonStyles.ghostBtn}
+              className={commonStyles.backBtn}
             >
               <ArrowLeft size={20} />
             </button>
@@ -464,6 +437,13 @@ const ManageQueryReason = () => {
               className={commonStyles.searchInput}
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedSearch(quickSearch);
+                  if (typeof setPage === 'function') setPage(1);
+                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                }
+              }}
             />
           </div>
 

@@ -36,6 +36,37 @@ export const createAdminUser = async (data) => {
   }
 };
 
+export const submitAdminApplication = async (data) => {
+  const tid = toast.loading("Submitting admin application...");
+
+  try {
+    const response = await axiosInstance.post(AUTH_ENDPOINTS.ADMIN_APPLICATIONS, data);
+    toast.success("Application submitted successfully. Please wait for admin approval.", { id: tid });
+    return response.data;
+  } catch (error) {
+    toast.error(handleError(error, "Failed to submit admin application"), { id: tid });
+    throw error.response?.data || { message: "Failed to submit admin application" };
+  }
+};
+
+export const fetchAdminApplications = async (status = "PENDING") => {
+  try {
+    const response = await axiosInstance.get(AUTH_ENDPOINTS.ADMIN_APPLICATIONS, { params: { status } });
+    return response.data;
+  } catch (error) {
+    throw error.response?.data || { message: handleError(error, "Failed to fetch admin applications") };
+  }
+};
+
+export const decideAdminApplication = async (applicationId, decision) => {
+  try {
+    const response = await axiosInstance.patch(AUTH_ENDPOINTS.ADMIN_APPLICATION_DECISION(applicationId), { decision });
+    return response.data;
+  } catch (error) {
+    throw error.response?.data || { message: handleError(error, "Failed to process admin application") };
+  }
+};
+
 export const registerUser = async (data) => {
   const tid = toast.loading("Registering user...");
   try {

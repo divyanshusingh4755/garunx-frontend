@@ -15,6 +15,10 @@ export const fetchUsers = async (params) => {
   return response.data;
 };
 
+export const fetchAdminUsers = async (params = {}) => {
+  return fetchUsers({ ...params, role: "ADMIN" });
+};
+
 // 2. Get User By ID
 export const getUserById = async (userId) => {
   const response = await axiosInstance.get(

@@ -5,6 +5,8 @@ const AUTH_ENDPOINTS = {
   UPLOAD_MULTIPLE: "/auth/upload-multiple",
   REGISTER: "/auth/register",
   CREATE_ADMIN: "/auth/admin",
+  ADMIN_APPLICATIONS: "/auth/admin/applications",
+  ADMIN_APPLICATION_DECISION: (id) => `/auth/admin/applications/${id}/decision`,
 };
 
 export default AUTH_ENDPOINTS;

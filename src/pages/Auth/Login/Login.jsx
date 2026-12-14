@@ -1,7 +1,7 @@
 import React, { useState, useContext, useEffect } from "react";
 import { Eye, EyeOff, ArrowRight, UserPlus, Mail, Phone, Lock, X, User } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
-import { loginUser, createAdminUser } from "../../../services/authServices";
+import { loginUser, submitAdminApplication } from "../../../services/authServices";
 import { AuthContext } from "../../../context/authContext";
 import Button from "../../../components/UI/Button/Button";
 import Modal from "../../../components/UI/Modal/Modal";
@@ -72,18 +72,26 @@ const Login = () => {
     e.preventDefault();
     if (registering) return;
     setRegistering(true);
+
     try {
       const payload = {
-        fullName: regData.fullName,
-        email: regData.email,
+        fullName: regData.fullName.trim(),
+        email: regData.email.trim().toLowerCase(),
+        phoneNumber: regData.phoneNumber.trim(),
         password: regData.password,
-        phoneNumber: regData.phoneNumber,
       };
-      await createAdminUser(payload);
-      setIsRegisterModalOpen(false);
-      setRegData({ fullName: "", email: "", phoneNumber: "", password: "" });
+
+      const response = await submitAdminApplication(payload);
+      if (response?.success) {
+        setIsRegisterModalOpen(false);
+
+        setRegData({ fullName: "", email: "", phoneNumber: "", password: "" });
+      }
     } catch (error) {
-      console.error(error);
+      console.error(
+        "Admin application failed:",
+        error.message
+      );
     } finally {
       setRegistering(false);
     }
@@ -177,16 +185,16 @@ const Login = () => {
       >
         <div style={{ padding: "15px", position: "relative" }}>
           {/* Custom Close Button since we removed the Modal title prop */}
-          <button 
+          <button
             onClick={() => setIsRegisterModalOpen(false)}
             style={{ position: "absolute", top: "-5px", right: "-5px", background: "#f4f7fe", border: "none", borderRadius: "50%", padding: "6px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b" }}
           >
             <X size={18} />
           </button>
-          
+
           <div style={{ textAlign: "center", marginBottom: "15px" }}>
-            <div style={{ 
-              width: "50px", height: "50px", background: "#e0f2fe", borderRadius: "50%", 
+            <div style={{
+              width: "50px", height: "50px", background: "#e0f2fe", borderRadius: "50%",
               display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px",
               color: "#1089cb"
             }}>
@@ -195,8 +203,13 @@ const Login = () => {
             <h3 style={{ margin: "0 0 4px 0", fontSize: "20px", color: "#1e293b", fontWeight: "700" }}>
               Join GarunX
             </h3>
-            <p style={{ color: "#64748b", fontSize: "13px", lineHeight: "1.4", margin: 0 }}>
-              Get started by creating your account. Fill in the details below.
+            <p style={{
+              color: "#64748b",
+              fontSize: "13px",
+              lineHeight: "1.4",
+              margin: 0
+            }}>
+              Submit your application to join GarunX. Your account will be created after admin approval.
             </p>
           </div>
 
@@ -252,14 +265,14 @@ const Login = () => {
               />
               <label style={{ left: "42px" }}>Password</label>
             </div>
-            
+
             <Button
               type="submit"
               disabled={registering}
               className={`${styles.submitBtn} ${registering ? styles.loadingBtn : ""}`}
               style={{ marginTop: "5px", padding: "12px", fontSize: "15px", borderRadius: "10px", background: "#1089cb", minHeight: "45px" }}
             >
-              {registering ? "Creating Admin..." : "Create Admin Account"}
+              {registering ? "Submitting Application..." : "Submit Application"}
             </Button>
           </form>
         </div>

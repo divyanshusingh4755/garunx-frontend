@@ -5,11 +5,9 @@ import {
   LayoutDashboard,
   BookOpen,
   Users as UsersIcon,
-  UserPlus,
   MapPin,
   UserCheck,
   Package,
-  FileText,
   Tag,
   Settings,
   TreeDeciduous,
@@ -25,7 +23,6 @@ import {
   ChevronDown,
   Layers,
   Image,
-  Ticket,
   Shield,
 } from "lucide-react";
 import logo from "../../../assets/images/gx-logo.png";
@@ -47,6 +44,18 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       name: "Coordinators",
       icon: <UserCheck size={20} />,
       path: "/coordinators",
+    },
+    {
+      name: "Family Tree",
+      icon: <TreeDeciduous size={20} />,
+      path: "#",
+      hasDropdown: true,
+      subItems: [
+        { name: "All Family Trees", path: "/family-tree/trees" },
+        { name: "Research Requests", path: "/family-tree/research-requests" },
+        { name: "Research Refunds", path: "/family-tree/research-refunds" },
+        { name: "Research Pricing", path: "/family-tree/research-pricing" },
+      ],
     },
     {
       name: "Locations",
@@ -81,7 +90,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     },
     {
       name: "Services",
-      icon: <Layers size={20} />, 
+      icon: <Layers size={20} />,
       path: "/services",
     },
     {
@@ -104,13 +113,14 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     {
       name: "RBAC Settings",
       icon: <Shield size={20} />,
-      path: "#", // Dummy path for dropdown parent
+      path: "#",
       hasDropdown: true,
       subItems: [
         { name: "Roles", path: "/rbac/roles" },
         { name: "Permissions", path: "/rbac/permissions" },
         { name: "Admin Users", path: "/rbac/users" },
-      ]
+        { name: "Admin Applications", path: "/rbac/applications" },
+      ],
     },
     { name: "Coupons & Offers", icon: <Tag size={20} />, path: "/coupons" },
     { name: "Tax Management", icon: <Settings size={20} />, path: "/tax-management" },
@@ -118,7 +128,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     { name: "Queries", icon: <HelpCircle size={20} />, path: "/queries" },
     {
       name: "Theme Setting",
-      icon: <Palette size={20} />, 
+      icon: <Palette size={20} />,
       path: "/theme-setting",
     },
     // Remaining items not in the requested list

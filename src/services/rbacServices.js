@@ -60,3 +60,19 @@ export const assignRolesToUser = async ({ userId, roles }) => {
   const response = await axiosInstance.put(`/rbac/users/${userId}/roles`, { roleIds: roles });
   return response.data;
 };
+
+
+export const fetchUserAccess = async (userId) => {
+  const response = await axiosInstance.get(`/rbac/users/${userId}/access`);
+  return response.data;
+};
+
+export const removeRoleFromUser = async ({ userId, roleId }) => {
+  const response = await axiosInstance.delete(`/rbac/users/${userId}/roles/${roleId}`);
+  return response.data;
+};
+
+export const removeAllRolesFromUser = async (userId) => {
+  const response = await axiosInstance.delete(`/rbac/users/${userId}/roles`);
+  return response.data;
+};

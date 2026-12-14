@@ -1,296 +1,491 @@
-import React, { useState, useMemo, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Filter, X, Settings2, Loader2, Download, Check, Plus } from "lucide-react";
-import Modal from "../../../components/UI/Modal/Modal";
-import { fetchUsers } from "../../../services/userServices";
-import { fetchAllRoles, assignRolesToUser } from "../../../services/rbacServices";
+import React, { useState, useEffect, useContext } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCw, Eye, Download, Settings2, X } from "lucide-react";
+import { fetchAdminUsers } from "../../../services/userServices";
+import { fetchAllRoles } from "../../../services/rbacServices";
 import { exportToCSV } from "../../../utils/exportUtils";
+import Modal from "../../../components/UI/Modal/Modal";
 import Table from "../../../components/UI/Table/Table";
 import Loader from "../../../components/UI/Loader/Loader";
 import Pagination from "../../../components/UI/Pagination/Pagination";
+import { ShieldCheck } from "lucide-react";
+import { AuthContext } from "../../../context/authContext";
+import AdminAccessModal from "./AdminAccessModal";
 import commonStyles from "../../../styles/manageLayout.module.css";
-import { toast } from "react-hot-toast";
 
-const MASTER_COLUMN_CONFIGS = {
-  fullName: { header: "Name", key: "fullName", sortable: true },
-  phoneNumber: { header: "Phone", key: "phoneNumber" },
-  email: { header: "Email", key: "email" },
-  roles: { header: "Role", key: "roles" },
+const PAGE_LIMIT = 10;
+
+const STATUS_TABS = [
+  { label: "All Administrators", value: "ALL" },
+  { label: "Active", value: "ACTIVE" },
+  { label: "Inactive", value: "INACTIVE" },
+];
+
+const COLUMN_CONFIG = {
+  fullName: {
+    header: "NAME",
+    key: "fullName",
+    sortable: true,
+  },
+
+  email: {
+    header: "EMAIL ADDRESS",
+    key: "email",
+    sortable: true,
+  },
+
+  phoneNumber: {
+    header: "PHONE NUMBER",
+    key: "phoneNumber",
+  },
+
+  rbacRoles: {
+    header: "RBAC ROLES",
+    key: "rbacRoles",
+  },
+
+  isActive: {
+    header: "ACCOUNT STATUS",
+    key: "isActive",
+  },
+
+  createdAt: {
+    header: "CREATED ON",
+    key: "createdAt",
+    sortable: true,
+  },
 };
 
-const ManageAdminUsers = () => {
-  const queryClient = useQueryClient();
-  const [showColManager, setShowColManager] = useState(false);
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [editingUserId, setEditingUserId] = useState(null);
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
-  const [selectedAssignUser, setSelectedAssignUser] = useState("");
-  const [selectedAssignRole, setSelectedAssignRole] = useState("");
-  const [isAssigning, setIsAssigning] = useState(false);
-  const [editRoleValue, setEditRoleValue] = useState("");
+const getEntityId = (entity) => {
+  if (!entity) return "";
 
-  const [sortConfig, setSortConfig] = useState({
-    key: "fullName",
-    direction: "asc",
+  if (typeof entity === "string") {
+    return entity;
+  }
+
+  return (entity._id?.$oid || entity._id || entity.$oid || entity.id || "");
+};
+
+const getTokenUserId = (token) => {
+  try {
+    if (!token) return null;
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = JSON.parse(atob(payload));
+    return decoded.userId || null;
+  } catch {
+    return null;
+  }
+};
+
+const formatDate = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
   });
+};
 
-  const [visibleKeys, setVisibleKeys] = useState([
-    "fullName",
-    "phoneNumber",
-    "email",
-    "roles",
-  ]);
+const AccountStatus = ({ isActive }) => {
+  const active = isActive === true;
+  const inactive = isActive === false;
 
-  // Debounce Search
-  
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        padding: "5px 10px",
+        borderRadius: "6px",
+        fontSize: "12px",
+        fontWeight: 500,
+        background: active ? "#e6f8f1" : inactive ? "#fdecec" : "#f1f5f9",
+        color: active ? "#00875a" : inactive ? "#c0392b" : "#64748b",
+      }}
+    >
+      {active ? "Active" : inactive ? "Inactive" : "Unknown"}
+    </span>
+  );
+};
 
-  const { data: usersResponse, isLoading, isError } = useQuery({
-    queryKey: ["admin_users", appliedSearch, sortConfig],
-    queryFn: () =>
-      fetchUsers({
-        searchTerm: appliedSearch || undefined,
+const DetailField = ({ label, children }) => (
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: "20px",
+      padding: "12px 0",
+      borderBottom: "1px solid #eef2f6",
+      fontSize: "13px",
+    }}
+  >
+    <span style={{ color: "#64748b" }}>
+      {label}
+    </span>
+
+    <span
+      style={{
+        color: "#1b2559",
+        fontWeight: 500,
+        textAlign: "right",
+        overflowWrap: "anywhere",
+      }}
+    >
+      {children ?? "—"}
+    </span>
+  </div>
+);
+
+const ManageAdminUsers = () => {
+  const [status, setStatus] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedAdmin, setSelectedAdmin] = useState(null);
+  const [showColManager, setShowColManager] = useState(false);
+  const [visibleKeys, setVisibleKeys] = useState(["fullName", "email", "phoneNumber", "rbacRoles", "isActive", "createdAt"]);
+  const [sortConfig, setSortConfig] = useState({ key: "fullName", direction: "asc" });
+  const { token } = useContext(AuthContext);
+  const actorId = getTokenUserId(token);
+  const [accessAdmin, setAccessAdmin] = useState(null);
+
+  // Debounced server-side search.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setCurrentPage(1);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const {
+    data: response,
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["admin_users", currentPage, debouncedSearch, status, sortConfig.key, sortConfig.direction],
+    queryFn: async () => {
+      const params = {
+        limit: PAGE_LIMIT,
+        search: debouncedSearch || undefined,
+        isActive: status === "ACTIVE" ? true : status === "INACTIVE" ? false : undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
-      }),
+      };
+
+      const result = await fetchAdminUsers({ ...params, page: currentPage });
+      const resultTotalPages = Math.max(result?.pagination?.pages || 1, 1);
+
+      if (currentPage > resultTotalPages) {
+        return fetchAdminUsers({ ...params, page: resultTotalPages });
+      }
+
+      return result;
+    },
+    retry: false,
   });
 
-  const { data: rolesResponse } = useQuery({
-    queryKey: ["roles"],
-    queryFn: () => fetchAllRoles(),
+  // Fetch role definitions for display.
+  const { data: roles, isError: rolesError } = useQuery({
+    queryKey: ["admin_role_directory"],
+    queryFn: async () => {
+      const result = [];
+      let page = 1;
+      let totalPages = 1;
+
+      do {
+        const response = await fetchAllRoles({ page, limit: 100 });
+        result.push(...(Array.isArray(response?.data) ? response.data : []));
+        totalPages = response?.pagination?.totalPages ?? response?.pagination?.pages ?? 1;
+        page += 1;
+      } while (page <= totalPages);
+
+      return result;
+    },
+
+    staleTime: 60 * 1000,
+    retry: false,
   });
 
-  const allRoles = Array.isArray(rolesResponse) ? rolesResponse : (rolesResponse?.data || rolesResponse?.roles || []);
-  const allUsers = Array.isArray(usersResponse) ? usersResponse : (usersResponse?.data || usersResponse?.users || []);
+  const admins = Array.isArray(response?.data) ? response.data : [];
+  const pagination = response?.pagination || {};
+  const totalItems = pagination.total || 0;
+  const totalPages = Math.max(pagination.pages || 1, 1);
+  const pageToFetch = response && currentPage > totalPages ? totalPages : currentPage;
 
-  // Filter out users to only show ones that have a role (or specifically 'admin' if requested)
-  // For now, based on "isme sirf admin role bale user hi dikhana", we filter users who have any RBAC role assigned.
-  const filteredData = useMemo(() => {
-    if (!Array.isArray(allUsers)) return [];
-    return allUsers.filter(user => {
-      // Direct string role check
-      if (typeof user.role === 'string' && user.role.toLowerCase().includes('admin')) return true;
-      
-      // Array of roles check
-      if (user.roles && user.roles.length > 0) {
-        return user.roles.some(roleItem => {
-          if (typeof roleItem === 'object' && roleItem.name) {
-            return roleItem.name.toLowerCase().includes('admin');
-          }
-          const roleId = typeof roleItem === 'object' ? (roleItem._id?.$oid || roleItem._id) : roleItem;
-          const matchedRole = allRoles.find(r => (r._id?.$oid || r._id) === roleId);
-          return matchedRole && matchedRole.name.toLowerCase().includes('admin');
-        });
-      }
-      return false;
+  const getRoleNames = (admin) => {
+    const assignedRoles = Array.isArray(admin?.rbacRoles) ? admin.rbacRoles : [];
+    return assignedRoles.map((role) => {
+      const roleId = getEntityId(role);
+      const matchedRole = (roles || []).find((item) => getEntityId(item) === roleId);
+
+      const roleName = role?.name || matchedRole?.name || roleId || "Unknown role";
+      const inactive = role?.isActive === false || matchedRole?.isActive === false;
+      return inactive ? `${roleName} (Inactive)` : roleName;
     });
-  }, [allUsers, allRoles]);
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
-  
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, currentPage]);
-
-  const handleExport = () => {
-    exportToCSV(filteredData, "Admin_Users_Report", visibleKeys);
   };
 
-  const [localRoleOverrides, setLocalRoleOverrides] = useState({});
+  const renderRoles = (admin) => {
+    const names = getRoleNames(admin);
 
-  const nonAdminUsers = useMemo(() => {
-    if (!Array.isArray(allUsers)) return [];
-    return allUsers.filter(u => {
-      const uId = u._id?.$oid || u._id || u.id;
-      return !filteredData.some(adminUser => (adminUser._id?.$oid || adminUser._id || adminUser.id) === uId);
-    });
-  }, [allUsers, filteredData]);
-
-  const handleAssignNewAdmin = async (e) => {
-    e.preventDefault();
-    if (!selectedAssignUser) return toast.error("Please select a user");
-    if (!selectedAssignRole) return toast.error("Please select a role to assign");
-    setIsAssigning(true);
-    try {
-      await assignRolesToUser({ userId: selectedAssignUser, roles: [selectedAssignRole] });
-      toast.success("Admin role assigned successfully!");
-      queryClient.invalidateQueries(["admin_users"]);
-      setIsAssignModalOpen(false);
-      setSelectedAssignUser("");
-      setSelectedAssignRole("");
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Failed to assign role");
-    } finally {
-      setIsAssigning(false);
+    if (names.length === 0) {
+      return (
+        <span
+          style={{
+            color: "#a66b00",
+            background: "#fff4df",
+            padding: "5px 9px",
+            borderRadius: "6px",
+            fontSize: "12px",
+          }}
+        >
+          Not Assigned
+        </span>
+      );
     }
-  };
 
-  const handleRoleUpdate = async (userId) => {
-    if (!editRoleValue) return toast.error("Please select a role");
-    try {
-      await assignRolesToUser({ userId, roles: [editRoleValue] });
-      // Optimistic update — immediately show new role in UI
-      const newRole = allRoles.find(r => (r._id?.$oid || r._id) === editRoleValue);
-      if (newRole) {
-        setLocalRoleOverrides(prev => ({ ...prev, [userId]: newRole.name }));
-      }
-      queryClient.invalidateQueries(["admin_users"]);
-      setEditingUserId(null);
-      toast.success("Role assigned successfully");
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Failed to assign role");
-    }
-  };
-
-  const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "5px",
+        }}
+      >
+        {names.map((name, index) => (
+          <span
+            key={`${name}-${index}`}
+            style={{
+              background: "#eef4ff",
+              color: "#2b3674",
+              padding: "5px 8px",
+              borderRadius: "5px",
+              fontSize: "12px",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {name}
+          </span>
+        ))}
+      </div>
     );
   };
 
-  const dynamicColumns = useMemo(() => {
-    const cols = [];
+  const handleStatusChange = (nextStatus) => {
+    setStatus(nextStatus);
+    setCurrentPage(1);
+  };
 
-    visibleKeys.forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+  const handleSort = (key) => {
+    if (!COLUMN_CONFIG[key]?.sortable) return;
 
-      if (key === "fullName") {
-        config.render = (row) => row.fullName || row.name || "New Admin";
-      } else if (key === "email") {
-        config.render = (row) => row.email || row.userEmail || "—";
-      } else if (key === "phoneNumber") {
-        config.render = (row) => row.phoneNumber || row.phone || "—";
-      } else if (key === "roles") {
-        config.render = (row) => {
-          const userId = row._id?.$oid || row._id || row.id;
-          
-          if (editingUserId === userId) {
-            return (
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <select 
-                  value={editRoleValue} 
-                  onChange={(e) => setEditRoleValue(e.target.value)}
-                  style={{ padding: "4px", borderRadius: "4px", border: "1px solid #e0e5f2", fontSize: "12px", width: "130px" }}
-                >
-                  <option value="">Select Role</option>
-                  {allRoles.map(r => (
-                    <option key={r._id?.$oid || r._id} value={r._id?.$oid || r._id}>{r.name}</option>
-                  ))}
-                </select>
-                <Check size={14} color="#10b981" cursor="pointer" onClick={() => handleRoleUpdate(userId)} />
-                <X size={14} color="#ef4444" cursor="pointer" onClick={() => setEditingUserId(null)} />
-              </div>
-            );
-          }
+    setSortConfig((previous) => ({
+      key,
+      direction: previous.key === key && previous.direction === "asc" ? "desc" : "asc",
+    }));
 
-          // Determine display role from various possible formats
-          let displayRole = "None";
+    setCurrentPage(1);
+  };
 
-          // Check optimistic override first (set after successful assign)
-          if (localRoleOverrides[userId]) {
-            displayRole = localRoleOverrides[userId];
-          } else if (row.roles && row.roles.length > 0) {
-            const firstRole = row.roles[0];
-            if (typeof firstRole === 'object' && firstRole !== null) {
-              displayRole = firstRole.name || firstRole.roleName || "Unknown";
-            } else if (typeof firstRole === 'string') {
-              const matched = allRoles.find(r =>
-                (r._id?.$oid || r._id) === firstRole || r._id === firstRole
-              );
-              displayRole = matched ? matched.name : firstRole;
-            }
-          } else if (row.role && typeof row.role === 'string') {
-            displayRole = row.role;
-          }
+  const toggleColumn = (key) => {
+    setVisibleKeys((previous) => {
+      if (previous.includes(key)) {
+        if (previous.length === 1) {
+          return previous;
+        }
 
-          const currentRoleId = row.roles && row.roles.length > 0 
-            ? (typeof row.roles[0] === 'object' ? (row.roles[0]._id?.$oid || row.roles[0]._id) : row.roles[0]) 
-            : null;
-
-          return (
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontSize: "13px", color: "#2b3674", fontWeight: 500 }}>{displayRole}</span>
-              <span 
-                style={{ cursor: "pointer", color: "#1089cb", fontSize: "12px", textDecoration: "underline" }}
-                onClick={() => {
-                  setEditingUserId(userId);
-                  setEditRoleValue(currentRoleId || "");
-                }}
-              >
-                Change
-              </span>
-            </div>
-          );
-        };
+        return previous.filter((item) => item !== key);
       }
-      cols.push(config);
-    });
 
-    return cols;
-  }, [visibleKeys, editingUserId, editRoleValue, allRoles]);
+      return [...previous, key];
+    });
+  };
+
+  const handleExport = () => {
+    const exportData = admins.map((admin) => ({
+      fullName: admin.fullName || "",
+      email: admin.email || "",
+      phoneNumber: admin.phoneNumber || "",
+      rbacRoles: getRoleNames(admin).join("; ") || "Not Assigned",
+      isActive: admin.isActive === true ? "Active" : admin.isActive === false ? "Inactive" : "Unknown",
+      createdAt: formatDate(admin.createdAt),
+    }));
+
+    exportToCSV(exportData, "Admin_Users_Current_Page", visibleKeys);
+  };
+
+  const columns = visibleKeys.map((key) => {
+    const config = { ...COLUMN_CONFIG[key] };
+
+    switch (key) {
+      case "fullName":
+        config.render = (row) => (
+          <button
+            type="button"
+            onClick={() => setSelectedAdmin(row)}
+            style={{
+              background: "none",
+              border: "none",
+              padding: 0,
+              color: "#1089cb",
+              fontWeight: 500,
+              fontSize: "13px",
+              cursor: "pointer",
+              textAlign: "left",
+            }}
+          >
+            {row.fullName || "Unnamed Admin"}
+          </button>
+        );
+        break;
+
+      case "rbacRoles":
+        config.render = renderRoles;
+        break;
+
+      case "isActive":
+        config.render = (row) => (
+          <AccountStatus
+            isActive={row.isActive}
+          />
+        );
+        break;
+
+      case "createdAt":
+        config.render = (row) =>
+          formatDate(row.createdAt);
+        break;
+
+      default:
+        config.render = (row) =>
+          row[key] || "—";
+    }
+
+    return config;
+  });
+
+  columns.push({
+    header: "ACTIONS",
+    key: "actions",
+
+    render: (row) => (
+      <div className={commonStyles.actionBtns}>
+        <button
+          type="button"
+          className={commonStyles.viewBtn}
+          title="View Administrator"
+          aria-label="View Administrator"
+          onClick={() => setSelectedAdmin(row)}
+        >
+          <Eye size={17} />
+        </button>
+
+        <button
+          type="button"
+          className={commonStyles.viewBtn}
+          title="Manage Administrator Access"
+          aria-label="Manage Administrator Access"
+          onClick={() => setAccessAdmin(row)}
+        >
+          <ShieldCheck size={17} />
+        </button>
+      </div>
+    ),
+  });
+
 
   return (
     <div className={commonStyles.pageContainer}>
       <div className={commonStyles.header}>
-        <h1 className={commonStyles.title}>Admin Users</h1>
+        <h1 className={commonStyles.title}>
+          Admin Users
+        </h1>
+
         <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+          <div
+            className={commonStyles.searchContainer}
+          >
             <input
-              type="text"
-              placeholder="Search users..."
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
-                }
-              }}
+              type="search"
+              placeholder="Search administrators..."
+              aria-label="Search administrators"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
               className={commonStyles.searchInput}
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button
+            type="button"
+            className={commonStyles.secondaryBtn}
+            disabled={isFetching}
+            onClick={() => refetch()}
+          >
+            <RefreshCw size={14} />
+            Refresh
+          </button>
+
+          <button
+            type="button"
+            className={commonStyles.secondaryBtn}
+            disabled={isFetching || admins.length === 0}
+            onClick={handleExport}
+          >
+            <Download size={14} />
+            Export Page
           </button>
 
           <div className={commonStyles.relative}>
             <button
-              onClick={() => setShowColManager(!showColManager)}
+              type="button"
               className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager((previous) => !previous)}
             >
-              <Settings2 size={14} /> Settings
+              <Settings2 size={14} />
+              Settings
             </button>
+
             {showColManager && (
               <>
                 <div
-                  onClick={() => setShowColManager(false)}
                   className={commonStyles.invisibleOverlay}
-                ></div>
+                  onClick={() => setShowColManager(false)}
+                />
+
                 <div className={commonStyles.colDropdown}>
                   <div className={commonStyles.popupHeader}>
                     <h4>Manage Columns</h4>
+
                     <X
                       size={16}
-                      onClick={() => setShowColManager(false)}
                       className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
                     />
                   </div>
+
                   <div className={commonStyles.optionsList}>
-                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={commonStyles.colOption}>
+                    {Object.entries(COLUMN_CONFIG).map(([key, config]) => (
+                      <label
+                        key={key}
+                        className={commonStyles.colOption}
+                      >
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
                           onChange={() => toggleColumn(key)}
                         />
-                        <span>{MASTER_COLUMN_CONFIGS[key].header}</span>
+                        <span>{config.header}</span>
                       </label>
                     ))}
                   </div>
@@ -298,133 +493,178 @@ const ManageAdminUsers = () => {
               </>
             )}
           </div>
-
-          <button
-            className={commonStyles.primaryBtn}
-            onClick={() => setIsAssignModalOpen(true)}
-          >
-            <Plus size={14} /> Assign Admin
-          </button>
         </div>
       </div>
+
+      <div className={commonStyles.tabs}>
+        {STATUS_TABS.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            className={status === item.value ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => handleStatusChange(item.value)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {rolesError && (
+        <p
+          role="alert"
+          style={{
+            color: "#a66b00",
+            fontSize: "13px",
+            padding: "10px 0",
+          }}
+        >
+          Role names could not be loaded. Assigned role IDs are displayed instead.
+        </p>
+      )}
 
       <div className={commonStyles.card} style={{ marginTop: "20px" }}>
         <div className={commonStyles.responsiveTable}>
           {isLoading ? (
-            <div className={commonStyles.loadingState}>
-              <Loader />
-            </div>
+            <Loader text="Loading Administrators..." />
           ) : isError ? (
-            <div className={commonStyles.errorState}>
-              Failed to load admin users. Please try again.
+            <div
+              className={commonStyles.errorState}
+              role="alert"
+            >
+              <p>
+                {error?.response?.data?.message || error?.message || "Failed to load administrators."}
+              </p>
+
+              <button
+                type="button"
+                className={commonStyles.secondaryBtn}
+                onClick={() => refetch()}
+              >
+                Retry
+              </button>
             </div>
           ) : (
             <Table
-              columns={dynamicColumns}
-              data={paginatedData}
+              columns={columns}
+              data={admins}
+              loading={isFetching}
               sortConfig={sortConfig}
-              onSort={(key) => {
-                setSortConfig((prev) => ({
-                  key,
-                  direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-                }));
-              }}
+              onSort={handleSort}
             />
           )}
         </div>
-        {!isLoading && !isError && totalPages >= 1 && (
+
+        {!isLoading && !isError && (
           <Pagination
-            currentPage={currentPage}
+            currentPage={pageToFetch}
             totalPages={totalPages}
-            totalItems={filteredData.length}
+            totalItems={totalItems}
             onPageChange={setCurrentPage}
-            itemName="users"
+            itemName="administrators"
           />
         )}
       </div>
 
       <Modal
-        isOpen={isAssignModalOpen}
-        onClose={() => setIsAssignModalOpen(false)}
-        maxWidth="480px"
+        isOpen={Boolean(selectedAdmin)}
+        onClose={() => setSelectedAdmin(null)}
+        title="Administrator Details"
+        maxWidth="600px"
       >
-        <div style={{ padding: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <h3 style={{ margin: 0, fontSize: "18px", color: "#1b2559", fontWeight: 700 }}>
-              Assign Admin Role
-            </h3>
-            <X size={18} cursor="pointer" onClick={() => setIsAssignModalOpen(false)} style={{ color: "#64748b" }} />
-          </div>
-          <p style={{ fontSize: "13px", color: "#64748b", marginTop: 0, marginBottom: "16px" }}>
-            Select any registered user (such as from Join Garunx) and assign them an RBAC Admin Role.
-          </p>
-
-          <form onSubmit={handleAssignNewAdmin} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
-            <div>
-              <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
-                Select User
-              </label>
-              <select
-                value={selectedAssignUser}
-                onChange={(e) => setSelectedAssignUser(e.target.value)}
-                required
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", background: "#fff" }}
+        {selectedAdmin && (
+          <div>
+            <div
+              style={{
+                marginBottom: "20px",
+                padding: "16px",
+                background: "#f8fafc",
+                borderRadius: "8px",
+              }}
+            >
+              <h3
+                style={{
+                  margin: "0 0 8px",
+                  color: "#1b2559",
+                }}
               >
-                <option value="">-- Choose User ({nonAdminUsers.length} available) --</option>
-                {nonAdminUsers.map((u) => {
-                  const uid = u._id?.$oid || u._id || u.id;
-                  const nameOrEmail = u.fullName || u.email || u.userEmail || u.phoneNumber || uid;
-                  return (
-                    <option key={uid} value={uid}>
-                      {nameOrEmail} {u.phoneNumber ? '(' + u.phoneNumber + ')' : ""}
-                    </option>
-                  );
-                })}
-              </select>
+                {selectedAdmin.fullName ||
+                  "Administrator"}
+              </h3>
+
+              <AccountStatus
+                isActive={selectedAdmin.isActive}
+              />
             </div>
 
-            <div>
-              <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2b3674", marginBottom: "6px" }}>
-                Select Role
-              </label>
-              <select
-                value={selectedAssignRole}
-                onChange={(e) => setSelectedAssignRole(e.target.value)}
-                required
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #e0e5f2", fontSize: "14px", color: "#1b2559", outline: "none", background: "#fff" }}
-              >
-                <option value="">-- Choose Role --</option>
-                {allRoles.map((r) => {
-                  const rid = r._id?.$oid || r._id;
-                  return (
-                    <option key={rid} value={rid}>
-                      {r.name}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+            <DetailField label="Administrator ID">
+              {getEntityId(selectedAdmin)}
+            </DetailField>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
+            <DetailField label="Full Name">
+              {selectedAdmin.fullName || "—"}
+            </DetailField>
+
+            <DetailField label="Email Address">
+              {selectedAdmin.email || "—"}
+            </DetailField>
+
+            <DetailField label="Phone Number">
+              {selectedAdmin.phoneNumber || "—"}
+            </DetailField>
+
+            <DetailField label="User Reference">
+              {selectedAdmin.userReference || "—"}
+            </DetailField>
+
+            <DetailField label="Account Type">
+              {selectedAdmin.role || "—"}
+            </DetailField>
+
+            <DetailField label="Account Status">
+              <AccountStatus
+                isActive={selectedAdmin.isActive}
+              />
+            </DetailField>
+
+            <DetailField label="Assigned RBAC Roles">
+              {renderRoles(selectedAdmin)}
+            </DetailField>
+
+            <DetailField label="Created On">
+              {formatDate(selectedAdmin.createdAt)}
+            </DetailField>
+
+            <DetailField label="Last Updated">
+              {formatDate(selectedAdmin.updatedAt)}
+            </DetailField>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                marginTop: "24px",
+              }}
+            >
               <button
                 type="button"
                 className={commonStyles.secondaryBtn}
-                onClick={() => setIsAssignModalOpen(false)}
+                onClick={() => setSelectedAdmin(null)}
               >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isAssigning}
-                className={commonStyles.primaryBtn}
-                style={{ background: "#1089CB", color: "#fff", border: "none", padding: "8px 16px" }}
-              >
-                {isAssigning ? "Assigning..." : "Assign Role"}
+                Close
               </button>
             </div>
-          </form>
-        </div>
+          </div>
+        )}
       </Modal>
+
+      {accessAdmin && (
+        <AdminAccessModal
+          key={getEntityId(accessAdmin)}
+          admin={accessAdmin}
+          actorId={actorId}
+          onClose={() => setAccessAdmin(null)}
+        />
+      )}
     </div>
   );
 };

@@ -16,10 +16,6 @@ axiosInstance.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    // 🔬 DEBUG LOG: See the exact URL, IDs, and Payload being sent
-    console.log(`🌐 [API REQUEST]: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
-    if (config.data) console.log("📦 [PAYLOAD]:", config.data);
-
     return config;
   },
   (error) => Promise.reject(error),
@@ -33,7 +29,10 @@ axiosInstance.interceptors.response.use(
 
     // Backend expired token par 403 ya 401 bhej sakta hai
     const shouldRefresh =
-      error.response?.status === 401 || error.response?.status === 403;
+      error.response?.status === 401 &&
+      Boolean(originalRequest) &&
+      !originalRequest.url?.startsWith("/auth/login") &&
+      !originalRequest.url?.startsWith("/auth/refresh-token");
 
     if (shouldRefresh && !originalRequest._retry) {
       originalRequest._retry = true;

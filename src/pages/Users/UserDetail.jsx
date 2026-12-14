@@ -1,10 +1,9 @@
 import React, { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getUserById, fetchFamilyTree } from "../../services/userServices";
+import { getUserById } from "../../services/userServices";
 import { fetchBookings } from "../../services/bookingServices";
-import { Pencil, ChevronUp, ChevronDown, User, Download } from "lucide-react";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
+import FamilyTreeDetail from "../FamilyTree/Trees/FamilyTreeDetail";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Pagination from "../../components/UI/Pagination/Pagination";
@@ -16,11 +15,23 @@ import usersStyles from "../Users/users.module.css";
 const UserDetail = () => {
   const { id } = useParams(); // Ye hi hamari userId hai
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("Details");
-  const [openSections, setOpenSections] = useState({
-    family: true,
-    address: true,
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("userTab");
+  const activeTab = ["FamilyTree", "Bookings"].includes(requestedTab)
+    ? requestedTab : "Details";
+
+  const setActiveTab = (tab) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (tab === "Details") next.delete("userTab");
+      else next.set("userTab", tab);
+      if (tab !== "FamilyTree") {
+        next.delete("tab");
+        next.delete("memberId");
+      }
+      return next;
+    });
+  };
 
   // Booking states
   const [bookingPage, setBookingPage] = useState(1);
@@ -44,30 +55,32 @@ const UserDetail = () => {
     enabled: !!id && activeTab === "Bookings",
   });
 
-  const { data: familyTreeResponse } = useQuery({
-    queryKey: ["familyTree", id],
-    queryFn: () => fetchFamilyTree(id),
-    enabled: !!id,
-  });
-  const familyTreePayload = familyTreeResponse?.data || familyTreeResponse;
-  const familyTreeData = familyTreePayload?.familyTree || familyTreePayload;
-
-
-  
   const userData = apiResponse?.data || apiResponse;
 
   const bookingColumns = [
     {
       header: "BOOKING - ID",
       key: "bookingReference",
-      render: (row) => (
-        <span
-          className={bookingStyles.locationNameLink}
-          onClick={() => navigate(`/bookings/${row.id}`)}
-        >
-          {row.bookingReference}
-        </span>
-      ),
+      render: (row) => {
+        const bookingId = row._id?.$oid || row._id || row.id;
+        return (
+          <span
+            className={bookingStyles.locationNameLink}
+            role="link"
+            tabIndex={0}
+            onClick={() => {
+              if (bookingId) { navigate(`/booking/${bookingId}`); }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && bookingId) {
+                navigate(`/booking/${bookingId}`);
+              }
+            }}
+          >
+            {row.bookingReference || "—"}
+          </span>
+        );
+      },
     },
     {
       header: "BOOKED ON",
@@ -89,15 +102,15 @@ const UserDetail = () => {
         const val = row.status || "N/A";
         const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
         const isOngoing = val === "ACCEPTED" || val === "IN_PROGRESS" || val === "ASSIGNED" || val === "STARTED";
-        
+
         const className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
         let displayVal = val;
-        
+
         // Show execution stage if ongoing
-        if (val !== "COMPLETED" && val !== "CANCELLED" && row.execution?.stage) {
+        if (isOngoing && row.execution?.stage) {
           displayVal = `${val} - ${row.execution.stage}`;
         }
-        
+
         return (
           <div title={displayVal}>
             <span className={className}>
@@ -123,42 +136,6 @@ const UserDetail = () => {
       ),
     },
   ];
-
-  const getFamilyFields = () => {
-    const fields = [];
-    if (familyTreeData?.nodes && familyTreeData.nodes.length > 0) {
-      familyTreeData.nodes.forEach(node => {
-        const { relation, fullName, gender, lifeStatus, dob, nativeVillage, caste, gotra, tehsil } = node.data;
-        const relLabel = relation ? relation.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()) : "Relation";
-        
-        if (fullName) fields.push({ label: relLabel, value: fullName });
-        if (gender) fields.push({ label: `${relLabel} Gender`, value: gender });
-        if (lifeStatus) fields.push({ label: `${relLabel} Status`, value: lifeStatus });
-        if (dob) fields.push({ label: `${relLabel} DOB`, value: new Date(dob).toLocaleDateString() });
-        if (nativeVillage) fields.push({ label: `${relLabel} Village`, value: nativeVillage });
-        if (tehsil) fields.push({ label: `${relLabel} Tehsil`, value: tehsil });
-        if (caste) fields.push({ label: `${relLabel} Caste`, value: caste });
-        if (gotra) fields.push({ label: `${relLabel} Gotra`, value: gotra });
-      });
-    } else {
-      // Fallback to original empty structure if no data
-      fields.push({ label: "Father", value: userData?.fatherName || "N/A" });
-      fields.push({ label: "Grand Father", value: userData?.grandFatherName || "N/A" });
-      fields.push({ label: "Great Grand Father", value: userData?.greatGrandFatherName || "N/A" });
-      fields.push({ label: "Gotra", value: userData?.gotra || "N/A" });
-      fields.push({ label: "Tehsil", value: userData?.tehsil || "N/A" });
-    }
-    return fields;
-  };
-
-  const familyFields = getFamilyFields();
-  const midPoint = Math.ceil(familyFields.length / 2);
-  const col1Fields = familyFields.slice(0, midPoint);
-  const col2Fields = familyFields.slice(midPoint);
-
-  const toggleSection = (section) => {
-    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
 
   if (isLoading) return <Loader fullPage={true} text="Loading User Details..." />;
 
@@ -187,6 +164,12 @@ const UserDetail = () => {
           Details
         </button>
         <button
+          className={activeTab === "FamilyTree" ? styles.tabActive : styles.tab}
+          onClick={() => setActiveTab("FamilyTree")}
+        >
+          Family Tree
+        </button>
+        <button
           className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("Bookings")}
         >
@@ -199,150 +182,43 @@ const UserDetail = () => {
           <React.Fragment>
             <div className={styles.infoSection}>
               <div className={styles.detailsGrid}>
-            <div className={styles.column}>
-              <div className={styles.field}>
-                <label>Full Name</label>
-                <div className={styles.editableField}>
-                  <span>{userData?.fullName || "N/A"}</span>
-                </div>
-              </div>
-              <div className={styles.field}>
-                <label>Phone</label>
-                <div className={styles.editableField}>
-                  <span>{userData?.phoneNumber || "N/A"}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.column}>
-              {userData?.userId && (
-                <div className={styles.field}>
-                  <label>User Id</label>
-                  <span>{userData.userId}</span>
-                </div>
-              )}
-              <div className={styles.field}>
-                <label>Email</label>
-                <div className={styles.editableField}>
-                  <span>{userData?.email || "N/A"}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Family Tree Section */}
-        <div className={styles.collapsibleCard}>
-          <div
-            className={styles.sectionHeader}
-            onClick={() => toggleSection("family")}
-            style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
-          >
-            <h3>Family Tree Information</h3>
-            <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-              <button 
-                className={commonStyles.secondaryBtn} 
-                style={{ padding: "4px 10px", fontSize: "12px", height: "auto" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  exportDataAPI(`/family-tree/users/${id}/export`, { memberIds: (familyTreeData?.nodes || []).map(extractExportId).filter(Boolean) }, "Family_Tree_Export");
-                }}
-              >
-                <Download size={14} /> Export
-              </button>
-              {openSections.family ? (
-                <ChevronUp size={20} />
-              ) : (
-                <ChevronDown size={20} />
-              )}
-            </div>
-          </div>
-          {openSections.family && (
-            <div className={styles.detailsGrid}>
-              <div className={styles.column}>
-                {col1Fields.map((field, idx) => (
-                  <div className={styles.field} key={`col1-${idx}`}>
-                    <label>{field.label}</label>
+                <div className={styles.column}>
+                  <div className={styles.field}>
+                    <label>Full Name</label>
                     <div className={styles.editableField}>
-                      <span>{field.value}</span>
+                      <span>{userData?.fullName || "N/A"}</span>
                     </div>
                   </div>
-                ))}
-              </div>
-              <div className={styles.column}>
-                {col2Fields.map((field, idx) => (
-                  <div className={styles.field} key={`col2-${idx}`}>
-                    <label>{field.label}</label>
+                  <div className={styles.field}>
+                    <label>Phone</label>
                     <div className={styles.editableField}>
-                      <span>{field.value}</span>
+                      <span>{userData?.phoneNumber || "N/A"}</span>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+                </div>
 
-        {/* Address Section hidden for now
-        <div className={styles.collapsibleCard}>
-          <div
-            className={styles.sectionHeader}
-            onClick={() => toggleSection("address")}
-          >
-            <h3>Address Information</h3>
-            {openSections.address ? (
-              <ChevronUp size={20} />
-            ) : (
-              <ChevronDown size={20} />
-            )}
-          </div>
-          {openSections.address && (
-            <div className={styles.detailsGrid}>
-              <div className={styles.column}>
-                <div className={styles.field}>
-                  <label>State</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.address?.state || "N/A"}</span>
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Village</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.address?.village || "N/A"}</span>
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Address</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.address?.street || "N/A"}</span>
-                  </div>
-                </div>
-              </div>
-              <div className={styles.column}>
-                <div className={styles.field}>
-                  <label>Pincode</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.address?.pincode || "N/A"}</span>
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label>City</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.address?.city || "N/A"}</span>
-                  </div>
-                </div>
-                <div className={styles.field}>
-                  <label>Country</label>
-                  <div className={styles.editableField}>
-                    <span>{userData?.address?.country || "N/A"}</span>
+                <div className={styles.column}>
+                  {userData?.userId && (
+                    <div className={styles.field}>
+                      <label>User Id</label>
+                      <span>{userData.userId}</span>
+                    </div>
+                  )}
+                  <div className={styles.field}>
+                    <label>Email</label>
+                    <div className={styles.editableField}>
+                      <span>{userData?.email || "N/A"}</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          )}
-        </div>
-        */}
-        </React.Fragment>
+
+          </React.Fragment>
+        )}
+
+        {activeTab === "FamilyTree" && (
+          <FamilyTreeDetail key={id} ownerId={id} embedded />
         )}
 
         {activeTab === "Bookings" && (

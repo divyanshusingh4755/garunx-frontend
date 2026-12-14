@@ -22,6 +22,12 @@ import { ResetPassword } from "./pages/Auth/ResetPassword/ResetPassword";
 import LocationList from "./pages/Location/LocationList";
 import ThemeSettings from "./pages/Theme/ThemeSetting";
 import Agents from "./pages/Users/Agent";
+import ResearchRequests from "./pages/FamilyTree/Research/ResearchRequests";
+import ResearchRequestDetail from "./pages/FamilyTree/Research/ResearchRequestDetail";
+import ResearchRefunds from "./pages/FamilyTree/Research/ResearchRefunds";
+import ResearchPricing from "./pages/FamilyTree/Research/ResearchPricing";
+import AllFamilyTrees from "./pages/FamilyTree/Trees/AllFamilyTrees";
+import FamilyTreeDetail from "./pages/FamilyTree/Trees/FamilyTreeDetail";
 import AgentDetail from "./pages/Users/AgentDetail";
 import LocationDetail from "./pages/Location/EditLocationForm";
 import AddState from "./pages/Location/State/AddState";
@@ -47,6 +53,7 @@ import TaxManagement from "./pages/TaxManagement/TaxManagement";
 import ManagePermissions from "./pages/RBAC/Permissions/ManagePermissions";
 import ManageRoles from "./pages/RBAC/Roles/ManageRoles";
 import ManageAdminUsers from "./pages/RBAC/AdminUsers/ManageAdminUsers";
+import ManageAdminApplications from "./pages/RBAC/AdminApplications/ManageAdminApplications";
 import ManageReview from "./pages/Review/ManageReview";
 import ManageQuery from "./pages/Query/ManageQuery";
 import ManageNotificationTemplates from "./pages/Notification/ManageNotificationTemplates";
@@ -102,6 +109,15 @@ function App() {
           <Route path="/users" element={<Users />} />
           <Route path="/coordinators" element={<Agents />} />
           <Route path="/coordinators/:id" element={<AgentDetail />} />
+          {/* Family Tree Management */}
+          <Route path="/family-tree" element={<Navigate to="/family-tree/trees" replace />} />
+          <Route path="/family-tree/trees" element={<AllFamilyTrees />} />
+          <Route path="/family-tree/trees/:treeOwnerId" element={<FamilyTreeDetail />} />
+          {/* Family Research Management */}
+          <Route path="/family-tree/research-requests" element={<ResearchRequests />} />
+          <Route path="/family-tree/research-requests/:requestId" element={<ResearchRequestDetail />} />
+          <Route path="/family-tree/research-refunds" element={<ResearchRefunds />} />
+          <Route path="/family-tree/research-pricing" element={<ResearchPricing />} />
           <Route path="/users/:id" element={<UserDetail />} />
           <Route path="/bookings" element={<BookingList />} />
           <Route path="/booking/:id" element={<BookingDetail />} />
@@ -133,6 +149,7 @@ function App() {
           <Route path="/queries" element={<ManageQuery />} />
           <Route path="/notifications" element={<ManageNotificationTemplates />} />
           <Route path="/rbac/permissions" element={<ManagePermissions />} />
+          <Route path="/rbac/applications" element={<ManageAdminApplications />} />
           <Route path="/rbac/roles" element={<ManageRoles />} />
           <Route path="/rbac/users" element={<ManageAdminUsers />} />
           <Route path="/payments" element={<ManagePayment />} />

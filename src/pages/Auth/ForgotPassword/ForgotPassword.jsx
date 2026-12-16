@@ -6,7 +6,7 @@ import {
   resetPassword,
   verifyOtp,
 } from "../../../services/authServices";
-import { Loader2 } from "lucide-react"; // Loader icon ke liye
+import { toast } from "react-hot-toast";
 import Button from "../../../components/UI/Button/Button";
 import logo from "../../../assets/images/gx-logo.png";
 import "../auth.css";
@@ -19,56 +19,80 @@ export const ForgotPassword = () => {
   const [step, setStep] = useState(1); // 1: Email, 2: OTP, 3: New Password
   const navigate = useNavigate();
 
-  // STAGE 1: Send OTP
-  const { mutate: handleForgot, isPending: isForgotPending } = useMutation({
+  // Each stage only advances when the auth service confirms a valid response.
+  const sendMutation = useMutation({
     mutationFn: forgotPassword,
-    onSuccess: () => {
-      // Service file already toast.success dikha chuki hogi
-      setStep(2);
-    },
+    gcTime: 0,
+    onSuccess: () => setStep(2),
   });
 
-  // STAGE 2: Verify OTP & Get UserId
-  const { mutate: handleVerify, isPending: isVerifying } = useMutation({
+  const verifyMutation = useMutation({
     mutationFn: verifyOtp,
+    gcTime: 0,
     onSuccess: (response) => {
-      const fetchedId = response?.data?.userId || response?.userId;
-      if (fetchedId) {
-        setUserId(fetchedId);
-        setStep(3);
-      }
+      setUserId(response.data.userId);
+      setOtp("");
+      setStep(3);
     },
   });
 
-  // STAGE 3: Reset Password
-  const { mutate: handleReset, isPending: isResetPending } = useMutation({
+  const resetMutation = useMutation({
     mutationFn: resetPassword,
+    gcTime: 0,
     onSuccess: () => {
-      navigate("/login");
+      setNewPassword("");
+      navigate("/login", { replace: true });
     },
   });
+
+  const isBusy = sendMutation.isPending || verifyMutation.isPending ||
+    resetMutation.isPending;
 
   const onSubmitEmail = (e) => {
     e.preventDefault();
-    handleForgot(email);
+    if (isBusy) return;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) return;
+    setEmail(normalizedEmail);
+    sendMutation.mutate(normalizedEmail);
   };
 
   const onSubmitOTP = (e) => {
     e.preventDefault();
-    handleVerify({ email, otp });
+    if (isBusy) return;
+    if (!/^\d{6}$/.test(otp)) {
+      toast.error("Please enter a six-digit verification code.");
+      return;
+    }
+    verifyMutation.mutate({ email, otp });
   };
 
   const onSubmitReset = (e) => {
     e.preventDefault();
-    handleReset({
-      userId: userId,
-      otp: otp,
-      newPassword: newPassword,
-    });
+    if (isBusy || !userId) return;
+    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      toast.error("Password must include at least 8 characters, uppercase, lowercase and a number.");
+      return;
+    }
+    resetMutation.mutate({ userId, newPassword });
+  };
+
+  // Recover from an expired/invalid OTP or correct a mistyped email without
+  // automatically sending another request or retaining previous credentials.
+  const startOver = () => {
+    if (isBusy) return;
+    sendMutation.reset();
+    verifyMutation.reset();
+    resetMutation.reset();
+    setOtp("");
+    setNewPassword("");
+    setUserId(null);
+    setStep(1);
   };
 
   return (
-    <div className="authScreen">
+    <div className="authScreen forgotPasswordScreen">
       <div className="authContent">
         <img src={logo} alt="GarunX" className="logoImg" />
         <div className="authCard">
@@ -84,24 +108,27 @@ export const ForgotPassword = () => {
               <p className="authSubtitle">Enter email to receive OTP.</p>
               <div className="inputGroup">
                 <input
+                  id="recovery-email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  disabled={isBusy}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder=" "
                 />
-                <label>Email Address</label>
+                <label htmlFor="recovery-email">Email Address</label>
               </div>
               <Button
                 type="submit"
-                style={{ width: "100%" }}
-                disabled={isForgotPending}
+                className="recoverySubmit"
+                disabled={isBusy}
+                aria-busy={sendMutation.isPending}
               >
-                {isForgotPending ? (
-                  <Loader2 className="spin" size={18} />
-                ) : (
-                  "Send OTP"
-                )}
+                {sendMutation.isPending ? "Sending OTP..." : "Send OTP"}
               </Button>
             </form>
           )}
@@ -110,29 +137,33 @@ export const ForgotPassword = () => {
           {step === 2 && (
             <form onSubmit={onSubmitOTP}>
               <p className="authSubtitle">
-                Enter 6-digit OTP sent to <b>{email}</b>
+                Enter the 6-digit verification code for <b>{email}</b>.
               </p>
               <div className="inputGroup">
                 <input
+                  id="recovery-otp"
+                  name="otp"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  title="Enter exactly 6 digits"
+                  disabled={isBusy}
                   required
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
+                  onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
                   maxLength={6}
                   placeholder=" "
                 />
-                <label>Enter OTP</label>
+                <label htmlFor="recovery-otp">Enter OTP</label>
               </div>
               <Button
                 type="submit"
-                style={{ width: "100%" }}
-                disabled={isVerifying}
+                className="recoverySubmit"
+                disabled={isBusy}
+                aria-busy={verifyMutation.isPending}
               >
-                {isVerifying ? (
-                  <Loader2 className="spin" size={18} />
-                ) : (
-                  "Verify OTP"
-                )}
+                {verifyMutation.isPending ? "Verifying OTP..." : "Verify OTP"}
               </Button>
             </form>
           )}
@@ -140,30 +171,44 @@ export const ForgotPassword = () => {
           {/* STEP 3: NEW PASSWORD */}
           {step === 3 && (
             <form onSubmit={onSubmitReset}>
-              <p className="authSubtitle">Create a strong new password.</p>
+              <p className="authSubtitle">At least 8 characters, including uppercase, lowercase and a number.</p>
               <div className="inputGroup">
                 <input
+                  id="recovery-password"
+                  name="newPassword"
                   type="password"
+                  autoComplete="new-password"
+                  disabled={isBusy}
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder=" "
-                  minLength={6}
+                  minLength={8}
+                  pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9]).{8,}"
+                  title="At least 8 characters, including uppercase, lowercase and a number"
                 />
-                <label>New Password</label>
+                <label htmlFor="recovery-password">New Password</label>
               </div>
               <Button
                 type="submit"
-                style={{ width: "100%" }}
-                disabled={isResetPending}
+                className="recoverySubmit"
+                disabled={isBusy}
+                aria-busy={resetMutation.isPending}
               >
-                {isResetPending ? (
-                  <Loader2 className="spin" size={18} />
-                ) : (
-                  "Reset Password"
-                )}
+                {resetMutation.isPending ? "Resetting password..." : "Reset Password"}
               </Button>
             </form>
+          )}
+
+          {step !== 1 && (
+            <button
+              type="button"
+              className="backLink recoveryRestart"
+              onClick={startOver}
+              disabled={isBusy}
+            >
+              Start over / Request a new code
+            </button>
           )}
 
           <Link to="/login" className="backLink">

@@ -1,4 +1,8 @@
-import React, { useState, useMemo, useEffect } from "react";
+import detailUI from "../../styles/adminDetail.module.css";
+import listing from "../../styles/listing.module.css";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import { collectPages } from "../listingBatch.mjs";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -13,12 +17,10 @@ import {
 } from "lucide-react";
 import {
   fetchFAQs,
-  removeFAQ,
   updateFAQ,
   toggleFAQStatus,
 } from "../../services/faqServices";
 import usersStyles from "../Users/users.module.css";
-import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -31,7 +33,7 @@ import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Name", key: "name", sortable: true },
-  question: { header: "Question", key: "question", sortable: true },
+  question: { header: "Question", key: "question", sortable: false },
   faqType: { header: "Type", key: "faqType", sortable: true },
   displayOrder: { header: "Display Order", key: "displayOrder", sortable: true },
   _id: { header: "ID", key: "_id" },
@@ -53,7 +55,7 @@ const ManageQueryReason = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  
+
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -73,16 +75,15 @@ const ManageQueryReason = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading } = useQuery({
-    queryKey: ["faqs", appliedSearch, sortConfig, activeStatusFilter, currentPage],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["faqs", "listing", appliedSearch, sortConfig, activeStatusFilter],
     queryFn: () =>
-      fetchFAQs({
-        search: appliedSearch || undefined,
+      collectPages(fetchFAQs, {
+        searchTerm: appliedSearch || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
         isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
-        page: currentPage,
-        limit: 10
+
       }),
   });
 
@@ -90,7 +91,7 @@ const ManageQueryReason = () => {
     const list = Array.isArray(data) ? data : (data?.data || []);
     // Only show Query Reasons
     let filteredList = list.filter(item => item.faqType === "User_Query" || item.faqType === "Coordinator_Query");
-    
+
     if (activeStatusFilter === "Active") {
       return filteredList.filter(c => c.isActive !== false);
     }
@@ -100,17 +101,14 @@ const ManageQueryReason = () => {
     return filteredList;
   }, [data, activeStatusFilter]);
 
-  const totalPages = data?.totalPages || 1;
-
-  const deleteMutation = useMutation({
-    mutationFn: removeFAQ,
-    onSuccess: () => queryClient.invalidateQueries(["faqs"]),
-  });
+  const totalPages = Math.max(1, Math.ceil(faqs.length / 17));
+  const pageToShow = Math.min(currentPage, totalPages);
+  const pageRows = faqs.slice((pageToShow - 1) * 17, pageToShow * 17);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateFAQ(selectedFAQ._id?.$oid || selectedFAQ._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["faqs"]);
+      queryClient.invalidateQueries({ queryKey: ["faqs"] });
       const newData = updatedData.data || updatedData;
       setSelectedFAQ(newData);
       setEditingField(null);
@@ -120,7 +118,7 @@ const ManageQueryReason = () => {
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleFAQStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries(["faqs"]);
+      queryClient.invalidateQueries({ queryKey: ["faqs"] });
     },
   });
 
@@ -146,7 +144,7 @@ const ManageQueryReason = () => {
         (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id)
       );
       if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned for ${currentFaqType} FAQs.`);
-      
+
       updateMutation.mutate({ ...selectedFAQ, displayOrder: orderNum });
       return;
     }
@@ -159,9 +157,6 @@ const ManageQueryReason = () => {
     updateMutation.mutate(payload);
   };
 
-  const handleExport = () => {
-    exportToCSV(faqs, "FAQs_Report", visibleKeys);
-  };
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -181,7 +176,14 @@ const ManageQueryReason = () => {
           <span
             className={locationStyles.locationNameLink}
             onClick={() => handleEdit(row)}
-            title={row.name}
+            title={row.name || "N/A"}
+            style={{
+              display: "block",
+              maxWidth: "280px",
+              overflow: "hidden",
+              whiteSpace: "nowrap",
+              textOverflow: "ellipsis",
+            }}
           >
             {row.name || "N/A"}
           </span>
@@ -191,9 +193,16 @@ const ManageQueryReason = () => {
           <span
             className={locationStyles.locationNameLink}
             onClick={() => handleEdit(row)}
-            title={row.question}
+            title={row.question || "N/A"}
+            style={{
+              display: "block",
+              maxWidth: "350px",
+              overflow: "hidden",
+              whiteSpace: "nowrap",
+              textOverflow: "ellipsis",
+            }}
           >
-            {row.question.length > 50 ? row.question.substring(0, 50) + "..." : row.question}
+            {row.question || "N/A"}
           </span>
         );
       } else if (key === "faqType") {
@@ -211,9 +220,9 @@ const ManageQueryReason = () => {
             color = "#6b21a8";
           }
           return (
-            <span style={{ 
-              padding: "4px 8px", 
-              borderRadius: "4px", 
+            <span style={{
+              padding: "4px 8px",
+              borderRadius: "4px",
               fontSize: "12px",
               fontWeight: "600",
               background: bg,
@@ -276,32 +285,28 @@ const ManageQueryReason = () => {
     return cols;
   }, [visibleKeys, statusMutation]);
 
+  const selection = useListingSelection(pageRows, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isError);
+  const handleExport = () => selection.runExport("/faq/export", "faqIds", "Query_Reasons_Report");
+
   if (view === "detail" && selectedFAQ) {
     return (
-      <div className={locationStyles.container}>
-        <div className={locationStyles.tableCard}>
+      <div className={detailUI.container}>
+        <div className={detailUI.tableCard}>
           <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} /> Back
             </button>
-            <h2 className={locationStyles.tableTitle}>FAQ Detail</h2>
+            <h2 className={detailUI.tableTitle}>Query Reason Detail</h2>
           </div>
 
-          <div className={locationStyles.tabNav}>
-            <span className={locationStyles.activeTab}>Details</span>
+          <div className={detailUI.tabNav}>
+            <span className={detailUI.activeTab}>Details</span>
           </div>
 
-          <div className={locationStyles.detailsContentWrapper}>
+          <div className={detailUI.detailsContentWrapper}>
             <div
-              className={locationStyles.detailsGridContainer}
-              style={{
-                padding: "10px 0",
-                border: "none",
-                background: "transparent",
-                boxShadow: "none",
-                gridTemplateColumns: "1fr 1fr", 
-                gap: "0 60px"
-              }}
+              className={detailUI.detailsGridContainer}
+
             >
               {/* Basic Fields */}
               {[
@@ -311,61 +316,61 @@ const ManageQueryReason = () => {
                 { label: "Question", key: "question", value: selectedFAQ.question },
                 { label: "Answer", key: "answer", value: selectedFAQ.answer },
               ].map((field) => (
-                <div key={field.key} className={locationStyles.detailRow} style={(field.key === "question" || field.key === "answer") ? { gridColumn: "1 / -1" } : {}}>
-                  <div className={locationStyles.inlineRowWrapper} style={{ alignItems: field.key === "answer" ? "flex-start" : "center" }}>
-                    <label className={locationStyles.fieldLabel}>{field.label}</label>
-                    <div className={locationStyles.fieldValueWrapper} style={{ flex: 1 }}>
+                <div key={field.key} className={detailUI.detailRow} style={(field.key === "question" || field.key === "answer") ? { gridColumn: "1 / -1" } : {}}>
+                  <div className={detailUI.inlineRowWrapper} style={{ alignItems: field.key === "answer" ? "flex-start" : "center" }}>
+                    <label className={detailUI.fieldLabel}>{field.label}</label>
+                    <div className={detailUI.fieldValueWrapper} style={{ flex: 1 }}>
                       {editingField === field.key ? (
-                        <div className={locationStyles.editInputGroup} style={{ width: "100%", maxWidth: field.key === "answer" || field.key === "question" ? "100%" : "300px" }}>
-                           {field.key === "answer" || field.key === "question" ? (
-                             <textarea
-                               className={locationStyles.inlineInput}
-                               style={{ width: "100%", maxWidth: "100%", minHeight: field.key === "answer" ? "100px" : "50px", resize: "vertical" }}
-                               value={editValue}
-                               onChange={(e) => setEditValue(e.target.value)}
-                               autoFocus
-                             />
+                        <div className={detailUI.editInputGroup} style={{ width: "100%", maxWidth: field.key === "answer" || field.key === "question" ? "100%" : "300px" }}>
+                          {field.key === "answer" || field.key === "question" ? (
+                            <textarea
+                              className={detailUI.inlineInput}
+                              style={{ width: "100%", maxWidth: "100%", minHeight: field.key === "answer" ? "100px" : "50px", resize: "vertical" }}
+                              value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                            />
                           ) : field.key === "faqType" ? (
-                             <select
-                               className={locationStyles.inlineInput}
-                               value={editValue}
-                               onChange={(e) => setEditValue(e.target.value)}
-                               autoFocus
-                             >
-                               <option value="User">User</option>
-                               <option value="Coordinator">Coordinator</option>
-                               <option value="User_Query">User Query</option>
-                               <option value="Coordinator_Query">Coordinator Query</option>
-                             </select>
+                            <select
+                              className={detailUI.inlineInput}
+                              value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                            >
+                              <option value="User">User</option>
+                              <option value="Coordinator">Coordinator</option>
+                              <option value="User_Query">User Query</option>
+                              <option value="Coordinator_Query">Coordinator Query</option>
+                            </select>
                           ) : (
-                             <input
-                               className={locationStyles.inlineInput}
-                               type={field.key === "displayOrder" ? "number" : "text"}
-                               value={editValue}
-                               onChange={(e) => setEditValue(e.target.value)}
-                               autoFocus
-                               onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
-                             />
+                            <input
+                              className={detailUI.inlineInput}
+                              type={field.key === "displayOrder" ? "number" : "text"}
+                              value={editValue}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                              onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
+                            />
                           )}
                           <Check
                             size={16}
-                            className={locationStyles.saveIcon}
+                            className={detailUI.saveIcon}
                             onClick={() => handleInlineUpdate(field.key)}
                           />
                           <X
                             size={16}
-                            className={locationStyles.cancelIcon}
+                            className={detailUI.cancelIcon}
                             onClick={() => setEditingField(null)}
                           />
                         </div>
                       ) : (
-                        <div className={locationStyles.valueWithIcon} style={{ width: "100%", justifyContent: "space-between" }}>
-                          <span className={locationStyles.fieldValue} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", fontWeight: 400 }}>
+                        <div className={detailUI.valueWithIcon} style={{ width: "100%", justifyContent: "space-between" }}>
+                          <span className={detailUI.fieldValue} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", fontWeight: 400 }}>
                             {field.value || "---"}
                           </span>
                           <Pencil
                             size={14}
-                            className={locationStyles.editIconSmall}
+                            className={detailUI.editIconSmall}
                             style={{ flexShrink: 0 }}
                             onClick={() => {
                               setEditingField(field.key);
@@ -378,7 +383,7 @@ const ManageQueryReason = () => {
                   </div>
                 </div>
               ))}
-              
+
             </div>
           </div>
         </div>
@@ -423,14 +428,14 @@ const ManageQueryReason = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Query Reasons..." />}
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Manage Query Reasons</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
@@ -440,18 +445,17 @@ const ManageQueryReason = () => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   setAppliedSearch(quickSearch);
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -465,7 +469,7 @@ const ManageQueryReason = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -524,29 +528,31 @@ const ManageQueryReason = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            columns={dynamicColumns}
-            data={faqs}
+            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            data={isError ? [] : pageRows}
             sortConfig={sortConfig}
-            onSort={(key) =>
+            onSort={(key) => {
+              setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
                 direction:
                   prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
+              }));
+            }}
           />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={data?.total || faqs.length}
+            totalItems={faqs.length}
             onPageChange={setCurrentPage}
             itemName="reasons"
-          />
+          /></div>
         )}
       </div>
 
@@ -565,7 +571,7 @@ const ManageQueryReason = () => {
             setIsModalOpen(false);
             setSelectedFAQ(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries(["faqs"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["faqs"] })}
         />
       </Modal>
     </div>

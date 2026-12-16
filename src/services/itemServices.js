@@ -11,7 +11,7 @@ export const createItem = async (data) => {
 };
 
 export const updateItem = async (id, data) => {
-  const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+  const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
   const response = await axiosInstance.put(`/component-item/${id}`, restOfData);
   return response.data;
 };
@@ -28,3 +28,5 @@ export const toggleItemStatus = async (id, currentStatus) => {
   });
   return response.data;
 };
+
+export const fetchAdminItems = async (params = {}) => (await axiosInstance.get("/component-item/admin", { params })).data;

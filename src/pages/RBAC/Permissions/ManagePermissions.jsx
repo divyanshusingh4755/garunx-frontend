@@ -1,4 +1,8 @@
-import React, { useState, useMemo, useEffect } from "react";
+import detailUI from "../../../styles/adminDetail.module.css";
+import { collectListing, searchSortListing } from "../../listingCollection";
+import useListingSelection from "../../../components/UI/Table/useListingSelection";
+import listing from "../../../styles/listing.module.css";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -61,7 +65,7 @@ const ManagePermissions = () => {
   });
 
   // Debounce Search Logic
-  
+
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -98,15 +102,8 @@ const ManagePermissions = () => {
 
   // --- Fetch Data ---
   const { data: permissionsResponse, isLoading, isError } = useQuery({
-    queryKey: ["permissions", appliedFilters, sortConfig, activeStatus],
-    queryFn: () =>
-      fetchAllPermissions({
-        searchTerm: appliedFilters.searchTerm || undefined,
-        module: appliedFilters.module || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-      }),
+    queryKey: ["permissions", appliedFilters.module, activeStatus],
+    queryFn: () => collectListing(fetchAllPermissions, { module: appliedFilters.module || undefined, isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined }),
   });
 
   const permissions = useMemo(() => {
@@ -117,9 +114,9 @@ const ManagePermissions = () => {
     mutationFn: (payload) =>
       updatePermission({ id: selectedPermission._id?.$oid || selectedPermission._id, payload }),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["permissions"]);
+      queryClient.invalidateQueries({ queryKey: ["permissions"] });
       const newData = updatedData.data || updatedData;
-      
+
       const normalizedData = {
         ...newData,
         id: newData._id?.$oid || newData._id,
@@ -134,41 +131,35 @@ const ManagePermissions = () => {
     }
   });
 
-  const filteredData = useMemo(() => {
-    if (!Array.isArray(permissions)) return [];
-    if (activeStatus === "Active") {
-      return permissions.filter((p) => p.isActive !== false);
-    }
-    if (activeStatus === "Inactive") {
-      return permissions.filter((p) => p.isActive === false);
-    }
-    return permissions;
-  }, [permissions, activeStatus]);
+  const filteredData = useMemo(() => searchSortListing(permissions, appliedFilters.searchTerm, ["name", "key", "description", "module"], sortConfig), [permissions, appliedFilters.searchTerm, sortConfig]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
 
   const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (Math.min(currentPage, totalPages) - 1) * itemsPerPage;
     return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, currentPage]);
+  }, [filteredData, currentPage, totalPages]);
+
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => togglePermissionStatus({ id, isActive: !currentStatus }),
     onSuccess: () => {
-      queryClient.invalidateQueries(["permissions"]);
+      queryClient.invalidateQueries({ queryKey: ["permissions"] });
       toast.success("Status updated");
     },
-    onError: (err) => {
-      toast.error("Failed to update status");
+    onError: (error) => {
+      toast.error(error?.response?.data?.message || error?.message || "Failed to update status");
     }
   });
 
   // Handlers
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]), isLoading || isError);
   const handleExport = () => {
-    const dataToExport = filteredData;
+    const dataToExport = selection.exportRows;
     exportToCSV(dataToExport, "Permissions_Report", visibleKeys);
   };
 
@@ -286,21 +277,21 @@ const ManagePermissions = () => {
 
   if (view === "detail" && selectedPermission) {
     return (
-      <div className={styles.container}>
-        <div className={styles.tableHeaderSection}>
+      <div className={detailUI.container}>
+        <div className={detailUI.tableHeaderSection}>
           <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
-            <h2 className={styles.tableTitle}>Permission Details</h2>
+            <h2 className={detailUI.tableTitle}>Permission Details</h2>
           </div>
         </div>
 
-        <div className={styles.tabNav}>
-          <span className={styles.activeTab}>Details Overview</span>
+        <div className={detailUI.tabNav}>
+          <span className={detailUI.activeTab}>Details Overview</span>
         </div>
 
-        <div className={styles.detailViewContainer} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '40px' }}>
+        <div className={detailUI.detailViewContainer}>
           {[
             { label: "Permission Name", key: "name", value: selectedPermission.name },
             { label: "Module", key: "module", value: selectedPermission.module },
@@ -310,19 +301,19 @@ const ManagePermissions = () => {
               value: selectedPermission.description,
             },
           ].map((field) => (
-            <div 
-              key={field.key} 
-              className={styles.detailRow}
+            <div
+              key={field.key}
+              className={detailUI.detailRow}
               style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
             >
-              <div className={styles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
-                <label className={styles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
-                <div className={styles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+              <div className={`${detailUI.inlineRowWrapper} ${field.key === "description" ? detailUI.stackedRow : ""}`}>
+                <label className={detailUI.fieldLabel}>{field.label}</label>
+                <div className={detailUI.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
                   {editingField === field.key ? (
-                    <div className={styles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                    <div className={detailUI.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
                       {field.key === "description" ? (
                         <textarea
-                          className={styles.inlineInput}
+                          className={detailUI.inlineInput}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           style={{ minHeight: "80px", resize: "vertical" }}
@@ -330,7 +321,7 @@ const ManagePermissions = () => {
                         />
                       ) : (
                         <input
-                          className={styles.inlineInput}
+                          className={detailUI.inlineInput}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           autoFocus
@@ -338,26 +329,26 @@ const ManagePermissions = () => {
                       )}
                       <Check
                         size={18}
-                        className={styles.saveIcon}
+                        className={detailUI.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
                       />
                       <X
                         size={18}
-                        className={styles.cancelIcon}
+                        className={detailUI.cancelIcon}
                         onClick={() => setEditingField(null)}
                       />
                     </div>
                   ) : (
                     <>
-                      <span className={styles.fieldValue} style={field.key === "description" ? { whiteSpace: "pre-wrap", wordBreak: "break-word" } : {}}>
+                      <span className={detailUI.fieldValue} style={field.key === "description" ? { whiteSpace: "pre-wrap", wordBreak: "break-word" } : {}}>
                         {field.value || "N/A"}
                       </span>
                       <Pencil
                         size={18}
-                        className={styles.editIcon}
+                        className={detailUI.editIcon}
                         onClick={() => {
                           setEditingField(field.key);
-                          setEditValue(field.value || "");
+                          setEditValue(field.value ?? "");
                         }}
                       />
                     </>
@@ -372,13 +363,13 @@ const ManagePermissions = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {/* Header */}
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Permissions</h1>
-        <div className={commonStyles.actions}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Box */}
-          <div className={commonStyles.searchContainer}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Search permissions..."
@@ -388,8 +379,7 @@ const ManagePermissions = () => {
                 if (e.key === "Enter") {
                   setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
                   if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setCurrentPage(1);
                 }
               }}
               className={commonStyles.searchInput}
@@ -397,7 +387,7 @@ const ManagePermissions = () => {
           </div>
 
           {/* Filter Dropdown */}
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               onClick={() => setShowFilters(!showFilters)}
               className={commonStyles.secondaryBtn}
@@ -413,7 +403,7 @@ const ManagePermissions = () => {
                   onClick={() => setShowFilters(false)}
                   className={commonStyles.invisibleOverlay}
                 ></div>
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <h4>Filter Permissions</h4>
                     <X
@@ -453,12 +443,12 @@ const ManagePermissions = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
           {/* Column Manager */}
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               onClick={() => setShowColManager(!showColManager)}
               className={commonStyles.secondaryBtn}
@@ -471,7 +461,7 @@ const ManagePermissions = () => {
                   onClick={() => setShowColManager(false)}
                   className={commonStyles.invisibleOverlay}
                 ></div>
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <h4>Manage Columns</h4>
                     <X
@@ -523,8 +513,8 @@ const ManagePermissions = () => {
       </div>
 
       {/* Table Card */}
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        <div className={listing.tableScroll}>
           {isLoading ? (
             <div className={commonStyles.loadingState}>
               <Loader />
@@ -535,7 +525,7 @@ const ManagePermissions = () => {
             </div>
           ) : (
             <Table
-              columns={dynamicColumns}
+              columns={[selection.column, ...dynamicColumns]}
               data={paginatedData}
               sortConfig={sortConfig}
               onSort={(key) => {
@@ -549,13 +539,13 @@ const ManagePermissions = () => {
           )}
         </div>
         {!isLoading && !isError && totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={filteredData.length}
             onPageChange={setCurrentPage}
             itemName="permissions"
-          />
+          /></div>
         )}
       </div>
 
@@ -568,7 +558,7 @@ const ManagePermissions = () => {
         <PermissionForm
           onClose={() => setIsModalOpen(false)}
           onSuccess={() => {
-            queryClient.invalidateQueries(["permissions"]);
+            queryClient.invalidateQueries({ queryKey: ["permissions"] });
           }}
         />
       </Modal>

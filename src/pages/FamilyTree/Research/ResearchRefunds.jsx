@@ -9,6 +9,7 @@ import Loader from "../../../components/UI/Loader/Loader";
 import Pagination from "../../../components/UI/Pagination/Pagination";
 import { formatStatus, formatDate, formatAmount, getEntityId, getEntityName } from "./researchUtils";
 import styles from "../users.module.css";
+import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 
 const PAGE_LIMIT = 10;
@@ -50,18 +51,25 @@ const ResearchRefunds = () => {
         refetch,
     } = useQuery({
         queryKey: ["familyResearchRefunds", page, activeStatus,],
-        queryFn: () => fetchFamilyResearchRequests({ page, limit: PAGE_LIMIT, status: "CANCELLED", paymentStatus: activeStatus }),
+        queryFn: async () => {
+            const requestPage = (requestedPage) =>
+                fetchFamilyResearchRequests({
+                    page: requestedPage,
+                    limit: PAGE_LIMIT,
+                    status: "CANCELLED",
+                    paymentStatus: activeStatus,
+                });
+            const result = await requestPage(page);
+            const lastPage = Math.max(result?.data?.pagination?.totalPages ?? 1, 1);
+            return page > lastPage ? requestPage(lastPage) : result;
+        },
         retry: false,
     });
 
     const requests = apiResponse?.data?.requests || [];
     const pagination = apiResponse?.data?.pagination;
     const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
-
-    // Keep the current page valid if processing refunds empties the last page.
-    if (pagination && page > totalPages) {
-        setPage(totalPages);
-    }
+    const pageToShow = Math.min(page, totalPages);
 
     // --- Refresh Related Queries ---
     const refreshResearchQueries = async (requestId) => {
@@ -289,7 +297,7 @@ const ResearchRefunds = () => {
     ];
 
     return (
-        <div className={commonStyles.pageContainer}>
+        <div className={`${commonStyles.pageContainer} ${listStyles.page}`}>
             {/* --- Loading State --- */}
             {isLoading && (
                 <Loader
@@ -304,7 +312,7 @@ const ResearchRefunds = () => {
                     Research Refunds
                 </h1>
 
-                <div className={commonStyles.actions}>
+                <div className={`${commonStyles.actions} ${listStyles.actions}`}>
                     <button
                         type="button"
                         className={commonStyles.secondaryBtn}
@@ -326,6 +334,7 @@ const ResearchRefunds = () => {
                     <button
                         type="button"
                         key={status.value}
+                        aria-pressed={activeStatus === status.value}
                         className={activeStatus === status.value ? commonStyles.tabActive : commonStyles.tab}
                         disabled={refundMutation.isPending}
                         onClick={() => handleStatusChange(status.value)}
@@ -336,9 +345,9 @@ const ResearchRefunds = () => {
             </div>
 
             {/* --- Refund Requests Table --- */}
-            <div className={commonStyles.card}>
+            <div className={`${commonStyles.card} ${listStyles.card}`}>
                 {isError ? (
-                    <div className="gx-form-card">
+                    <div className={listStyles.errorState} role="alert">
                         <p>
                             {error?.response?.data?.message || error?.message || "Failed to load research refunds"}
                         </p>
@@ -355,26 +364,28 @@ const ResearchRefunds = () => {
                 ) : (
                     <>
                         <div
-                            className={commonStyles.responsiveTable}
+                            className={listStyles.tableScroll}
                         >
                             <Table
                                 columns={columns}
                                 data={requests}
-                                loading={isFetching}
+                                loading={isLoading}
                             />
                         </div>
 
-                        <Pagination
-                            currentPage={page}
-                            totalPages={totalPages}
-                            totalItems={pagination?.totalRequests ?? 0}
-                            onPageChange={(nextPage) => {
-                                if (!submissionLock.current) {
-                                    setPage(nextPage);
-                                }
-                            }}
-                            itemName="refund requests"
-                        />
+                        <div className={listStyles.paginationShell}>
+                            <Pagination
+                                currentPage={pageToShow}
+                                totalPages={totalPages}
+                                totalItems={pagination?.totalRequests ?? 0}
+                                onPageChange={(nextPage) => {
+                                    if (!submissionLock.current) {
+                                        setPage(nextPage);
+                                    }
+                                }}
+                                itemName="refund requests"
+                            />
+                        </div>
                     </>
                 )}
             </div>

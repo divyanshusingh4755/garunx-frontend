@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import React, { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchServiceFullPricing,
@@ -7,7 +7,6 @@ import {
   fetchServiceComponentsByTier,
   fetchServiceDetail
 } from "../services/serviceServices";
-import { fetchComponents } from "../services/productServices";
 import { fetchTiers } from "../services/tierServices";
 import { findId } from "../utils/helpers";
 import Modal from "../components/UI/Modal/Modal";
@@ -31,16 +30,18 @@ const ServicePricingResolve = () => {
   const query = useLocation().search;
   const params = new URLSearchParams(query);
   const serviceId = params.get("serviceId");
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // Selected State
-  const [selectedTierId, setSelectedTierId] = useState("");
-  const [selectedLocId, setSelectedLocId] = useState("");
+  const [tierSelection, setTierSelection] = useState(null);
+  const [locationSelection, setLocationSelection] = useState(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCompId, setSelectedCompId] = useState("");
-  const [priceInput, setPriceInput] = useState("");
+  const [priceInputState, setPriceInputState] = useState({
+    componentId: "",
+    value: "",
+  });
 
   // 1. Fetch Service Details (to get tiers and locations)
   const { data: serviceDetailRes, isLoading: isServiceLoading } = useQuery({
@@ -55,7 +56,10 @@ const ServicePricingResolve = () => {
     queryKey: ["allTiersForSelection"],
     queryFn: fetchTiers,
   });
-  const allTiersList = allTiersRes?.data || allTiersRes || [];
+  const allTiersList = useMemo(
+    () => allTiersRes?.data || allTiersRes || [],
+    [allTiersRes],
+  );
 
   // 3. Fetch Full Pricing
   const { data: fullPricingRes, isLoading: isPricingLoading } = useQuery({
@@ -65,15 +69,24 @@ const ServicePricingResolve = () => {
   });
   const fullPricingData = fullPricingRes?.data || fullPricingRes || {};
 
-  // Auto-select first tier and location
-  useEffect(() => {
-    if (serviceData.tiers?.length > 0 && allTiersList.length > 0 && !selectedTierId) {
-      setSelectedTierId(resolveTierId(serviceData.tiers[0], allTiersList));
-    }
-    if (serviceData.locations?.length > 0 && !selectedLocId) {
-      setSelectedLocId(findId(serviceData.locations[0]));
-    }
-  }, [serviceData.tiers, serviceData.locations, allTiersList, selectedTierId, selectedLocId]);
+  const defaultTierId = useMemo(
+    () =>
+      serviceData.tiers?.length > 0 && allTiersList.length > 0
+        ? resolveTierId(serviceData.tiers[0], allTiersList) || ""
+        : "",
+    [serviceData.tiers, allTiersList],
+  );
+  const defaultLocId = serviceData.locations?.length
+    ? findId(serviceData.locations[0]) || ""
+    : "";
+  const selectedTierId =
+    tierSelection?.serviceId === serviceId
+      ? tierSelection.id
+      : defaultTierId;
+  const selectedLocId =
+    locationSelection?.serviceId === serviceId
+      ? locationSelection.id
+      : defaultLocId;
 
   // Fetch components for selected tier to populate dropdown in modal
   const { data: tierComponentsRes } = useQuery({
@@ -98,26 +111,32 @@ const ServicePricingResolve = () => {
     }
   });
 
+  const priceInput =
+    priceInputState.componentId === selectedCompId
+      ? priceInputState.value
+      : "";
+
+  const handleComponentSelect = (componentId) => {
+    setSelectedCompId(componentId);
+    const existing = currentComponents.find(
+      (component) => component.componentId === componentId
+    );
+    setPriceInputState({
+      componentId,
+      value: existing ? String(existing.price) : "",
+    });
+  };
+
   const addPricingMutation = useMutation({
     mutationFn: (payload) => bulkUpdateServicePricing(payload),
     onSuccess: () => {
       toast.success("Pricing updated");
       setIsModalOpen(false);
-      setSelectedCompId("");
-      setPriceInput("");
+      handleComponentSelect("");
       queryClient.invalidateQueries({ queryKey: ["serviceFullPricing", serviceId] });
     },
     onError: (err) => toast.error(err.message || "Failed to update pricing"),
   });
-
-  useEffect(() => {
-    if (selectedCompId) {
-      const existing = currentComponents.find(c => c.componentId === selectedCompId);
-      setPriceInput(existing ? String(existing.price) : "");
-    } else {
-      setPriceInput("");
-    }
-  }, [selectedCompId]); // Remove currentComponents from deps to avoid resetting input when typing
 
   const handleUpdatePricing = () => {
     if (!selectedCompId || !priceInput) {
@@ -192,7 +211,7 @@ const ServicePricingResolve = () => {
           <select 
             style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
             value={selectedTierId}
-            onChange={e => setSelectedTierId(e.target.value)}
+            onChange={e => setTierSelection({ serviceId, id: e.target.value })}
           >
             <option value="">Select Tier</option>
             {(serviceData.tiers || []).map(t => {
@@ -206,7 +225,7 @@ const ServicePricingResolve = () => {
           <select 
             style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
             value={selectedLocId}
-            onChange={e => setSelectedLocId(e.target.value)}
+            onChange={e => setLocationSelection({ serviceId, id: e.target.value })}
           >
             <option value="">Select Location</option>
             {(serviceData.locations || []).map(loc => (
@@ -218,7 +237,7 @@ const ServicePricingResolve = () => {
 
       <div className={styles.infoBox} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <p>Manage Component Pricing for selected Tier & Location.</p>
-        <button className={styles.addBtn} onClick={() => { setSelectedCompId(""); setIsModalOpen(true); }} disabled={!selectedTierId || !selectedLocId}>
+        <button className={styles.addBtn} onClick={() => { handleComponentSelect(""); setIsModalOpen(true); }} disabled={!selectedTierId || !selectedLocId}>
           Add / Edit Price
         </button>
       </div>
@@ -241,7 +260,7 @@ const ServicePricingResolve = () => {
                   <td>{compName}</td>
                   <td>{c.price}</td>
                   <td>
-                    <button className={styles.editBtn} onClick={() => { setSelectedCompId(c.componentId); setIsModalOpen(true); }}>Edit</button>
+                    <button className={styles.editBtn} onClick={() => { handleComponentSelect(c.componentId); setIsModalOpen(true); }}>Edit</button>
                     <button className={styles.deleteBtn} onClick={() => handleDeletePricing(c.componentId)}>Delete</button>
                   </td>
                 </tr>
@@ -261,7 +280,7 @@ const ServicePricingResolve = () => {
             <select
               className={styles.select}
               value={selectedCompId}
-              onChange={e => setSelectedCompId(e.target.value)}
+              onChange={e => handleComponentSelect(e.target.value)}
             >
               <option value="">Select component to set price</option>
               {allTierComponents.map(comp => {
@@ -274,7 +293,7 @@ const ServicePricingResolve = () => {
               type="number"
               className={styles.input}
               value={priceInput}
-              onChange={e => setPriceInput(e.target.value)}
+              onChange={e => setPriceInputState({ componentId: selectedCompId, value: e.target.value })}
               placeholder="Enter price"
             />
             <div className={styles.actions} style={{ marginTop: "20px" }}>

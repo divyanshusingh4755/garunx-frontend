@@ -1,3 +1,5 @@
+import listing from "../../styles/listing.module.css";
+import axiosInstance from "../../api/axiosInstance";
 import React, { useState, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -22,15 +24,12 @@ import {
   AlertTriangle
 } from "lucide-react";
 import {
-  fetchCategories,
-  removeCategory,
   updateCategory,
-  toggleCategoryStatus,
   updateCategoryStatusAPI
 } from "../../services/categoryServices";
 import { uploadLocationImage } from "../../services/locationServices";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Loader from "../../components/UI/Loader/Loader";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import CategoryForm from "./CategoryForm";
@@ -39,7 +38,7 @@ import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./manageCategory.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css"; // Reuse some layout styles
-import locationStyles from "../Location/locationList.module.css";
+import locationStyles from "./categoryDetail.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
@@ -71,7 +70,7 @@ const ManageCategory = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const limit = 10;
 
   // Diagnosis Modal states
   const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
@@ -92,6 +91,7 @@ const ManageCategory = () => {
 
   // Edit States for Inline Editing
   const [editingField, setEditingField] = useState(null);
+  const [uploadingDetailImage, setUploadingDetailImage] = useState(false);
   const [editValue, setEditValue] = useState("");
 
   const [visibleKeys, setVisibleKeys] = useState([
@@ -103,7 +103,7 @@ const ManageCategory = () => {
   ]);
 
   // Debounce Search Logic
-  
+
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
@@ -126,8 +126,7 @@ const ManageCategory = () => {
   const {
     data: apiResponse,
     isLoading,
-    isFetching,
-    error
+    error, refetch
   } = useQuery({
     queryKey: [
       "categories",
@@ -138,14 +137,15 @@ const ManageCategory = () => {
       limit
     ],
     queryFn: () =>
-      fetchCategories({
-        searchTerm: appliedFilters.searchTerm || undefined,
-        type: appliedFilters.type || undefined,
-        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-        page,
-        limit,
-      }),
-    placeholderData: (previousData) => previousData,
+      axiosInstance.get("/category/admin", {
+        params: {
+          searchTerm: appliedFilters.searchTerm || undefined,
+          type: appliedFilters.type || undefined,
+          isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+          page,
+          limit,
+        }
+      }).then(({ data }) => data),
   });
 
   // Handle various API return structures
@@ -162,23 +162,17 @@ const ManageCategory = () => {
   }, [apiResponse, activeStatus]);
 
   const pagination = useMemo(() => {
-    return apiResponse?.pagination || { total: categories.length, page: 1, limit: 10 };
-  }, [apiResponse, categories]);
+    return { total: apiResponse?.total ?? 0 };
+  }, [apiResponse]);
 
-  const totalPages = Math.ceil((pagination.total || categories.length) / limit);
+  const totalPages = Math.max(1, apiResponse?.totalPages ?? 1);
+  useEffect(() => { if (!isLoading && page > totalPages) setPage(totalPages); }, [isLoading, page, totalPages]);
 
   // Mutations
-  const deleteMutation = useMutation({
-    mutationFn: removeCategory,
-    onSuccess: () => {
-      queryClient.invalidateQueries(["categories"]);
-    },
-  });
-
   const statusMutation = useMutation({
     mutationFn: ({ id, payload }) => updateCategoryStatusAPI(id, payload, false),
     onSuccess: () => {
-      queryClient.invalidateQueries(["categories"]);
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (err) => {
       console.error("Status update failed:", err);
@@ -188,7 +182,7 @@ const ManageCategory = () => {
   const updateMutation = useMutation({
     mutationFn: (payload) => updateCategory(selectedCategory?._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["categories"]);
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
       const newDoc = updatedData?.data || updatedData;
       setSelectedCategory(newDoc);
       setEditingField(null);
@@ -196,12 +190,9 @@ const ManageCategory = () => {
   });
 
   const handleInlineSave = (key) => {
-    if (!selectedCategory) return;
-    const { _id, createdAt: _c, updatedAt: _u, __v: _v, ...rest } = selectedCategory;
-    const payload = {
-      ...rest,
-      [key]: editValue,
-    };
+    if (!selectedCategory || updateMutation.isPending || uploadingDetailImage) return;
+    const payload = { [key]: key === "label" ? editValue.trim() : editValue };
+    if (key === "label" && !payload.label) return toast.error("Label is required");
 
     // Auto-update value if label is changed
     if (key === "label") {
@@ -215,23 +206,25 @@ const ManageCategory = () => {
   };
   const handleImageUpdate = async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    e.target.value = "";
+    if (!file || uploadingDetailImage || updateMutation.isPending) return;
+    setUploadingDetailImage(true);
     try {
       const res = await uploadLocationImage(file);
-      const url = res.url || res.data?.url || res.imageUrl;
+      const url = res?.url || res?.data?.url || res?.imageUrl || (typeof res?.data === "string" ? res.data : "");
+      if (!url) return toast.error("Upload did not return an image URL");
       if (url && selectedCategory) {
-        const { _id, createdAt, updatedAt, __v, ...rest } = selectedCategory;
-        updateMutation.mutate({ ...rest, image: url });
+        await updateMutation.mutateAsync({ image: url });
       }
     } catch (err) {
       console.error("Image update failed:", err);
+    } finally {
+      setUploadingDetailImage(false);
     }
   };
 
-  const handleExport = () => {
-    if (!categories.length) return toast.error("No data to export");
-    exportDataAPI("/category/export", { categoryIds: categories.map(extractExportId).filter(Boolean) }, "Categories_Report");
-  };
+  const selection = useListingSelection(categories, JSON.stringify([page, activeStatus, appliedFilters]), isLoading || !!error);
+  const handleExport = () => selection.runExport("/category/export", "categoryIds", "Categories_Report");
 
   const toggleColumn = (key) => {
     setVisibleKeys((prev) =>
@@ -344,55 +337,22 @@ const ManageCategory = () => {
       ),
     });
     return cols;
-  }, [visibleKeys, deleteMutation, setView, setSelectedCategory]);
+  }, [visibleKeys, statusMutation]);
 
   // --- 5. Detail View Render ---
   if (view === "detail" && selectedCategory) {
     return (
       <div className={locationStyles.container}>
         <div className={locationStyles.tableCard}>
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              alignItems: "center",
-              marginBottom: "20px",
-            }}
-          >
-            <button
-              onClick={() => setView("list")}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "8px 12px",
-                background: "#f4f7fe",
-                border: "none",
-                borderRadius: "8px",
-                cursor: "pointer",
-                color: "#1b2559",
-                fontWeight: 600,
-              }}
-            >
-              <ArrowLeft size={18} /> Back
+          <div className={locationStyles.tableHeaderSection}>
+            <button type="button" className={locationStyles.back} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => { setEditingField(null); setView("list"); }}>
+              <ArrowLeft size={16} /> Back
             </button>
-            <h2 className={locationStyles.tableTitle}>Category Detail</h2>
+            <h1 className={locationStyles.tableTitle}>Category Detail</h1>
           </div>
-
-          <div className={locationStyles.tabNav}>
-            <span className={locationStyles.activeTab}>Details</span>
-          </div>
-
+          <div className={locationStyles.tabNav}><span className={locationStyles.activeTab}>Details</span></div>
           <div className={locationStyles.detailsContentWrapper}>
-            <div
-              className={locationStyles.detailsGridContainer}
-              style={{
-                padding: "0 25px",
-                border: "none",
-                background: "transparent",
-                boxShadow: "none",
-              }}
-            >
+            <div className={locationStyles.detailViewContainer}>
               {[
                 { label: "Label", key: "label", value: selectedCategory?.label, canEdit: true },
                 {
@@ -401,9 +361,9 @@ const ManageCategory = () => {
                   value:
                     editingField === "label"
                       ? editValue
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")
-                          .replace(/[^a-z0-9-]/g, "")
+                        .toLowerCase()
+                        .replace(/\s+/g, "-")
+                        .replace(/[^a-z0-9-]/g, "")
                       : selectedCategory?.value,
                   canEdit: false,
                 },
@@ -415,16 +375,15 @@ const ManageCategory = () => {
                   canEdit: true,
                 },
               ].map((field) => (
-                <div 
-                  key={field.key} 
-                  className={locationStyles.detailRow}
-                  style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+                <div
+                  key={field.key}
+                  className={`${locationStyles.detailRow} ${field.key === "description" ? locationStyles.fullRow : ""}`}
                 >
-                  <div className={locationStyles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
-                    <label className={locationStyles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
-                    <div className={locationStyles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+                  <div className={locationStyles.inlineRowWrapper}>
+                    <label className={locationStyles.fieldLabel}>{field.label}</label>
+                    <div className={locationStyles.fieldValueWrapper}>
                       {editingField === field.key ? (
-                        <div className={locationStyles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                        <div className={locationStyles.editInputGroup}>
                           {field.key === "type" ? (
                             <select
                               className={locationStyles.inlineSelect}
@@ -435,7 +394,7 @@ const ManageCategory = () => {
                               <option value="product">Product</option>
                             </select>
                           ) : field.key === "description" ? (
-                            <div style={{ flex: 1, marginRight: '10px', background: '#fff' }}>
+                            <div className={locationStyles.richEditor}>
                               <RichTextEditor
                                 value={editValue}
                                 onChange={(val) => setEditValue(val)}
@@ -449,25 +408,17 @@ const ManageCategory = () => {
                               autoFocus
                             />
                           )}
-                          <Check
-                            size={16}
-                            className={locationStyles.saveIcon}
-                            onClick={() => handleInlineSave(field.key)}
-                            style={field.key === "description" ? { marginTop: "10px" } : {}}
-                          />
-                          <X
-                            size={16}
-                            className={locationStyles.cancelIcon}
-                            onClick={() => setEditingField(null)}
-                            style={field.key === "description" ? { marginTop: "10px" } : {}}
-                          />
+                          <div className={locationStyles.editActions}>
+                            <button type="button" aria-label={`Save ${field.label}`} className={locationStyles.saveIcon} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button>
+                            <button type="button" aria-label={`Cancel ${field.label}`} className={locationStyles.cancelIcon} disabled={updateMutation.isPending} onClick={() => setEditingField(null)}><X size={16} /></button>
+                          </div>
                         </div>
                       ) : (
-                        <div className={locationStyles.valueWithIcon} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                        <div className={locationStyles.valueWithIcon}>
                           {field.key === "description" ? (
-                            <div 
-                              className={locationStyles.fieldValue} 
-                              dangerouslySetInnerHTML={{ __html: field.value || "---" }} 
+                            <div
+                              className={locationStyles.fieldValue}
+                              dangerouslySetInnerHTML={{ __html: field.value || "---" }}
                               style={{ flex: 1 }}
                             />
                           ) : (
@@ -476,14 +427,7 @@ const ManageCategory = () => {
                             </span>
                           )}
                           {field.canEdit !== false && (
-                            <Pencil
-                              size={14}
-                              className={locationStyles.editIconSmall}
-                              onClick={() => {
-                                setEditingField(field.key);
-                                setEditValue(selectedCategory[field.key]);
-                              }}
-                            />
+                            <button type="button" aria-label={`Edit ${field.label}`} className={locationStyles.editIconSmall} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => { setEditingField(field.key); setEditValue(selectedCategory[field.key] ?? ""); }}><Pencil size={14} /></button>
                           )}
                         </div>
                       )}
@@ -492,34 +436,16 @@ const ManageCategory = () => {
                 </div>
               ))}
 
-              <div className={locationStyles.detailRow} style={{ gridColumn: "1 / span 2", borderBottom: 'none' }}>
-                <div className={locationStyles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                  <label className={locationStyles.fieldLabel} style={{ marginBottom: "12px" }}>Preview Image</label>
+              <div className={`${locationStyles.detailRow} ${locationStyles.imageRow}`}>
+                <div className={locationStyles.inlineRowWrapper}>
+                  <span className={locationStyles.fieldLabel}>Preview Image</span>
                   <div className={locationStyles.fieldValueWrapper}>
-                    <div 
-                      className={locationStyles.detailImageContainer} 
-                      onClick={() => document.getElementById("catDetailImageInput").click()}
-                    >
-                      {selectedCategory?.image ? (
-                        <div className={locationStyles.detailImageWrapper}>
-                          <img
-                            src={selectedCategory.image}
-                            alt="Preview"
-                            className={locationStyles.detailPreviewImg}
-                          />
-                          <div className={locationStyles.imageEditOverlay}>
-                            <Upload size={20} />
-                            <span>Change Image</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className={locationStyles.detailImageFallback}>
-                          <Tag size={48} color="#a3aed0" />
-                          <span>Upload Image</span>
-                        </div>
-                      )}
-                      <input id="catDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
-                    </div>
+                    <button type="button" aria-label="Change category image" className={locationStyles.detailImageContainer} disabled={uploadingDetailImage || updateMutation.isPending || !!editingField} onClick={() => document.getElementById("catDetailImageInput").click()}>
+                      {uploadingDetailImage ? <span className={locationStyles.detailImageFallback}>Uploading...</span> : selectedCategory.image ? (
+                        <span className={locationStyles.detailImageWrapper}><img src={selectedCategory.image} alt="Category preview" className={locationStyles.detailPreviewImg} /><span className={locationStyles.imageEditOverlay}><Upload size={20} />Change Image</span></span>
+                      ) : <span className={locationStyles.detailImageFallback}><Tag size={40} />Upload Image</span>}
+                    </button>
+                    <input id="catDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
                   </div>
                 </div>
               </div>
@@ -531,14 +457,14 @@ const ManageCategory = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Categories..." />}
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Category</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
@@ -547,16 +473,15 @@ const ManageCategory = () => {
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
+                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
+                  setPage(1);
                 }
               }}
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
@@ -567,7 +492,7 @@ const ManageCategory = () => {
             {showFilters && (
               <>
                 <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Filter By Type</span>
                     <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
@@ -594,11 +519,11 @@ const ManageCategory = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -608,7 +533,7 @@ const ManageCategory = () => {
             {showColManager && (
               <>
                 <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
@@ -658,19 +583,20 @@ const ManageCategory = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
-          <Table columns={dynamicColumns} data={categories} />
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {error && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
+          <Table columns={[selection.column, ...dynamicColumns]} loading={isLoading} data={categories} />
         </div>
 
         {totalPages >= 1 && (
-          <Pagination
+          <div className={listing.paginationShell}><Pagination
             currentPage={page}
             totalPages={totalPages}
-            totalItems={pagination.total || categories.length}
+            totalItems={pagination.total}
             onPageChange={setPage}
             itemName="categories"
-          />
+          /></div>
         )}
       </div>
 
@@ -687,7 +613,7 @@ const ManageCategory = () => {
             setIsModalOpen(false);
             setSelectedCategory(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries(["categories"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["categories"] })}
         />
       </Modal>
 
@@ -712,12 +638,12 @@ const ManageCategory = () => {
                 </p>
               </div>
             </div>
-            
+
             <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
               <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
                 Dependency Impact Analysis
               </h4>
-              
+
               {diagnosisData ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {Object.entries(diagnosisData)
@@ -725,7 +651,7 @@ const ManageCategory = () => {
                     .map(([key, val]) => {
                       const lowerKey = key.toLowerCase();
                       if (lowerKey.includes("count")) return null;
-                      
+
                       const renderItem = (item) => {
                         if (typeof item === 'string' || typeof item === 'number') return item;
                         if (typeof item === 'object' && item !== null) {
@@ -736,69 +662,69 @@ const ManageCategory = () => {
 
                       let hasContent = false;
                       if (Array.isArray(val)) {
-                         hasContent = val.length > 0;
+                        hasContent = val.length > 0;
                       } else if (typeof val === 'object' && val !== null) {
-                         const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
-                         hasContent = objEntries.some(([subKey, subVal]) => {
-                           if (Array.isArray(subVal)) return subVal.length > 0;
-                           return !!subVal;
-                         });
+                        const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                        hasContent = objEntries.some(([, subVal]) => {
+                          if (Array.isArray(subVal)) return subVal.length > 0;
+                          return !!subVal;
+                        });
                       }
                       if (!hasContent) return null;
 
                       return (
-                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                        {!Array.isArray(val) && typeof val !== 'object' && (
-                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                        )}
-                      </div>
-                      
-                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                           {Array.isArray(val) ? (
-                             val.length > 0 ? (
-                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                 {val.map((item, i) => (
-                                   <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                 ))}
-                               </ul>
-                             ) : (
-                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                             )
-                           ) : (
-                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                               {Object.entries(val).map(([subKey, subVal]) => {
-                                 const lk = subKey.toLowerCase();
-                                 if (lk.includes("count")) return null;
-                                 
-                                 if (Array.isArray(subVal)) {
-                                   if (subVal.length === 0) return null;
-                                   return (
-                                     <li key={subKey} style={{ marginBottom: "8px" }}>
-                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                        <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
-                                          {subVal.map((item, i) => (
-                                            <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                          ))}
-                                        </ul>
-                                     </li>
-                                   );
-                                 }
-                                 return (
-                                   <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
-                                     <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
-                                   </li>
-                                 );
-                               })}
-                             </ul>
-                           )}
+                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                            {!Array.isArray(val) && typeof val !== 'object' && (
+                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                            )}
+                          </div>
+
+                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                              {Array.isArray(val) ? (
+                                val.length > 0 ? (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {val.map((item, i) => (
+                                      <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                )
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                  {Object.entries(val).map(([subKey, subVal]) => {
+                                    const lk = subKey.toLowerCase();
+                                    if (lk.includes("count")) return null;
+
+                                    if (Array.isArray(subVal)) {
+                                      if (subVal.length === 0) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
+                                            {subVal.map((item, i) => (
+                                              <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                            ))}
+                                          </ul>
+                                        </li>
+                                      );
+                                    }
+                                    return (
+                                      <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
+                                        <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                  })}
+                      );
+                    })}
                 </div>
               ) : (
                 <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
@@ -839,7 +765,7 @@ const ManageCategory = () => {
                 onClick={async () => {
                   try {
                     await updateCategoryStatusAPI(categoryToDeactivate._id, { isActive: false, confirmed: true }, false);
-                    queryClient.invalidateQueries(["categories"]);
+                    queryClient.invalidateQueries({ queryKey: ["categories"] });
                     setDiagnosisModalOpen(false);
                   } catch (err) {
                     console.error("Deactivation failed", err);

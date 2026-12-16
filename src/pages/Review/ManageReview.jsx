@@ -1,4 +1,7 @@
-import React, { useState, useMemo, useEffect } from "react";
+import listing from "../../styles/listing.module.css";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import { collectPages, sortRows } from "../listingBatch.mjs";
+import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
@@ -16,7 +19,6 @@ import {
 } from "lucide-react";
 import { fetchAllReviews, moderateReview } from "../../services/reviewServices";
 import usersStyles from "../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Modal from "../../components/UI/Modal/Modal";
@@ -52,7 +54,7 @@ const ManageReview = () => {
   const moderateMutation = useMutation({
     mutationFn: ({ id, payload }) => moderateReview(id, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries(["reviews"]);
+      queryClient.invalidateQueries({ queryKey: ["reviews"] });
       toast.success(`Review ${modAction.toLowerCase()}ged successfully!`);
       setModModalOpen(false);
       setModReason("");
@@ -75,10 +77,11 @@ const ManageReview = () => {
   });
 
   // Debounce Search Logic
-  
+
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
+    setCurrentPage(1);
     if (quickSearch !== tempFilters.searchTerm) {
       setQuickSearch(tempFilters.searchTerm);
     }
@@ -89,6 +92,7 @@ const ManageReview = () => {
     const reset = { searchTerm: "", rating: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
+    setCurrentPage(1);
     setQuickSearch("");
     setShowFilters(false);
   };
@@ -108,9 +112,9 @@ const ManageReview = () => {
   ]);
 
   // --- Fetch Data ---
-  const { data: reviewsRes, isLoading, isError: isReviewsError, error: reviewsError } = useQuery({
-    queryKey: ["reviews", appliedFilters, sortConfig],
-    queryFn: () => fetchAllReviews({}),
+  const { data: reviewsRes, isLoading, refetch, isError: isReviewsError, error: reviewsError } = useQuery({
+    queryKey: ["reviews", "listing"],
+    queryFn: () => collectPages(fetchAllReviews, { isDeleted: false }),
   });
 
   if (isReviewsError) {
@@ -120,7 +124,7 @@ const ManageReview = () => {
   const filteredData = useMemo(() => {
     const list = Array.isArray(reviewsRes) ? reviewsRes : (reviewsRes?.data || []);
     if (!Array.isArray(list)) return [];
-    
+
     // Apply Role Filter
     let filtered = list;
     if (activeStatus === "USER") {
@@ -132,8 +136,8 @@ const ManageReview = () => {
     // Client-side search & rating filter (optional)
     if (appliedFilters.searchTerm) {
       const lowerTerm = appliedFilters.searchTerm.toLowerCase();
-      filtered = filtered.filter(r => 
-        r.review?.toLowerCase().includes(lowerTerm) || 
+      filtered = filtered.filter(r =>
+        r.review?.toLowerCase().includes(lowerTerm) ||
         r.reviewerId?.fullName?.toLowerCase().includes(lowerTerm)
       );
     }
@@ -141,18 +145,19 @@ const ManageReview = () => {
       filtered = filtered.filter(r => String(r.rating) === String(appliedFilters.rating));
     }
 
-    return filtered;
-  }, [reviewsRes, activeStatus, appliedFilters]);
+    return sortRows(filtered, sortConfig, (row, key) => key === "date" ? row.createdAt : key === "user" ? row.reviewerId?.fullName : row[key]);
+  }, [reviewsRes, activeStatus, appliedFilters, sortConfig]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (pageToShow - 1) * itemsPerPage;
     return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, currentPage]);
+  }, [filteredData, pageToShow]);
 
   // Handlers
   const handleView = (item) => {
@@ -165,9 +170,6 @@ const ManageReview = () => {
     setSelectedReview(null);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/review/export", { reviewIds: filteredData.map(extractExportId).filter(Boolean) }, "Reviews_Report");
-  };
 
   const toggleColumn = (key) => {
     setVisibleKeys((prev) =>
@@ -237,7 +239,9 @@ const ManageReview = () => {
       } else if (key === "date") {
         config.render = (row) => (
           <span style={{ fontSize: "13px", color: "#64748b" }}>
-            {new Date(row.createdAt || row.date || Date.now()).toLocaleDateString()}
+            {row.createdAt || row.date
+              ? new Date(row.createdAt || row.date).toLocaleDateString()
+              : "—"}
           </span>
         );
       } else if (key === "status") {
@@ -291,6 +295,9 @@ const ManageReview = () => {
     return cols;
   }, [visibleKeys]);
 
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]), isLoading || isReviewsError);
+  const handleExport = () => selection.runExport("/review/export", "reviewIds", "Reviews_Report");
+
   if (view === "detail" && selectedReview) {
     return (
       <div className={styles.container}>
@@ -312,15 +319,15 @@ const ManageReview = () => {
             { label: "User", key: "user", value: selectedReview.reviewerId?.fullName || "Anonymous" },
             { label: "Role", key: "role", value: selectedReview.reviewerId?.role || "N/A" },
             { label: "Rating", key: "rating", value: `${selectedReview.rating || 0} Stars` },
-            { label: "Date", key: "date", value: new Date(selectedReview.createdAt || Date.now()).toLocaleString() },
+            { label: "Date", key: "date", value: selectedReview.createdAt ? new Date(selectedReview.createdAt).toLocaleString() : "—" },
             {
               label: "Comment",
               key: "comment",
               value: selectedReview.review,
             },
           ].map((field) => (
-            <div 
-              key={field.key} 
+            <div
+              key={field.key}
               className={styles.detailRow}
               style={field.key === "comment" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
             >
@@ -328,8 +335,8 @@ const ManageReview = () => {
                 <label className={styles.fieldLabel} style={field.key === "comment" ? { marginBottom: "12px" } : {}}>{field.label}</label>
                 <div className={styles.fieldValueWrapper} style={field.key === "comment" ? { width: "100%" } : {}}>
                   {field.key === "comment" ? (
-                    <div 
-                      className={styles.fieldValue} 
+                    <div
+                      className={styles.fieldValue}
                       style={{ flex: 1, padding: '16px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', whiteSpace: 'pre-wrap' }}
                     >
                       {field.value || "No comment provided."}
@@ -349,7 +356,7 @@ const ManageReview = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Reviews..." />}
       {isReviewsError && (
         <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
@@ -358,10 +365,10 @@ const ManageReview = () => {
       )}
 
       <div className={commonStyles.header}>
-        <h2 className={commonStyles.title}>Review Management</h2>
+        <h1 className={commonStyles.title}>Review Management</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Search reviews..."
@@ -372,12 +379,13 @@ const ManageReview = () => {
                 if (e.key === "Enter") {
                   setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
                   setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
@@ -450,12 +458,12 @@ const ManageReview = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
           {/* Column Manager */}
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -469,7 +477,7 @@ const ManageReview = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -511,29 +519,30 @@ const ManageReview = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isReviewsError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-          columns={dynamicColumns}
-          data={paginatedData}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
+            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            data={isReviewsError ? [] : paginatedData}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
           />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={filteredData.length}
             onPageChange={setCurrentPage}
             itemName="reviews"
-          />
+          /></div>
         )}
       </div>
 

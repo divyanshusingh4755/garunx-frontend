@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Search, Loader2, X, Plus, Pencil, Check, Trash2 } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
@@ -201,7 +201,7 @@ const PackagePricing = ({ pkg }) => {
   }, [fullPackageData, pkg.tiers, allTiersList]);
 
   // Helper: extract existing location price for a service mapping from fullPackageData
-  const getPricingFromDoc = (serviceId, tierId, locId) => {
+  const getPricingFromDoc = useCallback((serviceId, tierId, locId) => {
     if (!fullPackageData) return null;
     
     // 1. Check in the new "services" structure
@@ -246,7 +246,7 @@ const PackagePricing = ({ pkg }) => {
     }
     
     return null;
-  };
+  }, [fullPackageData]);
 
   // Tiers and Locations are no longer auto-selected, leaving them empty means "All"
 
@@ -281,7 +281,7 @@ const PackagePricing = ({ pkg }) => {
       setPrices(initialPrices);
       setPriceTypes(initialTypes);
     }
-  }, [activeTierId, activeLocIds, allMappedServices, isPricingModalOpen, fullPackageData]);
+  }, [activeTierId, activeLocIds, allMappedServices, getPricingFromDoc, isPricingModalOpen, fullPackageData]);
 
   // --- 🧬 MUTATIONS ---
   const pricingMutation = useMutation({
@@ -537,7 +537,7 @@ const PackagePricing = ({ pkg }) => {
     });
 
     return rows;
-  }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, pkg.locations, fullPackageData, resolvedPricingMap]);
+  }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, getPricingFromDoc, pkg.locations, resolvedPricingMap]);
 
   const handleOpenSingleEdit = (tId, sId, locId, existingPricing) => {
     setSingleTierId(tId);
@@ -577,15 +577,6 @@ const PackagePricing = ({ pkg }) => {
       taxPriceMode: singleTaxPriceMode || "EXCLUSIVE"
     });
 
-    pricingMutation.mutate(payload);
-  };
-
-  const handleDeleteSinglePricing = (tId, sId, locId) => {
-    if (!window.confirm("Are you sure you want to delete this pricing?")) return;
-    
-    // Build payload to remove the specific service from the specific location for the selected tier
-    const payload = buildPayloadForCell(tId, locId, sId, null);
-    
     pricingMutation.mutate(payload);
   };
 

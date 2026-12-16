@@ -1,4 +1,6 @@
-import React, { useState, useMemo, useEffect } from "react";
+import listing from "../../styles/listing.module.css";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -14,14 +16,12 @@ import {
 } from "lucide-react";
 import {
   fetchCoupons,
-  removeCoupon,
   updateCoupon,
   toggleCouponStatus,
 } from "../../services/couponServices";
 import { fetchServices } from "../../services/serviceServices";
 import { fetchPackages } from "../../services/packageServices";
 import usersStyles from "../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -57,7 +57,7 @@ const ManageCoupon = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  
+
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -80,17 +80,22 @@ const ManageCoupon = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["coupons", appliedSearch, sortConfig, activeStatusFilter, currentPage],
-    queryFn: () =>
-      fetchCoupons({
-        search: appliedSearch || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
-        page: currentPage,
-        limit: 10
-      }),
+    queryFn: async () => {
+      const requestPage = (page) =>
+        fetchCoupons({
+          searchTerm: appliedSearch || undefined,
+          sortBy: sortConfig.key,
+          sortOrder: sortConfig.direction,
+          isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
+          page,
+          limit: 10
+        });
+      const result = await requestPage(currentPage);
+      const lastPage = Math.max(1, result?.totalPages ?? 1);
+      return currentPage > lastPage ? requestPage(lastPage) : result;
+    },
   });
 
   const { data: servicesData } = useQuery({
@@ -117,17 +122,13 @@ const ManageCoupon = () => {
     return list;
   }, [data, activeStatusFilter]);
 
-  const totalPages = data?.totalPages || 1;
-
-  const deleteMutation = useMutation({
-    mutationFn: removeCoupon,
-    onSuccess: () => queryClient.invalidateQueries(["coupons"]),
-  });
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateCoupon(selectedCoupon._id?.$oid || selectedCoupon._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["coupons"]);
+      queryClient.invalidateQueries({ queryKey: ["coupons"] });
       const newData = updatedData.data || updatedData;
       setSelectedCoupon(newData);
       setEditingField(null);
@@ -137,7 +138,7 @@ const ManageCoupon = () => {
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleCouponStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries(["coupons"]);
+      queryClient.invalidateQueries({ queryKey: ["coupons"] });
     },
   });
 
@@ -175,7 +176,7 @@ const ManageCoupon = () => {
       ...selectedCoupon,
       [key]: (key === 'discount' || key === 'usageLimit') ? Number(editValue) : editValue
     };
-    
+
     if (key === "discountType") {
       if (!secondaryEditValue || Number(secondaryEditValue) < 0) {
         return toast.error(`Please provide a valid ${editValue === 'PERCENTAGE' ? 'percentage' : 'fixed'} value`);
@@ -185,7 +186,7 @@ const ManageCoupon = () => {
       }
       payload.discount = Number(secondaryEditValue);
     }
-    
+
     if (key === 'name') {
       payload.couponCode = editValue.toUpperCase().replace(/\s+/g, '');
     }
@@ -198,7 +199,7 @@ const ManageCoupon = () => {
     if (payload.applicableOn !== "SERVICE") {
       delete payload.services;
     }
-    
+
     if (payload.applicableOn !== "PACKAGE") {
       delete payload.packages;
     }
@@ -238,9 +239,6 @@ const ManageCoupon = () => {
     });
   };
 
-  const handleExport = () => {
-    exportDataAPI("/coupon/export", { couponIds: coupons.map(extractExportId).filter(Boolean) }, "Coupons_Report");
-  };
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -276,11 +274,11 @@ const ManageCoupon = () => {
           if (label === "SERVICE") label = "Service";
           else if (label === "PACKAGE") label = "Package";
           else if (label === "ALL") label = "All";
-          
+
           return (
-            <span style={{ 
-              padding: "4px 8px", 
-              borderRadius: "4px", 
+            <span style={{
+              padding: "4px 8px",
+              borderRadius: "4px",
               fontSize: "12px",
               fontWeight: "600",
               background: label === "Service" ? "#e0f2fe" : label === "Package" ? "#fef3c7" : "#f3f4f6",
@@ -342,6 +340,9 @@ const ManageCoupon = () => {
 
     return cols;
   }, [visibleKeys, statusMutation]);
+
+  const selection = useListingSelection(coupons, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isError);
+  const handleExport = () => selection.runExport("/coupon/export", "couponIds", "Coupons_Report");
 
   if (view === "detail" && selectedCoupon) {
     return (
@@ -436,9 +437,9 @@ const ManageCoupon = () => {
                   </div>
                 </div>
               ))}
-              
+
               {/* Special Fields (Lists & Readonly) */}
-              
+
               <div className={locationStyles.detailRow}>
                 <div className={locationStyles.inlineRowWrapper}>
                   <label className={locationStyles.fieldLabel}>Applicable On</label>
@@ -476,20 +477,20 @@ const ManageCoupon = () => {
                         {editValue === "SERVICE" && (
                           <div style={{ maxHeight: "150px", overflowY: "auto", border: "1px solid #e0e5f2", borderRadius: "12px", padding: "10px", background: "#fdfdfd", display: "flex", flexDirection: "column", gap: "8px" }}>
                             {servicesList.map(s => {
-                                const id = s._id || s.id;
-                                return (
-                                  <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
-                                    <input 
-                                      type="checkbox" 
-                                      checked={tempSelections.includes(id)}
-                                      onChange={() => {
-                                        setTempSelections(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
-                                      }}
-                                      style={{ width: "16px", height: "16px", margin: 0 }}
-                                    />
-                                    {s.name || s.title}
-                                  </label>
-                                );
+                              const id = s._id || s.id;
+                              return (
+                                <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={tempSelections.includes(id)}
+                                    onChange={() => {
+                                      setTempSelections(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
+                                    }}
+                                    style={{ width: "16px", height: "16px", margin: 0 }}
+                                  />
+                                  {s.name || s.title}
+                                </label>
+                              );
                             })}
                           </div>
                         )}
@@ -497,20 +498,20 @@ const ManageCoupon = () => {
                         {editValue === "PACKAGE" && (
                           <div style={{ maxHeight: "150px", overflowY: "auto", border: "1px solid #e0e5f2", borderRadius: "12px", padding: "10px", background: "#fdfdfd", display: "flex", flexDirection: "column", gap: "8px" }}>
                             {packagesList.map(p => {
-                                const id = p._id || p.id;
-                                return (
-                                  <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
-                                    <input 
-                                      type="checkbox" 
-                                      checked={tempSelections.includes(id)}
-                                      onChange={() => {
-                                        setTempSelections(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
-                                      }}
-                                      style={{ width: "16px", height: "16px", margin: 0 }}
-                                    />
-                                    {p.name || p.title}
-                                  </label>
-                                );
+                              const id = p._id || p.id;
+                              return (
+                                <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={tempSelections.includes(id)}
+                                    onChange={() => {
+                                      setTempSelections(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
+                                    }}
+                                    style={{ width: "16px", height: "16px", margin: 0 }}
+                                  />
+                                  {p.name || p.title}
+                                </label>
+                              );
                             })}
                           </div>
                         )}
@@ -524,11 +525,11 @@ const ManageCoupon = () => {
                           onClick={() => {
                             setEditingField("applicableOn");
                             setEditValue(selectedCoupon.applicableOn);
-                            
+
                             // Initialize selections if they already have some mapped
                             setTempSelections(
                               selectedCoupon.applicableOn === "SERVICE" ? (selectedCoupon.services || []).map(v => typeof v === 'object' ? (v._id || v.id || v) : v) :
-                              selectedCoupon.applicableOn === "PACKAGE" ? (selectedCoupon.packages || []).map(v => typeof v === 'object' ? (v._id || v.id || v) : v) : []
+                                selectedCoupon.applicableOn === "PACKAGE" ? (selectedCoupon.packages || []).map(v => typeof v === 'object' ? (v._id || v.id || v) : v) : []
                             );
                           }}
                         />
@@ -537,7 +538,7 @@ const ManageCoupon = () => {
                   </div>
                 </div>
               </div>
-              
+
               {/* Array field conditionally shown and editable */}
               {(selectedCoupon.applicableOn === "SERVICE" || selectedCoupon.applicableOn === "PACKAGE") && (
                 <div className={locationStyles.detailRow}>
@@ -549,11 +550,11 @@ const ManageCoupon = () => {
                       {editingField === (selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages") ? (
                         <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}>
                           <div style={{
-                            maxHeight: "150px", 
-                            overflowY: "auto", 
-                            border: "1px solid #e0e5f2", 
-                            borderRadius: "12px", 
-                            padding: "10px", 
+                            maxHeight: "150px",
+                            overflowY: "auto",
+                            border: "1px solid #e0e5f2",
+                            borderRadius: "12px",
+                            padding: "10px",
                             background: "#fdfdfd",
                             display: "flex",
                             flexDirection: "column",
@@ -565,8 +566,8 @@ const ManageCoupon = () => {
                                 const id = s._id || s.id;
                                 return (
                                   <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
-                                    <input 
-                                      type="checkbox" 
+                                    <input
+                                      type="checkbox"
                                       checked={Array.isArray(editValue) && editValue.includes(id)}
                                       onChange={() => handleCheckboxToggle(id)}
                                       style={{ width: "16px", height: "16px", margin: 0 }}
@@ -580,8 +581,8 @@ const ManageCoupon = () => {
                                 const id = p._id || p.id;
                                 return (
                                   <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
-                                    <input 
-                                      type="checkbox" 
+                                    <input
+                                      type="checkbox"
                                       checked={Array.isArray(editValue) && editValue.includes(id)}
                                       onChange={() => handleCheckboxToggle(id)}
                                       style={{ width: "16px", height: "16px", margin: 0 }}
@@ -593,13 +594,13 @@ const ManageCoupon = () => {
                             )}
                           </div>
                           <div style={{ display: "flex", gap: "10px" }}>
-                            <button 
+                            <button
                               onClick={() => handleInlineUpdate(selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages")}
                               style={{ padding: "6px 12px", background: "#0F88CA", color: "white", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "13px" }}
                             >
                               Save Changes
                             </button>
-                            <button 
+                            <button
                               onClick={() => setEditingField(null)}
                               style={{ padding: "6px 12px", background: "white", color: "#ee5d50", border: "1px solid #ee5d50", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}
                             >
@@ -613,9 +614,9 @@ const ManageCoupon = () => {
                             {(() => {
                               const arr = selectedCoupon.applicableOn === "SERVICE" ? (selectedCoupon.services || []) : (selectedCoupon.packages || []);
                               const list = selectedCoupon.applicableOn === "SERVICE" ? servicesList : packagesList;
-                              
+
                               if (arr.length === 0) return <span className={locationStyles.fieldValue}>No items selected</span>;
-                              
+
                               return arr.map(v => {
                                 const actualId = typeof v === 'object' ? (v._id || v.id || v) : v;
                                 const item = list.find(x => (x._id || x.id) === actualId);
@@ -706,11 +707,11 @@ const ManageCoupon = () => {
 
 
 
-              
+
             </div>
           </div>
         </div>
-        
+
         <Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
@@ -720,7 +721,7 @@ const ManageCoupon = () => {
             editData={selectedCoupon}
             onClose={() => setIsModalOpen(false)}
             onSuccess={() => {
-              queryClient.invalidateQueries(["coupons"]);
+              queryClient.invalidateQueries({ queryKey: ["coupons"] });
               setView("list");
             }}
           />
@@ -730,14 +731,14 @@ const ManageCoupon = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Coupons..." />}
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Coupons & Offers</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
@@ -746,19 +747,18 @@ const ManageCoupon = () => {
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setAppliedSearch(quickSearch.trim());
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -772,7 +772,7 @@ const ManageCoupon = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -831,29 +831,31 @@ const ManageCoupon = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            columns={dynamicColumns}
-            data={coupons}
+            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            data={isError ? [] : coupons}
             sortConfig={sortConfig}
-            onSort={(key) =>
+            onSort={(key) => {
+              setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
                 direction:
                   prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
+              }));
+            }}
           />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={data?.total || coupons.length}
             onPageChange={setCurrentPage}
             itemName="coupons"
-          />
+          /></div>
         )}
       </div>
 
@@ -871,7 +873,7 @@ const ManageCoupon = () => {
             setIsModalOpen(false);
             setSelectedCoupon(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries(["coupons"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["coupons"] })}
         />
       </Modal>
     </div>

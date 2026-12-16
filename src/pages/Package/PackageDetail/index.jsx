@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, CheckCircle, AlertCircle, Stethoscope } from "lucide-react";
 import {
   fetchPackageDetail,
@@ -66,7 +66,7 @@ const PackageDetail = () => {
     return (
       <div className={styles.container}>
         <button
-          onClick={() => navigate("/manage-package")}
+          onClick={() => navigate("/packages")}
           className={styles.backBtn}
         >
           <ArrowLeft size={18} /> Back to List
@@ -84,21 +84,15 @@ const PackageDetail = () => {
   return (
     <div className={styles.container}>
       <div className={styles.tableCard}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-start",
-            marginBottom: "4px",
-          }}
-        >
-          <div>
-            <h2 className={styles.tableTitle}>Package Detail</h2>
-          </div>
+        <div className={styles.pageHeader}>
+          <button type="button" className={styles.backBtn} onClick={() => navigate("/packages")}>
+            <ArrowLeft size={18} /> Back to List
+          </button>
+          <h2 className={styles.tableTitle}>Package Detail</h2>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', marginBottom: '20px' }}>
-          <div className={styles.tabNav} style={{ borderBottom: 'none', marginBottom: 0 }}>
+        <div className={styles.tabsHeader}>
+          <div className={styles.tabNav}>
             {["Package Details", "Location", "Tier", "Services", "Pricing", "Related Pricing"].map(
               (tab) => (
                 <span
@@ -138,13 +132,13 @@ const PackageDetail = () => {
                   const issues = diag.issues || [];
                   // The backend might return an issue saying the package itself is inactive. We ignore that to check real issues.
                   const actualIssues = issues.filter(i => !i.message.toLowerCase().includes("is inactive"));
-                  
+
                   if (actualIssues.length === 0) {
                     try {
                       await updatePackageStatus(id, true);
                       queryClient.invalidateQueries(["packageDetail", id]);
                       toast.success(`Package has been AUTO-ACTIVATED successfully!`);
-                    } catch (e) {
+                    } catch {
                       toast.error("Auto-activation failed.");
                     }
                   } else {
@@ -152,7 +146,7 @@ const PackageDetail = () => {
                     toast.error(`Package is INACTIVE — ${issueMessages}`, { duration: 6000 });
                   }
                 }
-              } catch (e) {
+              } catch {
                 toast.error("Failed to fetch diagnostics");
               } finally {
                 setIsDiagnosticsLoading(false);

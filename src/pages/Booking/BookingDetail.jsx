@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "../../api/axiosInstance";
 import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
-import { fetchFamilyTree } from "../../services/userServices";
+import FamilyTreeDetail from "../FamilyTree/Trees/FamilyTreeDetail";
 import { Edit, Check, ChevronDown, ChevronUp } from "lucide-react";
 import styles from "./bookingDetail.module.css";
 import Loader from "../../components/UI/Loader/Loader";
@@ -36,12 +36,12 @@ const BookingDetail = () => {
     try {
       const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_BOOKING_BY_ID(bookingId));
       return response.data?.data || response.data;
-    } catch (error) {
-       const response = await axiosInstance.get(`${BOOKING_ENDPOINTS.GET_ALL_BOOKINGS}?limit=1000`);
-       const bookings = response.data?.data || response.data || [];
-       const found = bookings.find((b) => b._id === bookingId);
-       if (!found) throw new Error("Booking not found");
-       return found;
+    } catch {
+      const response = await axiosInstance.get(`${BOOKING_ENDPOINTS.GET_ALL_BOOKINGS}?limit=1000`);
+      const bookings = response.data?.data || response.data || [];
+      const found = bookings.find((b) => b._id === bookingId);
+      if (!found) throw new Error("Booking not found");
+      return found;
     }
   };
 
@@ -67,53 +67,29 @@ const BookingDetail = () => {
     enabled: !!id,
   });
 
-  // API response does not include userId directly - extract from assignment fields
-  const userId = 
-    booking?.assignment?.assignedBy ||
-    booking?.assignment?.requests?.[0]?.requestedBy ||
-    booking?.customerDetails?.userId ||
-    null;
-
-  const { data: familyTreeResponse, isLoading: isFamilyLoading } = useQuery({
-    queryKey: ["familyTree", userId],
-    queryFn: () => fetchFamilyTree(userId),
-    enabled: !!userId,
-  });
-
-  // API returns: { success, message, familyTree: { nodes, edges, rootMembers, totalMembers } }
-  const familyTreeData = familyTreeResponse?.familyTree || familyTreeResponse?.data?.familyTree || null;
-  const familyNodes = familyTreeData?.nodes || [];
-
-  const getFamilyFields = () => {
-    const fields = [];
-    if (familyTreeData?.nodes && familyTreeData.nodes.length > 0) {
-      familyTreeData.nodes.forEach(node => {
-        const { relation, fullName, gender, lifeStatus, dob, nativeVillage, caste, gotra, tehsil } = node.data;
-        const relLabel = relation ? relation.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase()) : "Relation";
-        
-        if (fullName) fields.push({ label: relLabel, value: fullName });
-        if (gender) fields.push({ label: `${relLabel} Gender`, value: gender });
-        if (lifeStatus) fields.push({ label: `${relLabel} Status`, value: lifeStatus });
-        if (dob) fields.push({ label: `${relLabel} DOB`, value: new Date(dob).toLocaleDateString() });
-        if (nativeVillage) fields.push({ label: `${relLabel} Village`, value: nativeVillage });
-        if (tehsil) fields.push({ label: `${relLabel} Tehsil`, value: tehsil });
-        if (caste) fields.push({ label: `${relLabel} Caste`, value: caste });
-        if (gotra) fields.push({ label: `${relLabel} Gotra`, value: gotra });
-      });
-    } else {
-      fields.push({ label: "Father", value: "N/A" });
-      fields.push({ label: "Grand Father", value: "N/A" });
-      fields.push({ label: "Great Grand Father", value: "N/A" });
-      fields.push({ label: "Gotra", value: booking?.customerDetails?.gotra || "N/A" });
-      fields.push({ label: "Caste", value: booking?.customerDetails?.caste || "N/A" });
-    }
-    return fields;
+  // The detail API omits the owner ID; the exact-reference list API retains it.
+  const asId = (value) => {
+    const candidate = typeof value === "string" ? value : value?._id;
+    return typeof candidate === "string" && /^[a-f0-9]{24}$/i.test(candidate) ? candidate : null;
   };
-
-  const familyFields = getFamilyFields();
-  const midPoint = Math.ceil(familyFields.length / 2);
-  const col1Fields = familyFields.slice(0, midPoint);
-  const col2Fields = familyFields.slice(midPoint);
+  const { data: ownerBooking, isLoading: isOwnerLoading, isError: isOwnerError, refetch: refetchOwner } = useQuery({
+    queryKey: ["bookingFamilyOwner", id, booking?.bookingReference],
+    enabled: Boolean(booking?.bookingReference && !asId(booking?.bookingFor === "OTHER" ? booking?.beneficiaryUserId : booking?.userId)),
+    queryFn: async () => {
+      const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_ALL_BOOKINGS, {
+        params: { bookingReference: booking.bookingReference, limit: 10, page: 1 },
+      });
+      const rows = response.data?.data;
+      const match = Array.isArray(rows) && rows.find((row) => String(row._id || row.bookingId) === String(id));
+      if (!match) throw new Error("Booking owner could not be verified");
+      return match;
+    },
+    retry: false,
+  });
+  const bookingFor = booking?.bookingFor || ownerBooking?.bookingFor;
+  const userId = bookingFor === "OTHER"
+    ? asId(booking?.beneficiaryUserId) || asId(ownerBooking?.beneficiaryUserId)
+    : asId(booking?.userId) || asId(ownerBooking?.userId);
 
   if (isLoading) return <Loader fullPage text="Loading Booking Details..." />;
   if (error) return <div className={styles.errorState}>Failed to load booking details</div>;
@@ -124,7 +100,7 @@ const BookingDetail = () => {
     <div className={styles.infoRow}>
       <div className={styles.infoLabel}>{label}</div>
       <div className={styles.infoValue}>
-        {isLink ? <span className={styles.infoLink}>{value || "-"}</span> : value || "-"}
+        {isLink ? <span className={styles.infoLink}>{value ?? "-"}</span> : value ?? "-"}
       </div>
     </div>
   );
@@ -142,11 +118,11 @@ const BookingDetail = () => {
   ];
 
   const completedMilestoneCodes = booking?.execution?.milestones?.map(m => m.code) || [];
-  
+
   // Find the first milestone that is NOT completed
   let firstUncompletedIndex = MILESTONE_DEFINITIONS.length; // Default to all completed
   if (booking?.status !== "COMPLETED") {
-    firstUncompletedIndex = MILESTONE_DEFINITIONS.findIndex(def => 
+    firstUncompletedIndex = MILESTONE_DEFINITIONS.findIndex(def =>
       def.code !== "CREATED" && !completedMilestoneCodes.includes(def.code)
     );
     if (firstUncompletedIndex === -1) firstUncompletedIndex = MILESTONE_DEFINITIONS.length;
@@ -154,10 +130,10 @@ const BookingDetail = () => {
 
   return (
     <div className={styles.container}>
-      
+
       {/* Top Header Card - Milestone Progress */}
       <div className={styles.headerCard}>
-        <div className={styles.headerTop}>
+        {/* <div className={styles.headerTop}>
           <div className={styles.bookingIdBadge}>
             <div style={{ backgroundColor: "#015F9D", padding: "4px", borderRadius: "4px", display: "flex" }}>
               <Check size={16} color="white" />
@@ -172,7 +148,7 @@ const BookingDetail = () => {
               Mark Complete
             </button>
           </div>
-        </div>
+        </div> */}
 
         <div className={styles.progressWrapper}>
           <div style={{ flex: 1, overflowX: 'auto', paddingBottom: '10px' }}>
@@ -224,7 +200,7 @@ const BookingDetail = () => {
       {/* Tab Content */}
       {activeTab === "Details" && (
         <div className={styles.tabContent}>
-          
+
           {/* Information Accordion */}
           <Accordion title="Information">
             <div className={styles.grid2Col}>
@@ -282,7 +258,7 @@ const BookingDetail = () => {
           {/* Execution & Tracking Updates Accordion */}
           {executionData && (
             <Accordion title="Booking Tracking Updates">
-              <div style={{ padding: '10px 0' }}>
+              <div className={styles.sectionBody}>
                 {executionData.updates && executionData.updates.length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     {executionData.updates.map((update, idx) => (
@@ -311,8 +287,8 @@ const BookingDetail = () => {
           {/* Execution & Completion Status Accordion */}
           {booking.execution && (
             <Accordion title="Execution & Completion Status">
-              <div style={{ padding: '10px 0' }}>
-                <div className={styles.grid2Col} style={{ marginBottom: '24px' }}>
+              <div className={styles.sectionBody}>
+                <div className={styles.grid2Col} style={{ marginBottom: '16px' }}>
                   {renderRow("Stage", booking.execution.stage)}
                   {renderRow("Progress", `${booking.execution.progressPercentage || 0}%`)}
                   {renderRow("Started At", booking.execution.startedAt ? new Date(booking.execution.startedAt).toLocaleString() : "-")}
@@ -321,7 +297,7 @@ const BookingDetail = () => {
                   {renderRow("OTP Verified At", booking.execution.otpVerification?.verifiedAt ? new Date(booking.execution.otpVerification.verifiedAt).toLocaleString() : "-")}
                   {renderRow("Completion Notes", booking.execution.completion?.notes || "-")}
                 </div>
-                
+
                 {/* Service-wise Status */}
                 {(() => {
                   const serviceExecutions = booking?.execution?.serviceExecutions || [];
@@ -384,7 +360,7 @@ const BookingDetail = () => {
                     </div>
                   ))}
                   {(!booking.execution.milestones || booking.execution.milestones.length === 0) && (
-                    <span style={{fontSize: '13px', color: '#64748b'}}>No milestones recorded.</span>
+                    <span style={{ fontSize: '13px', color: '#64748b' }}>No milestones recorded.</span>
                   )}
                 </div>
               </div>
@@ -409,24 +385,11 @@ const BookingDetail = () => {
               </div>
 
               {allImages.length === 0 ? (
-                <div style={{
-                  padding: "48px 24px",
-                  textAlign: "center",
-                  color: "#94a3b8",
-                  fontSize: "14px",
-                  background: "#f8fafc",
-                  borderRadius: "8px",
-                  border: "1px dashed #e2e8f0"
-                }}>
+                <div className={styles.emptyState}>
                   No media uploaded yet for this booking.
                 </div>
               ) : (
-                <div style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-                  gap: "16px",
-                  padding: "16px 0"
-                }}>
+                <div className={styles.mediaGrid}>
                   {allImages.map((imgUrl, index) => (
                     <div
                       key={index}
@@ -469,18 +432,18 @@ const BookingDetail = () => {
       {activeTab === "Related Records" && (
         <div className={styles.tabContent}>
           <div className={styles.quickLinksSection}>
-             <div className={styles.quickLinksTitle}>Related List Quick Links <span style={{color: '#94A3B8', fontSize: '12px'}}>ⓘ</span></div>
-             <div className={styles.quickLinksGrid}>
-                <span className={styles.quickLinkItem}>Customers (5)</span>
-                <span className={styles.quickLinkItem}>Employee (5)</span>
-                <span className={styles.quickLinkItem}>Packages (5)</span>
-                <span className={styles.quickLinkItem}>Booking Payments (0)</span>
-                <span className={styles.quickLinkItem}>Media Attachments (5)</span>
-                <span className={styles.quickLinkItem}>Media Gallery (5)</span>
-                <span className={styles.quickLinkItem}>Package Items (1)</span>
-             </div>
+            <div className={styles.quickLinksTitle}>Related List Quick Links <span style={{ color: '#94A3B8', fontSize: '12px' }}>ⓘ</span></div>
+            <div className={styles.quickLinksGrid}>
+              <span className={styles.quickLinkItem}>Customers (5)</span>
+              <span className={styles.quickLinkItem}>Employee (5)</span>
+              <span className={styles.quickLinkItem}>Packages (5)</span>
+              <span className={styles.quickLinkItem}>Booking Payments (0)</span>
+              <span className={styles.quickLinkItem}>Media Attachments (5)</span>
+              <span className={styles.quickLinkItem}>Media Gallery (5)</span>
+              <span className={styles.quickLinkItem}>Package Items (1)</span>
+            </div>
           </div>
-          
+
           <div className={styles.relatedTableSection}>
             <div className={styles.relatedTableHeader}>
               <div className={styles.relatedTableTitle}>Customers (5)</div>
@@ -495,7 +458,7 @@ const BookingDetail = () => {
                 </tr>
               </thead>
               <tbody>
-                {[1,2,3,4].map(i => (
+                {[1, 2, 3, 4].map(i => (
                   <tr key={i}>
                     <td><a href="#" className={styles.infoLink}>C-00{i}</a></td>
                     <td>Mushad</td>
@@ -522,7 +485,7 @@ const BookingDetail = () => {
                 </tr>
               </thead>
               <tbody>
-                {[1,2,3,4].map(i => (
+                {[1, 2, 3, 4].map(i => (
                   <tr key={i}>
                     <td><a href="#" className={styles.infoLink}>ED-00{i}</a></td>
                     <td>Mushad</td>
@@ -534,128 +497,30 @@ const BookingDetail = () => {
             </table>
             <a href="#" className={styles.viewAllLink}>View All</a>
           </div>
-          
+
         </div>
       )}
 
       {activeTab === "Family Tree" && (
         <div className={styles.tabContent}>
-          <div className={styles.accordion}>
-            <div className={styles.accordionHeader} style={{ cursor: 'default' }}>
-              <h3 className={styles.accordionTitle}>
-                Family Tree Information
-                {familyTreeData?.totalMembers !== undefined && (
-                  <span style={{ fontSize: '13px', fontWeight: 400, color: '#64748b', marginLeft: '8px' }}>
-                    ({familyTreeData.totalMembers} member{familyTreeData.totalMembers !== 1 ? 's' : ''})
-                  </span>
-                )}
-              </h3>
+          {isOwnerLoading ? (
+            <Loader text="Loading booking customer..." />
+          ) : isOwnerError ? (
+            <div className={styles.emptyState} role="alert">
+              Unable to verify the booking customer. <button type="button" onClick={() => refetchOwner()}>Retry</button>
             </div>
-            <div className={styles.accordionContent}>
-              {!userId ? (
-                <div style={{ color: '#64748B', textAlign: 'center', padding: '20px' }}>
-                  No User ID associated with this booking.
-                </div>
-              ) : isFamilyLoading ? (
-                <div style={{ color: '#64748B', textAlign: 'center', padding: '20px' }}>
-                  Loading family tree...
-                </div>
-              ) : familyNodes.length === 0 ? (
-                <div style={{ color: '#64748B', textAlign: 'center', padding: '20px' }}>
-                  No family members found for this user.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-                  {familyNodes.map((node, idx) => {
-                    const d = node.data || {};
-                    const relation = d.relation ? d.relation.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Member';
-                    // Clean name - remove trailing number suffixes (e.g. test data like "Member 1787742731595")
-                    const cleanName = (d.fullName || 'Unknown').replace(/\s+\d{8,}$/, '').trim();
-                    return (
-                      <div key={node.id || idx} style={{
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
-                        borderRadius: '12px',
-                        padding: '16px',
-                        minWidth: '200px',
-                        flex: '1',
-                        maxWidth: '280px',
-                      }}>
-                        {/* Avatar */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                          {d.profileImage ? (
-                            <img src={d.profileImage} alt={cleanName} style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
-                          ) : (
-                            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', color: '#94a3b8' }}>
-                              {cleanName?.charAt(0) || '?'}
-                            </div>
-                          )}
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '14px', color: '#1e293b' }}>{cleanName}</div>
-                            <div style={{ fontSize: '11px', color: '#0F88CA', fontWeight: 500 }}>{relation}</div>
-                          </div>
-                        </div>
-                        {/* Details */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {d.gender && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                              <span style={{ color: '#64748b' }}>Gender</span>
-                              <span style={{ color: '#334155', fontWeight: 500 }}>{d.gender}</span>
-                            </div>
-                          )}
-                          {d.lifeStatus && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                              <span style={{ color: '#64748b' }}>Status</span>
-                              <span style={{
-                                color: d.lifeStatus === 'ALIVE' ? '#16a34a' : '#dc2626',
-                                fontWeight: 500
-                              }}>{d.lifeStatus}</span>
-                            </div>
-                          )}
-                          {d.dob && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                              <span style={{ color: '#64748b' }}>DOB</span>
-                              <span style={{ color: '#334155', fontWeight: 500 }}>{new Date(d.dob).toLocaleDateString()}</span>
-                            </div>
-                          )}
-                          {d.gotra && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                              <span style={{ color: '#64748b' }}>Gotra</span>
-                              <span style={{ color: '#334155', fontWeight: 500 }}>{d.gotra}</span>
-                            </div>
-                          )}
-                          {d.caste && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                              <span style={{ color: '#64748b' }}>Caste</span>
-                              <span style={{ color: '#334155', fontWeight: 500 }}>{d.caste}</span>
-                            </div>
-                          )}
-                          {d.nativeVillage && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                              <span style={{ color: '#64748b' }}>Village</span>
-                              <span style={{ color: '#334155', fontWeight: 500 }}>{d.nativeVillage}</span>
-                            </div>
-                          )}
-                          {d.notes && (
-                            <div style={{ marginTop: '6px', fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>
-                              {d.notes}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+          ) : userId ? (
+            <FamilyTreeDetail key={userId} ownerId={userId} embedded />
+          ) : (
+            <div className={styles.emptyState}>No verified customer account is linked to this booking.</div>
+          )}
         </div>
       )}
 
       {activeTab !== "Details" && activeTab !== "Media & Gallery" && activeTab !== "Family Tree" && activeTab !== "Related Records" && (
         <div className={styles.accordion}>
-          <div className={styles.accordionContent} style={{ textAlign: "center", color: "#64748B", padding: "40px" }}>
-            This section is currently under development.
+          <div className={styles.accordionContent} >
+            <div className={styles.emptyState}>Payment Distribution is currently under development.</div>
           </div>
         </div>
       )}

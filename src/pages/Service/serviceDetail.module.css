@@ -416,3 +416,46 @@
   background-color: #fee2e2;
   color: #ef4444;
 }
+/* Service detail: align with the approved Location detail spacing. */
+.container { box-sizing: border-box; padding: 16px 20px 24px; min-height: 0; min-width: 0; font-size: 14px; container-type: inline-size; }
+.tableTitle { margin: 0 0 8px; line-height: 32px; color: #1b2559; overflow-wrap: anywhere; }
+.tabNav { gap: 8px 24px; margin: 0 0 16px; }
+.tabNav span { padding: 10px 0; line-height: 20px; }
+.contentBody { min-width: 0; }
+.detailsMainGrid { border: 1px solid #e0e5f2; border-radius: 15px; padding: 8px 20px 20px; gap: 0; min-width: 0; }
+.topInfoRow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.detailsMainGrid .detailRow { min-width: 0; margin: 0; padding: 12px 0; border-bottom: 1px solid #e0e5f2; }
+.fieldLabel { font-size: 14px; font-weight: 500; color: #707eae; line-height: 20px; margin-bottom: 6px; }
+.descriptionValue { font-size: 14px; font-weight: 400; line-height: 20px; color: #1b2559; min-width: 0; overflow-wrap: anywhere; }
+.descriptionValue p + p { margin-top: 8px; }
+.descriptionValue ul, .descriptionValue ol { padding-left: 20px; }
+.descriptionValue img, .descriptionValue video { max-width: 100%; height: auto; }
+.descriptionValue table { display: block; max-width: 100%; overflow-x: auto; }
+.valueWithIcon { min-width: 0; align-items: flex-start; gap: 8px; }
+.detailsMainGrid .valueWithIcon { min-height: 28px; }
+.detailsMainGrid .valueWithIcon > svg, .editBtnGhost { flex-shrink: 0; }
+.detailsMainGrid .valueWithIcon > div { min-width: 0 !important; }
+.editBtnGhost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; padding: 6px; color: #1089cb; border-radius: 6px; }
+.priceInput { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 14px; line-height: 20px; }
+.detailsMainGrid .valueWithIcon > .priceInput { flex: 1; width: auto; }
+.mediaGallerySection { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; padding-top: 16px; align-items: start; }
+.mediaItem { min-width: 0; }
+.mediaFrame { width: 100%; height: 200px; border-radius: 12px; max-width: 100%; box-sizing: border-box; }
+.mediaFrame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.subSectionHeader { gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.subSectionTitle { margin: 0; font-size: 16px; line-height: 24px; }
+.addNewBtn { padding: 8px 14px; border-radius: 8px; font-weight: 500; line-height: 20px; }
+.tableWrapper { box-sizing: border-box; min-width: 0; overflow-x: auto; border: 1px solid #e0e5f2; border-radius: 15px; padding: 16px; }
+.pricingTable { border-spacing: 0 8px; }
+.pricingTable th, .pricingTable td { padding: 10px 12px; font-size: 14px; }
+.noDataState { padding: 32px 16px; }
+.modalFooter { flex-wrap: wrap; margin-top: 16px; padding-top: 12px; }
+.componentList, .componentFormCard { min-width: 0; }
+@container (max-width: 700px) {
+  .topInfoRow, .mediaGallerySection { grid-template-columns: minmax(0, 1fr); }
+  .mediaGallerySection { gap: 16px; }
+  .detailsMainGrid { padding: 8px 12px 16px; }
+  .tabNav { gap: 4px 16px; }
+  .tableWrapper { padding: 12px; }
+}
+@media (max-width: 600px) { .container { padding: 12px; } }

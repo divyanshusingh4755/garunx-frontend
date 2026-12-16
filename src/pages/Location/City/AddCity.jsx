@@ -1,4 +1,7 @@
-import React, { useState, useMemo, useEffect } from "react";
+import detailStyles from "../cityStateDetail.module.css";
+import listing from "../../../styles/listing.module.css";
+import axiosInstance from "../../../api/axiosInstance";
+import React, { useState, useMemo, useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -19,7 +22,6 @@ import {
   Upload,
 } from "lucide-react";
 import {
-  fetchAllCities,
   fetchAllStates,
   updateCity,
   toggleCityStatus,
@@ -27,7 +29,7 @@ import {
   uploadLocationImage,
 } from "../../../services/locationServices";
 import usersStyles from "../../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../../utils/exportUtils";
+import useListingSelection from "../../../components/UI/Table/useListingSelection";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -42,7 +44,7 @@ const MASTER_COLUMN_CONFIGS = {
   image: { header: "IMG", key: "image", width: "80px", minWidth: "80px" },
   city: { header: "City Name", key: "city", sortable: true },
   _id: { header: "ID", key: "_id" },
-  state: { header: "State", key: "state", sortable: true },
+  state: { header: "State", key: "state", sortable: false },
   description: { header: "Description", key: "description" },
   status: { header: "Status", key: "status" },
 };
@@ -74,10 +76,11 @@ const AddCity = () => {
   });
 
   // Debounce Search Logic
-  
+
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
+    setCurrentPage(1);
     if (quickSearch !== tempFilters.searchTerm) {
       setQuickSearch(tempFilters.searchTerm);
     }
@@ -88,6 +91,7 @@ const AddCity = () => {
     const reset = { searchTerm: "", city: "", state: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
+    setCurrentPage(1);
     setQuickSearch("");
     setShowFilters(false);
   };
@@ -118,33 +122,39 @@ const AddCity = () => {
 
   // --- Fetch Data ---
   // NOTE: Backend uses 'isActive' not 'status', sortBy must use backend field names
-  const { data: cities, isLoading, isError: isCitiesError } = useQuery({
-    queryKey: ["cities", appliedFilters, sortConfig, activeStatus],
-    queryFn: () =>
-      fetchAllCities({
-        // Map city filter to search param if provided
-        searchTerm: appliedFilters.city || appliedFilters.searchTerm || undefined,
-        state: appliedFilters.state || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        // Backend uses 'isActive' param, not 'status'
-        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-      }),
+  const { data: cities, isLoading, isError: isCitiesError, refetch } = useQuery({
+    queryKey: ["cities", appliedFilters, sortConfig, activeStatus, currentPage],
+    queryFn: async () => {
+      const fetchPage = (page) => axiosInstance.get("/city/admin", {
+        params: {
+          searchTerm: appliedFilters.searchTerm || undefined,
+          cityFilter: appliedFilters.city || undefined,
+          stateIdFilter: appliedFilters.state || undefined,
+          sortBy: sortConfig.key === "city" ? "name" : sortConfig.key,
+          sortOrder: sortConfig.direction,
+          isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+          page, limit: itemsPerPage,
+        }
+      }).then(({ data }) => ({ ...data, data: data.data.map(row => ({ ...row, id: row._id, city: row.name, state: row.stateId?.name, stateIdVal: row.stateId?._id })) }));
+      const response = await fetchPage(currentPage);
+      const pageCount = Math.max(1, response?.totalPages ?? 1);
+      return currentPage > pageCount ? fetchPage(pageCount) : response;
+    },
   });
 
   // Fetch states for filter dropdown
   const { data: statesList = [] } = useQuery({
     queryKey: ["allStates"],
-    queryFn: fetchAllStates,
+    queryFn: () => fetchAllStates({ limit: 100 }),
   });
 
   const updateMutation = useMutation({
     mutationFn: (payload) =>
       updateCity(selectedCity._id?.$oid || selectedCity._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["cities"]);
+      queryClient.invalidateQueries({ queryKey: ["cities"] });
       const newData = updatedData.data || updatedData;
-      
+
       // Normalize to match UI expectations
       const normalizedData = {
         ...newData,
@@ -181,19 +191,48 @@ const AddCity = () => {
     return list;
   }, [cities, activeStatus]);
 
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+  const totalPages = Math.max(1, cities?.totalPages ?? 1);
+  const pageToShow = Math.min(currentPage, totalPages);
 
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, currentPage]);
+  const paginatedData = filteredData;
 
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleCityStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries(["cities"]);
+      queryClient.invalidateQueries({ queryKey: ["cities"] });
     },
   });
+
+  const { mutate: mutateStatus } = statusMutation;
+
+  const handleToggleStatus = useCallback(async (row) => {
+    const cityId = row._id?.$oid || row._id;
+    const isActive = row.status !== false && row.isActive !== false;
+
+    if (!isActive) {
+      if (window.confirm("Are you sure you want to activate this city?")) {
+        mutateStatus({ id: cityId, currentStatus: false });
+      }
+      return;
+    }
+
+    setCityToDeactivate(row);
+    setDiagnosisData(null);
+    setIsCheckingDiagnosis(true);
+    try {
+      const response = await updateCityStatusAPI(
+        cityId,
+        { status: false, isActive: false, confirmed: false },
+        true,
+      );
+      setDiagnosisData(response.data || response);
+      setDiagnosisModalOpen(true);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error?.message || "Unable to check city dependencies");
+    } finally {
+      setIsCheckingDiagnosis(false);
+    }
+  }, [mutateStatus]);
 
   // Handlers
   const handleEdit = (item) => {
@@ -207,9 +246,8 @@ const AddCity = () => {
     setEditingField(null);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/city/export-cities", { cityIds: cities.map(extractExportId).filter(Boolean) }, "Cities_Report");
-  };
+  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isCitiesError);
+  const handleExport = () => selection.runExport("/city/export-cities", "cityIds", "Cities_Report");
 
   const toggleColumn = (key) => {
     setVisibleKeys((prev) =>
@@ -345,25 +383,25 @@ const AddCity = () => {
     });
 
     return cols;
-  }, [visibleKeys, statusMutation, isCheckingDiagnosis, cityToDeactivate]);
+  }, [visibleKeys, isCheckingDiagnosis, cityToDeactivate, handleToggleStatus]);
 
   if (view === "detail" && selectedCity) {
     return (
-      <div className={styles.container}>
-        <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+      <div className={detailStyles.container}>
+        <div className={detailStyles.tableHeaderSection}>
+          <div className={detailStyles.tableHeaderSection}>
             <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
-            <h2 className={styles.tableTitle}>City Details</h2>
+            <h2 className={detailStyles.tableTitle}>City Details</h2>
           </div>
         </div>
 
-        <div className={styles.tabNav}>
-          <span className={styles.activeTab}>Details Overview</span>
+        <div className={detailStyles.tabNav}>
+          <span className={detailStyles.activeTab}>Details Overview</span>
         </div>
 
-        <div className={styles.detailViewContainer}>
+        <div className={detailStyles.detailViewContainer}>
           {[
             { label: "City Name", key: "city", value: selectedCity.city },
             { label: "State", key: "state", value: selectedCity.state },
@@ -373,32 +411,31 @@ const AddCity = () => {
               value: selectedCity.description,
             },
           ].map((field) => (
-            <div 
-              key={field.key} 
-              className={styles.detailRow}
-              style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+            <div
+              key={field.key}
+              className={`${detailStyles.detailRow} ${field.key === "description" ? detailStyles.fullRow : ""}`}
             >
-              <div className={styles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
-                <label className={styles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
-                <div className={styles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+              <div className={detailStyles.inlineRowWrapper}>
+                <label className={detailStyles.fieldLabel}>{field.label}</label>
+                <div className={detailStyles.fieldValueWrapper}>
                   {editingField === field.key ? (
-                    <div className={styles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                    <div className={detailStyles.editInputGroup}>
                       {field.key === "state" ? (
                         <select
-                          className={styles.inlineSelect}
+                          className={detailStyles.inlineSelect}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           autoFocus
                         >
                           <option value="">Select State</option>
                           {statesList.map((s) => (
-                            <option key={s._id} value={s.state}>
+                            <option key={s._id} value={s.id}>
                               {s.state}
                             </option>
                           ))}
                         </select>
                       ) : field.key === "description" ? (
-                        <div style={{ flex: 1, marginRight: '10px', background: '#fff' }}>
+                        <div className={detailStyles.richEditor}>
                           <RichTextEditor
                             value={editValue}
                             onChange={(val) => setEditValue(val)}
@@ -406,7 +443,7 @@ const AddCity = () => {
                         </div>
                       ) : (
                         <input
-                          className={styles.inlineInput}
+                          className={detailStyles.inlineInput}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           autoFocus
@@ -414,36 +451,36 @@ const AddCity = () => {
                       )}
                       <Check
                         size={18}
-                        className={styles.saveIcon}
+                        className={detailStyles.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
-                        style={field.key === "description" ? { marginTop: "10px" } : {}}
+
                       />
                       <X
                         size={18}
-                        className={styles.cancelIcon}
+                        className={detailStyles.cancelIcon}
                         onClick={() => setEditingField(null)}
-                        style={field.key === "description" ? { marginTop: "10px" } : {}}
+
                       />
                     </div>
                   ) : (
                     <>
                       {field.key === "description" ? (
-                        <div 
-                          className={styles.fieldValue} 
-                          dangerouslySetInnerHTML={{ __html: field.value || "N/A" }} 
+                        <div
+                          className={detailStyles.fieldValue}
+                          dangerouslySetInnerHTML={{ __html: field.value || "N/A" }}
                           style={{ flex: 1 }}
                         />
                       ) : (
-                        <span className={styles.fieldValue}>
+                        <span className={detailStyles.fieldValue}>
                           {field.value || "N/A"}
                         </span>
                       )}
                       <Pencil
                         size={18}
-                        className={styles.editIcon}
+                        className={detailStyles.editIcon}
                         onClick={() => {
                           setEditingField(field.key);
-                          setEditValue(field.value || "");
+                          setEditValue(field.key === "state" ? selectedCity.stateIdVal || "" : field.value || "");
                         }}
                       />
                     </>
@@ -453,28 +490,28 @@ const AddCity = () => {
             </div>
           ))}
 
-          <div className={styles.detailRow} style={{ gridColumn: "1 / span 2", borderBottom: 'none' }}>
-            <div className={styles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start" }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "12px" }}>Preview Image</label>
-              <div className={styles.fieldValueWrapper}>
-                <div 
-                  className={styles.detailImageContainer} 
+          <div className={`${detailStyles.detailRow} ${detailStyles.imageRow}`}>
+            <div className={detailStyles.inlineRowWrapper}>
+              <label className={detailStyles.fieldLabel}>Preview Image</label>
+              <div className={detailStyles.fieldValueWrapper}>
+                <div
+                  className={detailStyles.detailImageContainer}
                   onClick={() => document.getElementById("cityDetailImageInput").click()}
                 >
                   {selectedCity?.image ? (
-                    <div className={styles.detailImageWrapper}>
+                    <div className={detailStyles.detailImageWrapper}>
                       <img
                         src={selectedCity.image}
                         alt="City Preview"
-                        className={styles.detailPreviewImg}
+                        className={detailStyles.detailPreviewImg}
                       />
-                      <div className={styles.imageEditOverlay}>
+                      <div className={detailStyles.imageEditOverlay}>
                         <Upload size={20} />
                         <span>Change Image</span>
                       </div>
                     </div>
                   ) : (
-                    <div className={styles.detailImageFallback}>
+                    <div className={detailStyles.detailImageFallback}>
                       <Tag size={48} color="#a3aed0" />
                       <span>Upload Image</span>
                     </div>
@@ -490,20 +527,15 @@ const AddCity = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Cities..." />}
-      {isCitiesError && (
-        <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
-          ⚠️ Failed to load cities. Please check your connection and try again.
-        </div>
-      )}
 
       <div className={commonStyles.header}>
-        <h2 className={commonStyles.title}>City Management</h2>
+        <h1 className={commonStyles.title}>City Management</h1>
 
-        <div className={commonStyles.actions}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Bar grouped with buttons */}
-          <div className={commonStyles.searchContainer}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <Search className={commonStyles.searchIcon} size={16} />
             <input
               type="text"
@@ -513,6 +545,7 @@ const AddCity = () => {
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
+                  setCurrentPage(1);
                   setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
                   setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
                 }
@@ -520,7 +553,7 @@ const AddCity = () => {
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
@@ -537,7 +570,7 @@ const AddCity = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Filter Cities</span>
                     <X
@@ -567,7 +600,7 @@ const AddCity = () => {
                       >
                         <option value="">All States</option>
                         {statesList.map((s) => (
-                          <option key={s._id} value={s.state}>
+                          <option key={s._id} value={s.id}>
                             {s.state}
                           </option>
                         ))}
@@ -593,12 +626,12 @@ const AddCity = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+            <Download size={14} /> {selection.label}
           </button>
 
           {/* Column Manager */}
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -612,7 +645,7 @@ const AddCity = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -661,29 +694,31 @@ const AddCity = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isCitiesError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-          columns={dynamicColumns}
-          data={paginatedData}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
+            data={paginatedData}
+            sortConfig={sortConfig}
+            onSort={(key) => {
+              setCurrentPage(1);
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }));
+            }}
+          />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={filteredData.length}
+            totalItems={cities?.total ?? 0}
             onPageChange={setCurrentPage}
             itemName="cities"
-          />
+          /></div>
         )}
       </div>
 
@@ -694,7 +729,7 @@ const AddCity = () => {
       >
         <CityForm
           onClose={() => setIsModalOpen(false)}
-          onSuccess={() => queryClient.invalidateQueries(["cities"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["cities"] })}
         />
       </Modal>
 
@@ -719,12 +754,12 @@ const AddCity = () => {
                 </p>
               </div>
             </div>
-            
+
             <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
               <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
                 Dependency Impact Analysis
               </h4>
-              
+
               {diagnosisData ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {Object.entries(diagnosisData)
@@ -732,7 +767,7 @@ const AddCity = () => {
                     .map(([key, val]) => {
                       const lowerKey = key.toLowerCase();
                       if (lowerKey.includes("count")) return null;
-                      
+
                       const renderItem = (item) => {
                         if (typeof item === 'string' || typeof item === 'number') return item;
                         if (typeof item === 'object' && item !== null) {
@@ -743,73 +778,73 @@ const AddCity = () => {
 
                       let hasContent = false;
                       if (Array.isArray(val)) {
-                         hasContent = val.length > 0;
+                        hasContent = val.length > 0;
                       } else if (typeof val === 'object' && val !== null) {
-                         const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
-                         hasContent = objEntries.some(([subKey, subVal]) => {
-                           if (Array.isArray(subVal)) return subVal.length > 0;
-                           return !!subVal;
-                         });
+                        const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                        hasContent = objEntries.some(([, subVal]) => {
+                          if (Array.isArray(subVal)) return subVal.length > 0;
+                          return !!subVal;
+                        });
                       }
                       if (!hasContent) return null;
 
                       return (
-                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                        {!Array.isArray(val) && typeof val !== 'object' && (
-                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                        )}
-                      </div>
-                      
-                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                           {Array.isArray(val) ? (
-                             val.length > 0 ? (
-                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                 {val.map((item, i) => (
-                                   <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                 ))}
-                               </ul>
-                             ) : (
-                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                             )
-                           ) : (
-                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                               {Object.entries(val).map(([subKey, subVal]) => {
-                                 const lk = subKey.toLowerCase();
-                                 if (lk.includes("count")) return null;
-                                 
-                                 if (Array.isArray(subVal)) {
-                                   if (subVal.length === 0) return null;
-                                   return (
-                                     <li key={subKey} style={{ marginBottom: "8px" }}>
-                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                        <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
-                                          {subVal.map((item, i) => (
-                                            <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                          ))}
-                                        </ul>
-                                     </li>
-                                   );
-                                 } else {
-                                   if (!subVal) return null;
-                                   return (
-                                     <li key={subKey} style={{ marginBottom: "8px" }}>
-                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                        <span style={{marginLeft: "8px", wordBreak: "break-word"}}>{renderItem(subVal)}</span>
-                                     </li>
-                                   );
-                                 }
-                               }).filter(Boolean)}
-                               {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
-                             </ul>
-                           )}
+                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                            {!Array.isArray(val) && typeof val !== 'object' && (
+                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                            )}
+                          </div>
+
+                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                              {Array.isArray(val) ? (
+                                val.length > 0 ? (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {val.map((item, i) => (
+                                      <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                )
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                  {Object.entries(val).map(([subKey, subVal]) => {
+                                    const lk = subKey.toLowerCase();
+                                    if (lk.includes("count")) return null;
+
+                                    if (Array.isArray(subVal)) {
+                                      if (subVal.length === 0) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                            {subVal.map((item, i) => (
+                                              <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                            ))}
+                                          </ul>
+                                        </li>
+                                      );
+                                    } else {
+                                      if (!subVal) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <span style={{ marginLeft: "8px", wordBreak: "break-word" }}>{renderItem(subVal)}</span>
+                                        </li>
+                                      );
+                                    }
+                                  }).filter(Boolean)}
+                                  {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                                </ul>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                 })}
+                      );
+                    })}
                   {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
                     <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
                       <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
@@ -835,9 +870,9 @@ const AddCity = () => {
               </button>
               <button
                 className={usersStyles.addNewBtn}
-                style={{ 
-                  background: "#dc2626", 
-                  color: "white", 
+                style={{
+                  background: "#dc2626",
+                  color: "white",
                   padding: "8px 24px",
                   borderRadius: "6px",
                   fontWeight: "500",
@@ -851,7 +886,7 @@ const AddCity = () => {
                   const cId = cityToDeactivate._id?.$oid || cityToDeactivate._id;
                   try {
                     await updateCityStatusAPI(cId, { status: false, isActive: false, confirmed: true }, false);
-                    queryClient.invalidateQueries(["cities"]);
+                    queryClient.invalidateQueries({ queryKey: ["cities"] });
                     setDiagnosisModalOpen(false);
                   } catch (err) {
                     console.error("Deactivation failed", err);

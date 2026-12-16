@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { createPolicy, updatePolicy } from "../../services/policyServices";
 import styles from "./policy.module.css";
@@ -6,25 +6,13 @@ import { Loader2 } from "lucide-react";
 import RichTextEditor from "../../components/UI/RichTextEditor";
 
 const PolicyForm = ({ editData, onClose, onSuccess }) => {
-  const [formData, setFormData] = useState({
-    type: "TERMS",
-    userType: "User",
-    title: "",
-    content: "",
-    isActive: true,
-  });
-
-  useEffect(() => {
-    if (editData) {
-      setFormData({
-        type: editData.type || "TERMS",
-        userType: editData.userType || "User",
-        title: editData.title || "",
-        content: editData.content || "",
-        isActive: editData.isActive !== false,
-      });
-    }
-  }, [editData]);
+  const [formData, setFormData] = useState(() => ({
+    type: editData?.type || "TERMS",
+    userType: editData?.userType || "User",
+    title: editData?.title || "",
+    content: editData?.content || "",
+    isActive: editData?.isActive !== false,
+  }));
 
   const createMutation = useMutation({
     mutationFn: createPolicy,
@@ -58,33 +46,33 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
       <form onSubmit={handleSubmit} className={styles.formGrid}>
         <div style={{ display: "flex", gap: "15px" }}>
           <div className={styles.field} style={{ flex: 1 }}>
-          <label>Policy Type *</label>
-          <select
-            value={formData.type}
-            onChange={(e) =>
-              setFormData({ ...formData, type: e.target.value })
-            }
-            required
-          >
-            <option value="TERMS">Terms and Conditions</option>
-            <option value="PRIVACY">Privacy Policy</option>
-            <option value="REFUND">Refund Policy</option>
-          </select>
-        </div>
+            <label>Policy Type *</label>
+            <select
+              value={formData.type}
+              onChange={(e) =>
+                setFormData({ ...formData, type: e.target.value })
+              }
+              required
+            >
+              <option value="TERMS">Terms and Conditions</option>
+              <option value="PRIVACY">Privacy Policy</option>
+              <option value="REFUND">Refund Policy</option>
+            </select>
+          </div>
 
-        <div className={styles.field} style={{ flex: 1 }}>
-          <label>User Type *</label>
-          <select
-            value={formData.userType}
-            onChange={(e) =>
-              setFormData({ ...formData, userType: e.target.value })
-            }
-            required
-          >
-            <option value="User">User</option>
-            <option value="Coordinator">Coordinator</option>
-          </select>
-        </div>
+          <div className={styles.field} style={{ flex: 1 }}>
+            <label>User Type *</label>
+            <select
+              value={formData.userType}
+              onChange={(e) =>
+                setFormData({ ...formData, userType: e.target.value })
+              }
+              required
+            >
+              <option value="User">User</option>
+              <option value="Coordinator">Coordinator</option>
+            </select>
+          </div>
         </div>
 
         <div className={styles.field}>
@@ -107,7 +95,6 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
             onChange={(newContent) =>
               setFormData({ ...formData, content: newContent })
             }
-            placeholder="Enter policy content..."
           />
         </div>
 

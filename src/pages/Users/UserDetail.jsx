@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getUserById } from "../../services/userServices";
 import { fetchBookings } from "../../services/bookingServices";
 import FamilyTreeDetail from "../FamilyTree/Trees/FamilyTreeDetail";
+import UserProfileDetails from "./UserProfileDetails";
 import Loader from "../../components/UI/Loader/Loader";
 import Table from "../../components/UI/Table/Table";
 import Pagination from "../../components/UI/Pagination/Pagination";
@@ -37,13 +38,13 @@ const UserDetail = () => {
   const [bookingPage, setBookingPage] = useState(1);
   const [bookingSort, setBookingSort] = useState({ key: "createdAt", direction: "desc" });
 
-  const { data: apiResponse, isLoading } = useQuery({
+  const { data: apiResponse, isLoading, isError, refetch } = useQuery({
     queryKey: ["user", id],
     queryFn: () => getUserById(id),
     enabled: !!id,
   });
 
-  const { data: bookingsResponse, isLoading: isLoadingBookings } = useQuery({
+  const { data: bookingsResponse, isLoading: isLoadingBookings, isError: isBookingsError, refetch: refetchBookings } = useQuery({
     queryKey: ["userBookings", id, bookingPage, bookingSort.key, bookingSort.direction],
     queryFn: () => fetchBookings({
       userId: id,
@@ -59,7 +60,7 @@ const UserDetail = () => {
 
   const bookingColumns = [
     {
-      header: "BOOKING - ID",
+      header: "ID",
       key: "bookingReference",
       render: (row) => {
         const bookingId = row._id?.$oid || row._id || row.id;
@@ -87,16 +88,16 @@ const UserDetail = () => {
       key: "createdAt",
       render: (row) => (
         <span className={commonStyles.cellText}>
-          {new Date(row.createdAt).toLocaleDateString("en-GB", {
+          {row.createdAt && !Number.isNaN(Date.parse(row.createdAt)) ? new Date(row.createdAt).toLocaleDateString("en-GB", {
             day: "2-digit",
             month: "short",
             year: "numeric",
-          })}
+          }) : "—"}
         </span>
       ),
     },
     {
-      header: "BOOKING - STATUS",
+      header: "STATUS",
       key: "status",
       render: (row) => {
         const val = row.status || "N/A";
@@ -125,19 +126,21 @@ const UserDetail = () => {
       key: "scheduledAt",
       render: (row) => (
         <span className={commonStyles.cellText}>
-          {new Date(row.scheduledAt).toLocaleString("en-GB", {
+          {row.scheduledAt && !Number.isNaN(Date.parse(row.scheduledAt)) ? new Date(row.scheduledAt).toLocaleString("en-GB", {
             day: "2-digit",
             month: "short",
             year: "numeric",
             hour: "2-digit",
             minute: "2-digit",
-          })}
+          }) : "—"}
         </span>
       ),
     },
   ];
 
   if (isLoading) return <Loader fullPage={true} text="Loading User Details..." />;
+
+  if (isError || !userData) return <div className={styles.container}>Unable to load user details. <button onClick={() => refetch()}>Retry</button></div>;
 
   return (
     <div className={styles.container}>
@@ -173,64 +176,29 @@ const UserDetail = () => {
           className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("Bookings")}
         >
-          All my bookings
+          All My Bookings
         </button>
       </div>
 
       <div className={styles.mainContent}>
         {activeTab === "Details" && (
-          <React.Fragment>
-            <div className={styles.infoSection}>
-              <div className={styles.detailsGrid}>
-                <div className={styles.column}>
-                  <div className={styles.field}>
-                    <label>Full Name</label>
-                    <div className={styles.editableField}>
-                      <span>{userData?.fullName || "N/A"}</span>
-                    </div>
-                  </div>
-                  <div className={styles.field}>
-                    <label>Phone</label>
-                    <div className={styles.editableField}>
-                      <span>{userData?.phoneNumber || "N/A"}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.column}>
-                  {userData?.userId && (
-                    <div className={styles.field}>
-                      <label>User Id</label>
-                      <span>{userData.userId}</span>
-                    </div>
-                  )}
-                  <div className={styles.field}>
-                    <label>Email</label>
-                    <div className={styles.editableField}>
-                      <span>{userData?.email || "N/A"}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </React.Fragment>
+          <UserProfileDetails key={id} id={id} user={userData} />
         )}
-
         {activeTab === "FamilyTree" && (
           <FamilyTreeDetail key={id} ownerId={id} embedded />
         )}
 
         {activeTab === "Bookings" && (
-          <div className={commonStyles.card}>
-            {isLoadingBookings ? (
-              <Loader text="Loading Bookings..." />
+          <div className={styles.userBookingsCard}>
+            {isBookingsError ? (
+              <div className={styles.userBookingsError} role="alert">Unable to load bookings. <button type="button" onClick={() => refetchBookings()}>Retry</button></div>
             ) : (
               <>
-                <div className={commonStyles.responsiveTable} style={{ height: '350px', overflowY: 'auto', width: '100%', margin: '0', marginBottom: '60px' }}>
+                <div className={styles.userBookingsTable}>
                   <Table
                     columns={bookingColumns}
                     data={bookingsResponse?.data || []}
+                    loading={isLoadingBookings}
                     sortConfig={bookingSort}
                     onSort={(key) =>
                       setBookingSort((p) => ({
@@ -241,14 +209,14 @@ const UserDetail = () => {
                     }
                   />
                 </div>
-                {((bookingsResponse?.totalPages || 1) >= 1) && (
-                  <Pagination
+                {!isLoadingBookings && (
+                  <div className={styles.userBookingsPagination}><Pagination
                     currentPage={bookingPage}
                     totalPages={bookingsResponse?.totalPages || 1}
                     totalItems={bookingsResponse?.total || (bookingsResponse?.data || []).length}
                     onPageChange={setBookingPage}
                     itemName="bookings"
-                  />
+                  /></div>
                 )}
               </>
             )}

@@ -1,16 +1,16 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Trash2, Pencil, Package, Loader2, Download, Filter, Layers, Settings2, X, Check, ArrowLeft, UserCheck } from "lucide-react";
-import { fetchItems, deleteItem, updateItem, toggleItemStatus } from "../../services/itemServices";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
+import { fetchAdminItems, updateItem, toggleItemStatus } from "../../services/itemServices";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import ItemForm from "./ItemForm";
 import Pagination from "../../components/UI/Pagination/Pagination";
-import styles from "../Product/manageProduct.module.css";
-import locationStyles from "../Location/locationList.module.css";
+import locationStyles from "../../styles/catalogDetail.module.css";
 import usersStyles from "../Users/users.module.css";
+import listing from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
 
@@ -29,29 +29,19 @@ const ManageItems = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState(["name", "price", "isActive"]);
   const [tempFilters, setTempFilters] = useState({ status: "" });
-  const [appliedFilters, setAppliedFilters] = useState({ status: "" });
   const [activeStatus, setActiveStatus] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   // Debounce search
-  
 
-  const { data: itemsRes, isLoading } = useQuery({
-    queryKey: ["componentItems"],
-    queryFn: () => fetchItems(),
+
+  const { data: itemsRes, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ["componentItems", currentPage, appliedSearch, activeStatus],
+    queryFn: () => fetchAdminItems({ page: currentPage, limit: itemsPerPage, searchTerm: appliedSearch || undefined, isActive: activeStatus === "All" ? undefined : activeStatus === "Active" }),
   });
 
-  const itemsList = Array.isArray(itemsRes) ? itemsRes : (itemsRes?.data || []);
-
-  const deleteMutation = useMutation({
-    mutationFn: deleteItem,
-    onSuccess: () => {
-      queryClient.invalidateQueries(["componentItems"]);
-      toast.success("Item deleted successfully");
-    },
-    onError: () => toast.error("Failed to delete item"),
-  });
+  const itemsList = Array.isArray(itemsRes) ? itemsRes : (Array.isArray(itemsRes?.data) ? itemsRes.data : []);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => {
@@ -59,63 +49,47 @@ const ManageItems = () => {
       return updateItem(id, payload);
     },
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["componentItems"]);
+      queryClient.invalidateQueries({ queryKey: ["componentItems"] });
       const newDoc = updatedData?.data || updatedData;
       setSelectedItem(newDoc);
       setEditingField(null);
     },
+    onError: (error) => toast.error(error.response?.data?.message || "Unable to save changes"),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleItemStatus(id, currentStatus),
-    onSuccess: () => {
-      queryClient.invalidateQueries(["componentItems"]);
+    onSuccess: (result) => {
+      if (result?.requiresConfirmation) { toast.error("This item has dependencies; status was not changed."); return; }
+      queryClient.invalidateQueries({ queryKey: ["componentItems"] });
       toast.success("Status updated successfully");
-    }
+    }, onError: () => toast.error("Unable to update status")
   });
 
-  const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this item?")) {
-      deleteMutation.mutate(id);
-    }
-  };
-
-  const filteredItems = useMemo(() => {
-    return itemsList.filter(item => {
-      const matchesSearch = item.name?.toLowerCase().includes(appliedSearch.toLowerCase());
-      const matchesStatus = 
-        activeStatus === "All" || 
-        (activeStatus === "Active" && item.isActive !== false) || 
-        (activeStatus === "Inactive" && item.isActive === false);
-      return matchesSearch && matchesStatus;
-    });
-  }, [itemsList, appliedSearch, activeStatus]);
-
-  const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
-
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredItems.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredItems, currentPage]);
+  const totalPages = Math.max(1, itemsRes?.totalPages ?? 1);
+  const pageToShow = Math.min(currentPage, totalPages);
+  const paginatedData = itemsList;
+  const handleApplyFilters = () => { setActiveStatus(tempFilters.status || "All"); setAppliedSearch(quickSearch.trim()); setCurrentPage(1); setShowFilters(false); };
+  const handleResetFilters = () => { setTempFilters({ status: "" }); setActiveStatus("All"); setQuickSearch(""); setAppliedSearch(""); setCurrentPage(1); setShowFilters(false); };
 
   const handleInlineSave = (key) => {
-    if (!selectedItem) return;
+    if (!selectedItem || updateMutation.isPending) return;
+    if (key === "name" && !String(editValue).trim()) return toast.error("Item name is required");
+    if (key === "price" && (String(editValue).trim() === "" || !Number.isFinite(Number(editValue)) || Number(editValue) < 0)) return toast.error("Enter a valid price");
     updateMutation.mutate({
       [key]: key === "price" ? Number(editValue) : editValue
     });
   };
 
-  const handleExport = () => {
-    if (!filteredItems.length) return toast.error("No data to export");
-    exportDataAPI("/component-item/export", { componentItemIds: filteredItems.map(extractExportId).filter(Boolean) }, "Component_Items_Report");
-  };
+  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, appliedSearch, activeStatus]), isFetching || isError || statusMutation.isPending);
+  const handleExport = () => selection.runExport("/component-item/export", "componentItemIds", "Component_Items_Report");
 
   const allColumns = [
-    { 
-      header: "ITEM NAME", 
+    {
+      header: "ITEM NAME",
       key: "name",
       render: (row) => (
-        <span 
+        <span
           style={{ fontWeight: "400", color: "#1b2559", cursor: "pointer" }}
           onClick={() => {
             setSelectedItem(row);
@@ -126,19 +100,19 @@ const ManageItems = () => {
         </span>
       )
     },
-    { 
-      header: "PRICE", 
+    {
+      header: "PRICE",
       key: "price",
       render: (row) => (
         <span className={commonStyles.cellText}>₹{row.price?.toLocaleString()}</span>
       )
     },
-    { 
-      header: "STATUS", 
+    {
+      header: "STATUS",
       key: "isActive",
       render: (row) => (
         <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-          {row.isActive !== false ? "Active" : "Inactive"}
+          {row.isActive ? "Active" : "Inactive"}
         </span>
       )
     },
@@ -151,17 +125,18 @@ const ManageItems = () => {
       key: "actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button 
+          <button
             className={commonStyles.editBtn}
-            onClick={() => { 
-              setSelectedItem(row); 
+            onClick={() => {
+              setSelectedItem(row);
               setView("detail");
             }}
           >
             <Pencil size={16} />
           </button>
-          <button 
+          <button
             className={commonStyles.deleteBtn}
+            disabled={statusMutation.isPending}
             onClick={() => {
               const id = row._id?.$oid || row._id;
               if (window.confirm(`Are you sure you want to ${row.isActive !== false ? 'deactivate' : 'activate'} this item?`)) {
@@ -184,9 +159,9 @@ const ManageItems = () => {
     return (
       <div className={locationStyles.container}>
         <div className={locationStyles.tableCard}>
-          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+          <div className={locationStyles.detailHeader}>
             <button
-              onClick={() => setView("list")}
+              onClick={() => { setEditingField(null); setView("list"); }}
               className={commonStyles.backBtn}
             >
               <ArrowLeft size={18} /> Back
@@ -201,7 +176,7 @@ const ManageItems = () => {
           <div className={locationStyles.detailsContentWrapper}>
             <div
               className={locationStyles.detailsGridContainer}
-              style={{ padding: "0 25px", border: "none", background: "transparent", boxShadow: "none" }}
+
             >
               {[
                 { label: "Item Name", key: "name", value: selectedItem.name },
@@ -221,22 +196,19 @@ const ManageItems = () => {
                             autoFocus
                             onKeyDown={(e) => e.key === "Enter" && handleInlineSave(field.key)}
                           />
-                          <Check size={16} className={locationStyles.saveIcon} onClick={() => handleInlineSave(field.key)} />
-                          <X size={16} className={locationStyles.cancelIcon} onClick={() => setEditingField(null)} />
+                          <button type="button" aria-label="Save field" className={locationStyles.saveIcon} disabled={updateMutation.isPending} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button>
+                          <button type="button" aria-label="Cancel field" className={locationStyles.cancelIcon} disabled={updateMutation.isPending} onClick={() => setEditingField(null)}><X size={16} /></button>
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon}>
                           <span className={locationStyles.fieldValue}>
                             {field.key === "price" ? `₹${field.value?.toLocaleString()}` : (field.value || "---")}
                           </span>
-                          <Pencil
-                            size={14}
-                            className={locationStyles.editIconSmall}
+                          <button type="button" aria-label="Edit field" className={locationStyles.editIconSmall} disabled={updateMutation.isPending}
                             onClick={() => {
                               setEditingField(field.key);
                               setEditValue(selectedItem[field.key]);
-                            }}
-                          />
+                            }}><Pencil size={14} /></button>
                         </div>
                       )}
                     </div>
@@ -251,45 +223,42 @@ const ManageItems = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
-      {isLoading && <Loader fullPage={true} text="Fetching items..." />}
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Component Items</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
               className={commonStyles.searchInput}
               value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
+              onChange={(e) => { setQuickSearch(e.target.value); if (!e.target.value.trim()) { setAppliedSearch(""); setCurrentPage(1); } }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setAppliedSearch(quickSearch.trim());
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <div className={commonStyles.relative}>
-              <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
-                <Filter size={14} /> Filter
-              </button>
-              {showFilters && (
-                <>
-                  <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                  <div className={commonStyles.filterPopup}>
-                    <div className={commonStyles.popupHeader}>
-                      <span>Advanced Filters</span>
-                      <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
-                    </div>
-                    <div className={commonStyles.popupBody}>
-                       <div className={commonStyles.inputBox}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
+            <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilters({ status: activeStatus === "All" ? "" : activeStatus }); setShowFilters(!showFilters); setShowColManager(false); }}>
+              <Filter size={14} /> Filter
+            </button>
+            {showFilters && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
+                    <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
+                  </div>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
                       <label>Status</label>
                       <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
                         <option value="">All Statuses</option>
@@ -301,93 +270,94 @@ const ManageItems = () => {
                   <div className={commonStyles.popupFooter}>
                     <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
                     <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
-                    </div>
                   </div>
-                </>
-              )}
-            </div>
-
-            <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-              <Download size={14} /> Export
-            </button>
-
-            <div className={commonStyles.relative}>
-              <button className={commonStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
-                <Settings2 size={14} /> Settings
-              </button>
-              {showColManager && (
-                <>
-                  <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-                  <div className={commonStyles.colDropdown}>
-                    <div className={commonStyles.popupHeader}>
-                      <span>Manage Columns</span>
-                      <X size={14} onClick={() => setShowColManager(false)} className={commonStyles.cursorPointer} />
-                    </div>
-                    <div className={commonStyles.optionsList}>
-                      {allColumns.map(col => (
-                        <label key={col.key} className={commonStyles.colOption}>
-                          <input 
-                            type="checkbox" 
-                            checked={visibleKeys.includes(col.key)} 
-                            onChange={() =>
-                              setVisibleKeys((prev) =>
-                                prev.includes(col.key)
-                                  ? prev.filter((k) => k !== col.key)
-                                  : [...prev, col.key]
-                              )
-                            }
-                          />
-                          {col.header}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <button 
-              className={commonStyles.primaryBtn}
-              onClick={() => { setSelectedItem(null); setIsModalOpen(true); }}
-            >
-              <Plus size={16} /> Add Item
-            </button>
+                </div>
+              </>
+            )}
           </div>
+
+          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
+          </button>
+
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
+            <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>
+              <Settings2 size={14} /> Settings
+            </button>
+            {showColManager && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X size={14} onClick={() => setShowColManager(false)} className={commonStyles.cursorPointer} />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {allColumns.map(col => (
+                      <label key={col.key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(col.key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(col.key)
+                                ? prev.filter((k) => k !== col.key)
+                                : [...prev, col.key]
+                            )
+                          }
+                        />
+                        {col.header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button
+            className={commonStyles.primaryBtn}
+            onClick={() => { setSelectedItem(null); setIsModalOpen(true); }}
+          >
+            <Plus size={16} /> Add Item
+          </button>
         </div>
+      </div>
 
       <div className={commonStyles.tabs}>
         {["All", "Active", "Inactive"].map((s) => (
           <button
             key={s}
             className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
-            onClick={() => setActiveStatus(s)}
+            onClick={() => { setActiveStatus(s); setTempFilters({ status: s === "All" ? "" : s }); setCurrentPage(1); }}
           >
             {s}
           </button>
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
-          <Table columns={columns} data={paginatedData} className="no-scroll-table" />
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={listing.tableScroll}>
+          <Table columns={[selection.column, ...columns]} loading={isLoading} data={paginatedData} />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={filteredItems.length}
+            totalItems={itemsRes?.total ?? 0}
             onPageChange={setCurrentPage}
             itemName="items"
-          />
+          /></div>
         )}
       </div>
 
-      <Modal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
         title={selectedItem ? "Edit Component Item" : "Add New Component Item"}
       >
-        <ItemForm initialData={selectedItem} onClose={() => { setIsModalOpen(false); setSelectedItem(null); }} />
+        <ItemForm key={selectedItem?._id?.$oid || selectedItem?._id || "new"} initialData={selectedItem} onClose={() => { setIsModalOpen(false); setSelectedItem(null); refetch(); }} />
       </Modal>
     </div>
   );

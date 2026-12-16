@@ -32,6 +32,7 @@ export const fetchServices = async (params = {}) => {
     return response.data;
   } catch (error) {
     console.error("Fetch Services Error:", error);
+    throw error;
   }
 };
 
@@ -111,7 +112,14 @@ export const fetchSubservices = async (params = {}) => {
 export const updateSubserviceGlobal = async (subserviceId, subserviceData) => {
   const tid = toast.loading("Updating subservice...");
   try {
-    const { _id, __v, createdAt, updatedAt, productIds, ...rest } = subserviceData;
+    const {
+      _id,
+      __v,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      productIds: _productIds,
+      ...rest
+    } = subserviceData;
     const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_SUBSERVICE_GLOBAL(subserviceId),
       rest,
@@ -192,7 +200,14 @@ export const updateSubservice = async (serviceId, subserviceId, subserviceData) 
   const tid = toast.loading("Updating subservice...");
   try {
     // Remove metadata if present
-    const { _id, __v, createdAt, updatedAt, productIds, ...rest } = subserviceData;
+    const {
+      _id,
+      __v,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      productIds: _productIds,
+      ...rest
+    } = subserviceData;
     const response = await axiosInstance.put(
       API_ENDPOINTS.UPDATE_SUBSERVICE(serviceId, subserviceId),
       rest,
@@ -217,8 +232,8 @@ export const fetchServiceDiagnostics = async (serviceId) => {
 
 // 8. Toggle Service Status (Active/Inactive)
 export const updateServiceStatusAPI = async (id, payload, isChecking = false) => {
-  const tid = isChecking 
-    ? toast.loading("Checking impact...") 
+  const tid = isChecking
+    ? toast.loading("Checking impact...")
     : toast.loading("Updating service status...");
 
   try {
@@ -228,7 +243,7 @@ export const updateServiceStatusAPI = async (id, payload, isChecking = false) =>
     );
 
     if (isChecking) {
-       toast.dismiss(tid);
+      toast.dismiss(tid);
     } else {
       toast.success("Service status updated successfully", { id: tid });
     }

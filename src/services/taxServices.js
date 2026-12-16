@@ -39,7 +39,7 @@ export const createTax = async (taxData) => {
 export const updateTax = async (id, data) => {
   const tid = toast.loading("Updating tax profile...");
   try {
-    const { _id, __v, createdAt, updatedAt, ...rest } = data;
+    const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = data;
     const response = await axiosInstance.patch(
       TAX_ENDPOINTS.UPDATE_TAX(id),
       rest
@@ -71,3 +71,6 @@ export const toggleTaxStatus = async ({ id, isActive }) => {
     throw error;
   }
 };
+
+// Listing-only API preserving pagination metadata.
+export const fetchTaxPage = async (params = {}) => (await axiosInstance.get(TAX_ENDPOINTS.GET_ALL_TAXES, { params })).data;

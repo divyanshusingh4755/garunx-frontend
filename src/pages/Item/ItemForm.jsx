@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Save, Package, DollarSign, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
 import { createItem, updateItem } from "../../services/itemServices";
@@ -8,21 +8,13 @@ const ItemForm = ({ initialData, onClose }) => {
   const queryClient = useQueryClient();
   const isEdit = !!initialData;
 
-  const [formData, setFormData] = useState({
-    name: "",
-    price: "",
-    isActive: true,
-  });
-
-  useEffect(() => {
-    if (initialData) {
-      setFormData({
-        name: initialData.name || "",
-        price: initialData.price || "",
-        isActive: initialData.isActive !== undefined ? initialData.isActive : true,
-      });
-    }
-  }, [initialData]);
+  const [formData, setFormData] = useState(() => ({
+    name: initialData?.name || "",
+    price: initialData?.price || "",
+    isActive: initialData?.isActive !== undefined
+      ? initialData.isActive
+      : true,
+  }));
 
   const mutation = useMutation({
     mutationFn: (data) =>

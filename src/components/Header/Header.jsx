@@ -1,5 +1,6 @@
 import React from "react";
-import { Search, Bell, Mail, Menu } from "lucide-react";
+import { Search, Menu } from "lucide-react";
+import NotificationBell from "./NotificationBell";
 import styles from "./header.module.css";
 
 const Header = ({ toggleSidebar }) => {
@@ -19,19 +20,17 @@ const Header = ({ toggleSidebar }) => {
 
       <div className={styles.actions}>
         {/* Search Box - Figma Style */}
-        <div className={styles.searchBox}>
+        {/* <div className={styles.searchBox}>
           <Search size={18} color="#94a3b8" />
           <input type="text" placeholder="Search..." />
-        </div>
+        </div> */}
 
         {/* Action Icons with Backgrounds */}
-        <div className={styles.iconCircle}>
+        {/* <div className={styles.iconCircle}>
           <Mail size={20} strokeWidth={2.5} />
-        </div>
+        </div> */}
 
-        <div className={styles.profileCircle}>
-          <Bell size={20} strokeWidth={2.5} />
-        </div>
+        <NotificationBell />
       </div>
     </header>
   );

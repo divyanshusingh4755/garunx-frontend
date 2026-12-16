@@ -6,7 +6,6 @@ import Table from "../../../../components/UI/Table/Table";
 import { fetchLocations } from "../../../../services/locationServices";
 import { addPackageLocations, deletePackageLocation } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
-import { toast } from "react-hot-toast";
 
 const findId = (obj) => {
   if (!obj) return null;

@@ -1,7 +1,6 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
 import {
   fetchLocationById,
   updateLocation,
@@ -10,9 +9,7 @@ import {
   uploadLocationImage,
 } from "../../services/locationServices";
 import {
-  MapPin,
   Pencil,
-  Loader2,
   Check,
   X,
   Image as ImageIcon,
@@ -21,7 +18,7 @@ import {
 import Loader from "../../components/UI/Loader/Loader";
 import { toast } from "react-hot-toast";
 import RichTextEditor from "../../components/UI/RichTextEditor";
-import styles from "./locationList.module.css";
+import styles from "./locationDetail.module.css";
 
 const LocationDetail = () => {
   const { id } = useParams();
@@ -30,42 +27,46 @@ const LocationDetail = () => {
   const [activeTab, setActiveTab] = useState("Details");
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
+  const [editCityId, setEditCityId] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const imageInput = useRef(null);
 
   // --- 📡 FETCH LOCATION DETAILS ---
-  const { data, isLoading: locLoading } = useQuery({
+  const { data, isLoading: locLoading, isError: locError, error: locationError } = useQuery({
     queryKey: ["location", id],
     queryFn: () => fetchLocationById(id),
     enabled: !!id && id !== "undefined",
   });
 
-  // --- 📡 FETCH ALL STATES ---
-  const { data: states = [] } = useQuery({
-    queryKey: ["allStates"],
-    queryFn: fetchAllStates,
+  const { data: states = [], isLoading: statesLoading } = useQuery({
+    queryKey: ["locationDetailStates"],
+    queryFn: () => fetchAllStates({ limit: 100 }),
   });
 
-  // --- 📡 FETCH ALL CITIES ---
-  const { data: allCities = [] } = useQuery({
-    queryKey: ["allCities"],
-    queryFn: fetchAllCities,
+  const currentStateId = editingField === "state" ? editValue : data?.stateId;
+  const { data: filteredCities = [], isLoading: citiesLoading, isError: citiesError } = useQuery({
+    queryKey: ["locationDetailCities", currentStateId],
+    queryFn: async () => {
+      const cities = [];
+      for (let page = 1; ; page += 1) {
+        const batch = await fetchAllCities({ stateIdFilter: currentStateId, limit: 100, page });
+        cities.push(...batch);
+        if (batch.length < 100) return cities;
+      }
+    },
+    enabled: Boolean(currentStateId) && currentStateId !== "N/A",
   });
 
-  // --- 🔍 FILTER CITIES ---
-  const filteredCities = useMemo(() => {
-    const currentStateId = editingField === "state" ? editValue : data?.stateId;
-    if (!currentStateId || currentStateId === "N/A") return [];
-
-    return allCities.filter(
-      (city) => city.stateIdVal === currentStateId || city.stateId?._id === currentStateId,
-    );
-  }, [allCities, editValue, data?.stateId, editingField]);
+  const changingState = editingField === "state" && editValue !== data?.stateId;
 
   // --- 🚀 UPDATE MUTATION ---
   const mutation = useMutation({
     mutationFn: (payload) => updateLocation(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries(["locations"]);
-      queryClient.invalidateQueries(["location", id]);
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["locations"] }),
+        queryClient.invalidateQueries({ queryKey: ["location", id] }),
+      ]);
       setEditingField(null);
     },
     onError: (err) => {
@@ -74,38 +75,39 @@ const LocationDetail = () => {
   });
 
   const handleUpdate = (key) => {
-    const payload = {
-      name: key === "name" ? editValue : data?.name || "",
-      country: "India",
-      stateId: key === "state" ? editValue : data?.stateId || "",
-      cityId: key === "city" ? editValue : data?.cityId || "",
-      pincode: key === "pincode" ? editValue : data?.pincode || "",
-      fullAddress:
-        key === "fullAddress"
-          ? editValue
-          : data?.fullAddress || data?.address || "",
-      description: key === "description" ? editValue : data?.description || "",
-      image: data?.image || "",
-      location: data?.location || { type: "Point", coordinates: [0, 0] },
-    };
+    if (mutation.isPending || uploading) return;
+    const payload = { [key === "state" ? "stateId" : key === "city" ? "cityId" : key]: editValue };
+    if (key === "state") {
+      if (!editValue || (changingState && !editCityId)) {
+        toast.error("Select a state and city.");
+        return;
+      }
+      if (changingState) payload.cityId = editCityId;
+    }
     mutation.mutate(payload);
   };
 
   const handleImageUpdate = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || uploading || mutation.isPending) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image.");
+      return;
+    }
+    setUploading(true);
     try {
       const res = await uploadLocationImage(file);
-      const url = res.url || res.data?.url || res.imageUrl;
-      if (url && data) {
-        mutation.mutate({
-          ...data,
-          country: "India", // Make sure country is always set
-          image: url,
-        });
+      const url = res?.url || res?.data?.url || res?.imageUrl;
+      if (!url) {
+        toast.error("Image upload did not return a URL.");
+        return;
       }
+      await mutation.mutateAsync({ image: url });
     } catch (err) {
       console.error("Image update failed:", err);
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -119,13 +121,13 @@ const LocationDetail = () => {
   }, [states, data?.stateId, data?.state]);
 
   const cityName = useMemo(() => {
-    const c = allCities.find((ct) => ct.id === data?.cityId);
+    const c = filteredCities.find((ct) => ct.id === data?.cityId);
     let finalCity = c?.city || c?.name || data?.city;
     if (typeof finalCity === 'object' && finalCity !== null) {
       finalCity = finalCity.name || finalCity.city || finalCity.id || finalCity._id;
     }
     return finalCity || "N/A";
-  }, [allCities, data?.cityId, data?.city]);
+  }, [filteredCities, data?.cityId, data?.city]);
 
   const detailFields = useMemo(() => [
     { label: "Location Name", key: "name", value: data?.name },
@@ -146,6 +148,7 @@ const LocationDetail = () => {
   ], [data, stateName, cityName]);
 
   if (locLoading) return <Loader fullPage={true} text="Loading Location Details..." />;
+  if (locError && !data && locationError?.response?.status !== 404) return <div className={styles.container}>Unable to load location details.</div>;
   if (!data) return <div className={styles.container}>Location not found.</div>;
 
   return (
@@ -165,31 +168,45 @@ const LocationDetail = () => {
         <div className={styles.detailsContentWrapper}>
           <div className={styles.detailsGridContainer}>
             {detailFields.map((field) => (
-              <div key={field.key} className={styles.detailRow}>
+              <div key={field.key} className={`${styles.detailRow} ${editingField === field.key && (field.type === "html" || changingState) ? styles.expandedEditor : ""}`}>
                 <div className={styles.inlineRowWrapper}>
                   <label className={styles.fieldLabel}>{field.label}</label>
                   <div className={styles.fieldValueWrapper}>
                     {editingField === field.key ? (
-                      <div className={styles.editInputGroup} style={field.type === "html" ? { flexDirection: "column", minWidth: "300px", alignItems: "flex-end" } : {}}>
+                      <div className={styles.editInputGroup}>
                         {field.key === "state" ? (
-                          <select
-                            className={styles.inlineSelect}
-                            value={editValue}
-                            onChange={(e) => {
-                              setEditValue(e.target.value);
-                              setEditingField("state");
-                            }}
-                          >
-                            <option value="">Select State</option>
-                            {states?.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.state || s.name}
-                              </option>
-                            ))}
-                          </select>
+                          <div className={styles.selectGroup}>
+                            <select
+                              className={styles.inlineSelect}
+                              aria-label="State"
+                              value={editValue}
+                              disabled={statesLoading || mutation.isPending}
+                              onChange={(e) => {
+                                setEditValue(e.target.value);
+                                setEditCityId(e.target.value === data?.stateId ? data?.cityId || "" : "");
+                              }}
+                            >
+                              <option value="">Select State</option>
+                              {states?.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.state || s.name}
+                                </option>
+                              ))}
+                            </select>
+                            {changingState && (
+                              <select className={styles.inlineSelect} aria-label="City in selected state"
+                                value={editCityId} disabled={citiesLoading || citiesError || !editValue || mutation.isPending}
+                                onChange={(e) => setEditCityId(e.target.value)}>
+                                <option value="">{citiesLoading ? "Loading cities..." : citiesError ? "Unable to load cities" : "Select City"}</option>
+                                {filteredCities.map((c) => <option key={c.id} value={c.id}>{c.city || c.name}</option>)}
+                              </select>
+                            )}
+                          </div>
                         ) : field.key === "city" ? (
                           <select
                             className={styles.inlineSelect}
+                            aria-label={field.label}
+                            disabled={citiesLoading || citiesError || mutation.isPending}
                             value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
                           >
@@ -205,7 +222,7 @@ const LocationDetail = () => {
                             )}
                           </select>
                         ) : field.type === "html" ? (
-                          <div style={{ width: "100%", border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+                          <div className={styles.richEditor}>
                             <RichTextEditor
                               value={editValue}
                               onChange={(html) => setEditValue(html)}
@@ -217,20 +234,21 @@ const LocationDetail = () => {
                             className={styles.inlineInput}
                             value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
+                            aria-label={field.label}
+                            disabled={mutation.isPending}
                             autoFocus
                           />
                         )}
-                        <div style={{ display: "flex", gap: "10px", marginTop: field.type === "html" ? "5px" : "0" }}>
-                          <Check
-                            size={16}
-                            className={styles.saveIcon}
-                            onClick={() => handleUpdate(field.key)}
-                          />
-                          <X
-                            size={16}
-                            className={styles.cancelIcon}
-                            onClick={() => setEditingField(null)}
-                          />
+                        <div className={styles.editActions}>
+                          <button type="button" className={styles.saveIcon} aria-label={`Save ${field.label}`}
+                            disabled={mutation.isPending || uploading || (changingState && (!editCityId || citiesLoading || citiesError)) || ((field.key === "state" || field.key === "city") && !editValue)}
+                            onClick={() => handleUpdate(field.key)}>
+                            <Check size={16} />
+                          </button>
+                          <button type="button" className={styles.cancelIcon} aria-label={`Cancel ${field.label}`}
+                            disabled={mutation.isPending} onClick={() => setEditingField(null)}>
+                            <X size={16} />
+                          </button>
                         </div>
                       </div>
                     ) : (
@@ -247,20 +265,20 @@ const LocationDetail = () => {
                             {field.value || "N/A"}
                           </span>
                         )}
-                        <Pencil
-                          size={14}
-                          className={styles.editIconSmall}
+                        <button type="button" className={styles.editIconSmall} aria-label={`Edit ${field.label}`}
+                          disabled={mutation.isPending || uploading}
                           onClick={() => {
+                            setEditCityId(data?.cityId || "");
                             setEditingField(field.key);
                             setEditValue(
                               field.key === "state"
                                 ? data?.stateId
                                 : field.key === "city"
-                                ? data?.cityId
-                                : field.value || ""
+                                  ? data?.cityId
+                                  : field.value || ""
                             );
                           }}
-                        />
+                        ><Pencil size={14} /></button>
                       </div>
                     )}
                   </div>
@@ -269,13 +287,13 @@ const LocationDetail = () => {
             ))}
           </div>
 
-          <div className={styles.imageSectionBottom} style={{ gridColumn: "1 / span 2", borderBottom: 'none', paddingLeft: "30px", marginTop: "15px" }}>
-            <label className={styles.fieldLabel} style={{ marginBottom: "12px", display: "block" }}>Location Image</label>
+          <div className={styles.imageSectionBottom}>
+            <label className={styles.fieldLabel}>Location Image</label>
             <div className={styles.fieldValueWrapper}>
-              <div 
-                className={styles.detailImageContainer} 
-                onClick={() => document.getElementById("locDetailImageInput").click()}
-              >
+              <button type="button" className={styles.detailImageContainer}
+                aria-label="Change location image" disabled={uploading || mutation.isPending}
+                onClick={() => imageInput.current?.click()}>
+
                 {data?.image ? (
                   <div className={styles.detailImageWrapper}>
                     <img
@@ -290,12 +308,12 @@ const LocationDetail = () => {
                   </div>
                 ) : (
                   <div className={styles.detailImageFallback}>
-                    <Tag size={48} color="#a3aed0" />
-                    <span>Upload Image</span>
+                    <ImageIcon size={40} color="#a3aed0" />
+                    <span>{uploading ? "Uploading..." : "Upload Image"}</span>
                   </div>
                 )}
-                <input id="locDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
-              </div>
+              </button>
+              <input ref={imageInput} type="file" hidden accept="image/*" onChange={handleImageUpdate} />
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   X,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { createService, updateService } from "../../services/serviceServices";
 import { fetchComponents } from "../../services/productServices";
+import { fetchCategories } from "../../services/categoryServices";
 import styles from "./serviceForm.module.css";
 import { toast } from "react-hot-toast";
 
@@ -23,15 +24,24 @@ const ServiceForm = ({ initialData, onClose }) => {
   const isEdit = !!initialData;
 
   // --- Form State ---
-  const [formData, setFormData] = useState({
-    name: "",
-    category: "",
-    shortDescription: "",
-    fullDescription: "",
-    thumbnailImage: "",
-    bannerImage: "",
-    locations: [],
-  });
+  const [formData, setFormData] = useState(() =>
+    initialData
+      ? {
+          ...initialData,
+          locations: initialData.locations || [],
+          subServices: initialData.subServices || [],
+        }
+      : {
+          name: "",
+          category: "",
+          shortDescription: "",
+          fullDescription: "",
+          thumbnailImage: "",
+          bannerImage: "",
+          locations: [],
+          subServices: [],
+        },
+  );
 
   // --- UI State ---
   const [newLocation, setNewLocation] = useState("");
@@ -59,17 +69,6 @@ const ServiceForm = ({ initialData, onClose }) => {
     queryFn: () => fetchCategories({ type: "service", isActive: true }),
   });
   const categoriesList = Array.isArray(categoriesRes) ? categoriesRes : (categoriesRes?.categories || categoriesRes?.data || []);
-
-  // Populate form if editing
-  useEffect(() => {
-    if (initialData) {
-      setFormData({
-        ...initialData,
-        locations: initialData.locations || [],
-        subServices: initialData.subServices || []
-      });
-    }
-  }, [initialData]);
 
   const mutation = useMutation({
     mutationFn: (data) =>

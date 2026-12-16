@@ -21,9 +21,9 @@ export const createBanner = async (bannerData) => {
   }
 };
 
-export const fetchBanners = async (params = {}) => {
+export const fetchBanners = async (params = {}, admin = false) => {
   try {
-    const response = await axiosInstance.get(BANNER_ENDPOINTS.GET_ALL_BANNERS, {
+    const response = await axiosInstance.get(admin ? "/banner/admin" : BANNER_ENDPOINTS.GET_ALL_BANNERS, {
       params,
     });
     return response.data;
@@ -36,7 +36,7 @@ export const fetchBanners = async (params = {}) => {
 export const updateBanner = async (id, data) => {
   const tid = toast.loading("Updating banner...");
   try {
-    const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+    const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
     const response = await axiosInstance.put(
       BANNER_ENDPOINTS.UPDATE_BANNER(id),
       restOfData

@@ -1,4 +1,7 @@
-import React, { useState, useMemo, useEffect } from "react";
+import detailStyles from "../cityStateDetail.module.css";
+import listing from "../../../styles/listing.module.css";
+import axiosInstance from "../../../api/axiosInstance";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -16,13 +19,12 @@ import {
   Upload,
 } from "lucide-react";
 import {
-  fetchAllStates,
   updateState,
   toggleStateStatus,
   uploadLocationImage,
 } from "../../../services/locationServices";
 import usersStyles from "../../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../../utils/exportUtils";
+import useListingSelection from "../../../components/UI/Table/useListingSelection";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -68,10 +70,11 @@ const AddState = () => {
   });
 
   // Debounce Search Logic
-  
+
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
+    setCurrentPage(1);
     if (quickSearch !== tempFilters.searchTerm) {
       setQuickSearch(tempFilters.searchTerm);
     }
@@ -82,6 +85,7 @@ const AddState = () => {
     const reset = { searchTerm: "", state: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
+    setCurrentPage(1);
     setQuickSearch("");
     setShowFilters(false);
   };
@@ -106,17 +110,23 @@ const AddState = () => {
 
   // --- Fetch Data ---
   // NOTE: Backend uses 'isActive' not 'status', and sortBy must use actual field names
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["states", appliedFilters, sortConfig, activeStatus],
-    queryFn: () =>
-      fetchAllStates({
-        // Map state filter to search param if provided
-        searchTerm: appliedFilters.state || appliedFilters.searchTerm || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        // Backend uses 'isActive' param, not 'status'
-        isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-      }),
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["states", appliedFilters, sortConfig, activeStatus, currentPage],
+    queryFn: async () => {
+      const fetchPage = (page) => axiosInstance.get("/state/admin", {
+        params: {
+          searchTerm: appliedFilters.searchTerm || undefined,
+          stateFilter: appliedFilters.state || undefined,
+          sortBy: sortConfig.key === "state" ? "name" : sortConfig.key,
+          sortOrder: sortConfig.direction,
+          isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+          page, limit: itemsPerPage,
+        }
+      }).then(({ data }) => ({ ...data, data: data.data.map(row => ({ ...row, id: row._id, state: row.name })) }));
+      const response = await fetchPage(currentPage);
+      const pageCount = Math.max(1, response?.totalPages ?? 1);
+      return currentPage > pageCount ? fetchPage(pageCount) : response;
+    },
   });
 
   const states = useMemo(() => {
@@ -134,19 +144,17 @@ const AddState = () => {
     return list;
   }, [data, activeStatus]);
 
-  const totalPages = Math.ceil(states.length / itemsPerPage);
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const pageToShow = Math.min(currentPage, totalPages);
 
-  const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return states.slice(startIndex, startIndex + itemsPerPage);
-  }, [states, currentPage]);
+  const paginatedData = states;
 
 
   const updateMutation = useMutation({
     mutationFn: (payload) =>
       updateState(selectedState._id?.$oid || selectedState._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["states"]);
+      queryClient.invalidateQueries({ queryKey: ["states"] });
       const newData = updatedData.data || updatedData;
       setSelectedState(newData);
       setEditingField(null);
@@ -160,7 +168,7 @@ const AddState = () => {
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleStateStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries(["states"]);
+      queryClient.invalidateQueries({ queryKey: ["states"] });
     },
   });
 
@@ -176,9 +184,8 @@ const AddState = () => {
     setEditingField(null);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/state/export", { stateIds: states.map(extractExportId).filter(Boolean) }, "States_Report");
-  };
+  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isError);
+  const handleExport = () => selection.runExport("/state/export", "stateIds", "States_Report");
 
   const toggleColumn = (key) => {
     setVisibleKeys((prev) =>
@@ -317,21 +324,21 @@ const AddState = () => {
 
   if (view === "detail" && selectedState) {
     return (
-      <div className={styles.container}>
-        <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+      <div className={detailStyles.container}>
+        <div className={detailStyles.tableHeaderSection}>
+          <div className={detailStyles.tableHeaderSection}>
             <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
-            <h2 className={styles.tableTitle}>State Details</h2>
+            <h2 className={detailStyles.tableTitle}>State Details</h2>
           </div>
         </div>
 
-        <div className={styles.tabNav}>
-          <span className={styles.activeTab}>Details Overview</span>
+        <div className={detailStyles.tabNav}>
+          <span className={detailStyles.activeTab}>Details Overview</span>
         </div>
 
-        <div className={styles.detailViewContainer}>
+        <div className={detailStyles.detailViewContainer}>
           {[
             { label: "State Name", key: "state", value: selectedState.state },
             {
@@ -350,18 +357,17 @@ const AddState = () => {
               value: selectedState.gstCode,
             },
           ].map((field) => (
-            <div 
-              key={field.key} 
-              className={styles.detailRow}
-              style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+            <div
+              key={field.key}
+              className={`${detailStyles.detailRow} ${field.key === "description" ? detailStyles.fullRow : ""}`}
             >
-              <div className={styles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
-                <label className={styles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
-                <div className={styles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+              <div className={detailStyles.inlineRowWrapper}>
+                <label className={detailStyles.fieldLabel}>{field.label}</label>
+                <div className={detailStyles.fieldValueWrapper}>
                   {editingField === field.key ? (
-                    <div className={styles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                    <div className={detailStyles.editInputGroup}>
                       {field.key === "description" ? (
-                        <div style={{ flex: 1, marginRight: '10px', background: '#fff' }}>
+                        <div className={detailStyles.richEditor}>
                           <RichTextEditor
                             value={editValue}
                             onChange={(val) => setEditValue(val)}
@@ -369,7 +375,7 @@ const AddState = () => {
                         </div>
                       ) : (
                         <input
-                          className={styles.inlineInput}
+                          className={detailStyles.inlineInput}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           autoFocus
@@ -377,33 +383,33 @@ const AddState = () => {
                       )}
                       <Check
                         size={18}
-                        className={styles.saveIcon}
+                        className={detailStyles.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
-                        style={field.key === "description" ? { marginTop: "10px" } : {}}
+
                       />
                       <X
                         size={18}
-                        className={styles.cancelIcon}
+                        className={detailStyles.cancelIcon}
                         onClick={() => setEditingField(null)}
-                        style={field.key === "description" ? { marginTop: "10px" } : {}}
+
                       />
                     </div>
                   ) : (
                     <>
                       {field.key === "description" ? (
-                        <div 
-                          className={styles.fieldValue} 
-                          dangerouslySetInnerHTML={{ __html: field.value || "N/A" }} 
+                        <div
+                          className={detailStyles.fieldValue}
+                          dangerouslySetInnerHTML={{ __html: field.value || "N/A" }}
                           style={{ flex: 1 }}
                         />
                       ) : (
-                        <span className={styles.fieldValue}>
+                        <span className={detailStyles.fieldValue}>
                           {field.value || "N/A"}
                         </span>
                       )}
                       <Pencil
                         size={18}
-                        className={styles.editIcon}
+                        className={detailStyles.editIcon}
                         onClick={() => {
                           setEditingField(field.key);
                           setEditValue(field.value || "");
@@ -416,28 +422,28 @@ const AddState = () => {
             </div>
           ))}
 
-          <div className={styles.detailRow} style={{ gridColumn: "1 / span 2", borderBottom: 'none' }}>
-            <div className={styles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start" }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "12px" }}>Preview Image</label>
-              <div className={styles.fieldValueWrapper}>
-                <div 
-                  className={styles.detailImageContainer} 
+          <div className={`${detailStyles.detailRow} ${detailStyles.imageRow}`}>
+            <div className={detailStyles.inlineRowWrapper}>
+              <label className={detailStyles.fieldLabel}>Preview Image</label>
+              <div className={detailStyles.fieldValueWrapper}>
+                <div
+                  className={detailStyles.detailImageContainer}
                   onClick={() => document.getElementById("stateDetailImageInput").click()}
                 >
                   {selectedState?.image ? (
-                    <div className={styles.detailImageWrapper}>
+                    <div className={detailStyles.detailImageWrapper}>
                       <img
                         src={selectedState.image}
                         alt="State Preview"
-                        className={styles.detailPreviewImg}
+                        className={detailStyles.detailPreviewImg}
                       />
-                      <div className={styles.imageEditOverlay}>
+                      <div className={detailStyles.imageEditOverlay}>
                         <Upload size={20} />
                         <span>Change Image</span>
                       </div>
                     </div>
                   ) : (
-                    <div className={styles.detailImageFallback}>
+                    <div className={detailStyles.detailImageFallback}>
                       <Tag size={48} color="#a3aed0" />
                       <span>Upload Image</span>
                     </div>
@@ -453,20 +459,15 @@ const AddState = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading States..." />}
-      {isError && (
-        <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
-          ⚠️ Failed to load states. Please check your connection and try again.
-        </div>
-      )}
 
       <div className={commonStyles.header}>
-        <h2 className={commonStyles.title}>State Management</h2>
+        <h1 className={commonStyles.title}>State Management</h1>
 
-        <div className={commonStyles.actions}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Bar grouped with buttons */}
-          <div className={commonStyles.searchContainer}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <Search className={commonStyles.searchIcon} size={16} />
             <input
               type="text"
@@ -476,6 +477,7 @@ const AddState = () => {
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
+                  setCurrentPage(1);
                   setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
                   setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
                 }
@@ -483,7 +485,7 @@ const AddState = () => {
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
@@ -500,7 +502,7 @@ const AddState = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Filter States</span>
                     <X
@@ -540,12 +542,12 @@ const AddState = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+            <Download size={14} /> {selection.label}
           </button>
 
           {/* Column Manager */}
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -559,7 +561,7 @@ const AddState = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -608,29 +610,31 @@ const AddState = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-          columns={dynamicColumns}
-          data={paginatedData}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
+            data={paginatedData}
+            sortConfig={sortConfig}
+            onSort={(key) => {
+              setCurrentPage(1);
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }));
+            }}
+          />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={states.length}
+            totalItems={data?.total ?? 0}
             onPageChange={setCurrentPage}
             itemName="states"
-          />
+          /></div>
         )}
       </div>
 
@@ -641,7 +645,7 @@ const AddState = () => {
       >
         <StateForm
           onClose={() => setIsModalOpen(false)}
-          onSuccess={() => queryClient.invalidateQueries(["states"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["states"] })}
         />
       </Modal>
     </div>

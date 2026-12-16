@@ -1,0 +1,19 @@
+.container { box-sizing:border-box; padding:16px 20px 24px; min-width:0; background:#fff; font-size:14px; container-type:inline-size; }
+.header { display:flex; align-items:center; gap:12px; }
+.header h1 { margin:0; font-size:24px; font-weight:700; line-height:32px; color:#1b2559; }
+.back { display:inline-flex; align-items:center; gap:6px; border:0; border-radius:6px; padding:8px 12px; background:#f4f7fe; color:#1b2559; cursor:pointer; font:inherit; }
+.tabs { display:flex; margin:8px 0 16px; border-bottom:1px solid #f4f7fe; }
+.tabs span { padding:10px 0; border-bottom:1px solid #000; line-height:20px; }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; border:1px solid #e0e5f2; border-radius:15px; padding:8px 20px; }
+.field { display:grid; grid-template-columns:minmax(100px,35%) minmax(0,1fr); align-items:center; gap:12px; padding:12px 0; min-width:0; border-bottom:1px solid #e0e5f2; min-height:28px; }
+.field:nth-last-child(-n+2) { border-bottom:0; }
+.field label,.label { color:#707eae; font-size:14px; font-weight:500; line-height:20px; }
+.value,.controls { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
+.value span { color:#1b2559; font-size:14px; font-weight:400; line-height:20px; overflow-wrap:anywhere; text-align:right; min-width:0; }
+.value button,.controls button { flex-shrink:0; display:grid; place-items:center; width:28px; height:28px; border:0; background:transparent; border-radius:6px; color:#1089cb; cursor:pointer; }
+.controls input { flex:1; min-width:0; width:100%; box-sizing:border-box; padding:8px; border:1px solid #e0e5f2; border-radius:8px; font:inherit; color:#1b2559; }
+.controls .save { color:#05a879; }.controls .cancel { color:#ee5d50; }
+.container button:disabled { opacity:.5; cursor:not-allowed; }.container button:focus-visible,.controls input:focus-visible { outline:2px solid #1089cb; outline-offset:2px; }
+.error { display:flex; flex-wrap:wrap; gap:12px; align-items:center; color:#b42318; }
+@container (max-width:760px) { .grid { grid-template-columns:minmax(0,1fr); padding:8px 12px; }.field:nth-last-child(2) { border-bottom:1px solid #e0e5f2; } }
+@media(max-width:600px) { .container { padding:12px; }.header h1 { font-size:22px; } }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layout, FileText, Hash, Check, X, ArrowRight, Package, ChevronRight } from "lucide-react";
 import { createSubservice, updateSubservice, addSubserviceProducts } from "../../services/serviceServices";
@@ -9,13 +9,23 @@ import { toast } from "react-hot-toast";
 const SubserviceForm = ({ serviceId, subservice, onClose }) => {
   const queryClient = useQueryClient();
 
-  const [formData, setFormData] = useState({
-    name: "",
-    slug: "",
-    description: "",
-    displayOrder: 0,
-    componentIds: []
-  });
+  const [formData, setFormData] = useState(() =>
+    subservice
+      ? {
+          name: subservice.name || "",
+          slug: subservice.slug || "",
+          description: subservice.description || "",
+          displayOrder: subservice.displayOrder || 0,
+          componentIds: subservice.componentIds || subservice.productIds || [],
+        }
+      : {
+          name: "",
+          slug: "",
+          description: "",
+          displayOrder: 0,
+          componentIds: [],
+        },
+  );
 
   // --- Fetch Components for Selection ---
   const { data: componentsRes = [] } = useQuery({
@@ -32,18 +42,6 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
     if (Array.isArray(res?.data?.components)) return res.data.components;
     return [];
   }, [componentsRes]);
-
-  useEffect(() => {
-    if (subservice) {
-      setFormData({
-        name: subservice.name || "",
-        slug: subservice.slug || "",
-        description: subservice.description || "",
-        displayOrder: subservice.displayOrder || 0,
-        componentIds: subservice.componentIds || subservice.productIds || []
-      });
-    }
-  }, [subservice]);
 
   const mutation = useMutation({
     mutationFn: async (data) => {

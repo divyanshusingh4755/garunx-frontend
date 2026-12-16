@@ -116,7 +116,7 @@ const AddPackagePage = () => {
         );
         navigate(`/packages/${id}`);
       } else {
-        navigate("/manage-package");
+        navigate("/packages");
       }
     } catch (err) {
       console.error(err);
@@ -130,7 +130,7 @@ const AddPackagePage = () => {
       {isCategoriesLoading && <Loader fullPage={true} text="Loading Categories..." />}
       <div className={styles.header}>
         <button
-          onClick={() => navigate("/manage-package")}
+          onClick={() => navigate("/packages")}
           className={styles.backBtn}
         >
           <ArrowLeft size={20} />
@@ -304,7 +304,7 @@ const AddPackagePage = () => {
             <button
               type="button"
               className="gx-btn-neutral"
-              onClick={() => navigate("/manage-package")}
+              onClick={() => navigate("/packages")}
             >
               Cancel
             </button>

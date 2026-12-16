@@ -40,7 +40,7 @@ export const fetchPolicies = async (params = {}) => {
 export const updatePolicy = async (id, data) => {
   const tid = toast.loading("Updating policy...");
   try {
-    const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+    const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
     const response = await axiosInstance.put(
       POLICY_ENDPOINTS.UPDATE_POLICY(id),
       restOfData

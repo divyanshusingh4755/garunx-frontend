@@ -230,7 +230,8 @@ export const deletePackageTierMap = async (packageId, tierId) => {
 };
 
 // 11. Bulk Save Package Tier Services Pricing (POST /package-tier-pricing/bulk)
-export const bulkSavePackagePricing = async (payload, isDelete = false, showToast = true) => {
+export const bulkSavePackagePricing = async (payload, _isDelete = false, showToast = true) => {
+  void _isDelete;
   const tid = showToast ? toast.loading("Saving package pricing...") : null;
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.BULK_PACKAGE_TIER_PRICING, payload);

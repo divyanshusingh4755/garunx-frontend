@@ -126,3 +126,26 @@
     gap: 10px;
   }
 }
+.notificationRoot { position: relative; flex-shrink: 0; }
+.bellButton { border: 0; position: relative; padding: 0; }
+.unreadBadge { position: absolute; top: -4px; right: -5px; background: #dc2626; color: white; border: 2px solid white; border-radius: 20px; min-width: 20px; height: 20px; padding: 0 3px; display: grid; place-items: center; font-size: 10px; font-weight: 700; box-sizing: border-box; }
+.notificationPanel { position: absolute; top: calc(100% + 12px); right: 0; width: min(390px, calc(100vw - 32px)); background: white; border: 1px solid #e2e8f0; border-radius: 15px; box-shadow: 0 12px 32px #0f172a20; color: #1e293b; overflow: hidden; text-align: left; }
+.notificationHeading, .notificationToolbar, .notificationFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; }
+.notificationHeading strong { display: block; font-size: 16px; }
+.notificationHeading small, .notificationText small { color: #64748b; font-size: 12px; }
+.notificationPanel button { border: 0; background: transparent; color: #0369a1; font: inherit; font-size: 12px; cursor: pointer; padding: 6px 8px; border-radius: 6px; }
+.notificationPanel button:hover:not(:disabled) { background: #e0f2fe; }
+.notificationPanel button:disabled { opacity: .45; cursor: default; }
+.notificationToolbar > div { display: flex; gap: 4px; }
+.notificationToolbar .selectedFilter { background: #e0f2fe; font-weight: 600; }
+.notificationList { max-height: min(420px, 55vh); overflow-y: auto; }
+.notificationRow { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #f1f5f9; }
+.unreadRow { background: #f0f9ff; border-left: 3px solid #0284c7; padding-left: 13px; }
+.notificationText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notificationText strong { font-size: 14px; font-weight: 600; }
+.notificationText p { margin: 4px 0 6px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+.notificationActions { display: flex; align-items: flex-start; }
+.notificationActions button { padding: 5px; }
+.notificationStatus { padding: 20px 16px; margin: 0; text-align: center; font-size: 13px; color: #64748b; }
+.notificationFooter { border-bottom: 0; font-size: 12px; }
+@media (max-width: 768px) { .notificationPanel { position: fixed; top: 72px; right: 16px; } }

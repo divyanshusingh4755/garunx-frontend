@@ -2,12 +2,12 @@ import React, { useRef, useMemo } from 'react';
 import JoditEditor from 'jodit-react';
 import styles from "./richTextEditor.module.css"; // Keep importing to avoid breaking existing classes if used as wrapper
 
-const RichTextEditor = ({ value, onChange, placeholder = "Enter description..." }) => {
+const RichTextEditor = ({ value, onChange, placeholder = "" }) => {
   const editor = useRef(null);
 
   const config = useMemo(() => ({
     readonly: false,
-    placeholder: placeholder || 'Start typing...',
+    placeholder: placeholder || '',
     enableDragAndDropFileToEditor: true,
     uploader: {
       insertImageAsBase64URI: true
@@ -23,7 +23,6 @@ const RichTextEditor = ({ value, onChange, placeholder = "Enter description..." 
         config={config}
         tabIndex={1}
         onBlur={newContent => onChange(newContent)}
-        onChange={newContent => {}}
       />
     </div>
   );

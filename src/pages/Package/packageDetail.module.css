@@ -711,3 +711,45 @@
   padding-right: 8px;
 }
 
+
+/* Package detail — isolated spacing and typography refinement. */
+.container { box-sizing: border-box; padding: 16px 20px 24px; min-height: 0; min-width: 0; font-size: 14px; }
+.tableCard { padding: 0; border-radius: 15px; min-width: 0; }
+.tableTitle { font-size: 24px; line-height: 32px; margin: 0; }
+.backBtn { margin: 0; padding: 6px 0; flex-shrink: 0; }
+.pageHeader { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.tabsHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; border-bottom: 1px solid #e2e8f0; margin-bottom: 16px; }
+.tabNav { gap: 4px 24px; min-width: 0; border: 0; margin: 0; }
+.tabNav span { padding: 10px 0; line-height: 20px; }
+.contentBody { min-width: 0; }
+.detailsGridContainer { box-sizing: border-box; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; padding: 8px 20px 20px; border: 1px solid #e0e5f2; }
+.detailColumn { min-width: 0; }
+.detailColumn:nth-child(3) { grid-column: 1 / -1; margin-top: 0; }
+.detailRow { padding: 12px 0; border-bottom: 1px solid #e0e5f2 !important; min-width: 0; }
+.fieldLabel { display: block; min-width: 0; line-height: 20px; margin-bottom: 4px; }
+.fieldValueContainer { min-height: 28px; min-width: 0; }
+.displayValueGroup { gap: 8px; align-items: flex-start; min-width: 0; }
+.fieldDisplayValue, .htmlContentDisplay { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.inlineEditBtn { color: #1089cb; flex-shrink: 0; min-width: 28px; min-height: 28px; }
+.inlineInput, .inlineSelect, .inlineTextarea, .priceInput, .searchBox input { box-sizing: border-box; max-width: 100%; min-width: 0; font-size: 14px; }
+.editActions, .rteToolbar, .modalFooterActions { flex-wrap: wrap; }
+.htmlContentDisplay img, .rteEditor img { max-width: 100%; height: auto; }
+.htmlContentDisplay table, .rteEditor table { display: block; max-width: 100%; overflow-x: auto; }
+.imageSectionBottom { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 16px; padding-top: 16px; align-items: start; }
+.imageSectionBottom > div { min-width: 0; }
+.detailImageWrapper, .detailImageFallback { height: 200px; border-radius: 12px; box-sizing: border-box; }
+.detailPreviewImg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.subSectionHeader, .inclusionSectionHeader, .boxHeader { gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.subSectionTitle, .sectionTitle { font-size: 16px; line-height: 24px; margin: 0; }
+.addNewBtn { padding: 8px 14px; border-radius: 8px; font-weight: 500; line-height: 20px; }
+.tableWrapper { box-sizing: border-box; min-width: 0; padding: 16px; border: 1px solid #e0e5f2; border-radius: 15px; overflow-x: auto; }
+.inclusionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.managementBox, .componentFormCard { min-width: 0; padding: 16px; }
+.modalFooterActions { margin-top: 16px; padding-top: 12px; }
+@media (max-width: 900px) {
+  .detailsGridContainer, .inclusionGrid, .imageSectionBottom { grid-template-columns: minmax(0, 1fr); }
+  .imageSectionBottom { gap: 16px; }
+  .detailsGridContainer, .tableWrapper { padding: 12px; }
+  .tabNav { gap: 4px 16px; }
+}
+@media (max-width: 600px) { .container { padding: 12px; } }

@@ -40,7 +40,7 @@ export const fetchTiers = async (params = {}) => {
 export const updateTier = async (id, data) => {
   const tid = toast.loading("Updating tier details...");
   try {
-    const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+    const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
     const response = await axiosInstance.put(
       API_ENDPOINTS.UPDATE_TIER(id),
       restOfData,
@@ -93,8 +93,8 @@ export const removeTier = async (id) => {
 };
 
 export const updateTierStatusAPI = async (id, payload, isChecking = false) => {
-  const tid = isChecking 
-    ? toast.loading("Checking impact...") 
+  const tid = isChecking
+    ? toast.loading("Checking impact...")
     : toast.loading("Updating tier status...");
 
   try {
@@ -108,7 +108,7 @@ export const updateTierStatusAPI = async (id, payload, isChecking = false) => {
     }
 
     if (isChecking) {
-       toast.dismiss(tid);
+      toast.dismiss(tid);
     } else {
       toast.success("Tier status updated successfully", { id: tid });
     }
@@ -118,4 +118,10 @@ export const updateTierStatusAPI = async (id, payload, isChecking = false) => {
     toast.error(msg, { id: tid });
     throw error;
   }
+};
+
+export const fetchTierById = async (id) => {
+  const { data } = await axiosInstance.get(API_ENDPOINTS.GET_TIER_BY_ID(id));
+  if (data?.success !== true || !data.data) throw new Error(data?.message || "Tier not found");
+  return data.data;
 };

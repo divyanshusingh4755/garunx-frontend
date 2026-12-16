@@ -1,4 +1,8 @@
-import React, { useState, useMemo, useEffect } from "react";
+import detailUI from "../../../styles/adminDetail.module.css";
+import { collectListing, searchSortListing } from "../../listingCollection";
+import useListingSelection from "../../../components/UI/Table/useListingSelection";
+import listing from "../../../styles/listing.module.css";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -11,12 +15,10 @@ import {
   Loader2,
   Download,
 } from "lucide-react";
-import { exportDataAPI, extractExportId } from "../../../utils/exportUtils";
 import {
   fetchAllRoles,
   updateRole,
 } from "../../../services/rbacServices";
-import usersStyles from "../../Users/users.module.css";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -37,7 +39,7 @@ const MASTER_COLUMN_CONFIGS = {
 const ManageRoles = () => {
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
-  const [selectedRole, setSelectedRole] = useState(null);
+  const [selectedRoleState, setSelectedRole] = useState(null);
 
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -48,7 +50,7 @@ const ManageRoles = () => {
   const [appliedSearch, setAppliedSearch] = useState("");
 
   // Debounce Search Logic
-  
+
 
   const [sortConfig, setSortConfig] = useState({
     key: "name",
@@ -69,26 +71,34 @@ const ManageRoles = () => {
 
   // --- Fetch Data ---
   const { data: rolesResponse, isLoading, isError } = useQuery({
-    queryKey: ["roles", appliedSearch, sortConfig],
-    queryFn: () =>
-      fetchAllRoles({
-        searchTerm: appliedSearch || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-      }),
+    queryKey: ["roles"],
+    queryFn: () => collectListing(fetchAllRoles, {}),
   });
 
   const roles = useMemo(() => {
     return Array.isArray(rolesResponse) ? rolesResponse : (rolesResponse?.data || []);
   }, [rolesResponse]);
 
+  const selectedRoleId =
+    selectedRoleState?._id?.$oid ||
+    selectedRoleState?._id ||
+    selectedRoleState?.id;
+  const selectedRole = useMemo(
+    () =>
+      roles.find((role) =>
+        String(role._id?.$oid || role._id || role.id) ===
+        String(selectedRoleId)
+      ) || selectedRoleState,
+    [roles, selectedRoleId, selectedRoleState]
+  );
+
   const updateMutation = useMutation({
     mutationFn: (payload) =>
       updateRole({ id: selectedRole._id?.$oid || selectedRole._id, payload }),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["roles"]);
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
       const newData = updatedData.data || updatedData;
-      
+
       const normalizedData = {
         ...newData,
         id: newData._id?.$oid || newData._id,
@@ -103,37 +113,23 @@ const ManageRoles = () => {
     }
   });
 
-  const filteredData = useMemo(() => {
-    if (!Array.isArray(roles)) return [];
-    return roles;
-  }, [roles]);
+  const filteredData = useMemo(() => searchSortListing(roles, appliedSearch, ["name", "key", "description", "module"], sortConfig), [roles, appliedSearch, sortConfig]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
 
   const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (Math.min(currentPage, totalPages) - 1) * itemsPerPage;
     return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, currentPage]);
+  }, [filteredData, currentPage, totalPages]);
 
-  // Sync selectedRole with fresh data whenever roles change
-  useEffect(() => {
-    if (selectedRole && Array.isArray(roles)) {
-      const selectedId = selectedRole._id?.$oid || selectedRole._id;
-      const updatedRole = roles.find(r => (r._id?.$oid || r._id) === selectedId);
-      if (updatedRole) {
-        setSelectedRole(updatedRole);
-      }
-    }
-  }, [roles]);
-
+  const pageToShow = Math.min(currentPage, totalPages);
 
   // Handlers
-  const handleExport = () => {
-    exportDataAPI("/rbac/roles/export", { roleIds: filteredData.map(extractExportId).filter(Boolean) }, "Roles_Report");
-  };
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, appliedSearch, sortConfig]), isLoading || isError);
+  const handleExport = () => selection.runExport("/rbac/roles/export", "roleIds", "Roles_Report");
 
   const handleEdit = (item) => {
     setSelectedRole(item);
@@ -232,21 +228,21 @@ const ManageRoles = () => {
 
   if (view === "detail" && selectedRole) {
     return (
-      <div className={styles.container}>
-        <div className={styles.tableHeaderSection}>
+      <div className={detailUI.container}>
+        <div className={detailUI.tableHeaderSection}>
           <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
-            <h2 className={styles.tableTitle}>Role Details</h2>
+            <h2 className={detailUI.tableTitle}>Role Details</h2>
           </div>
         </div>
 
-        <div className={styles.tabNav}>
-          <span className={styles.activeTab}>Details Overview</span>
+        <div className={detailUI.tabNav}>
+          <span className={detailUI.activeTab}>Details Overview</span>
         </div>
 
-        <div className={styles.detailViewContainer}>
+        <div className={detailUI.detailViewContainer}>
           {[
             { label: "Role Name", key: "name", value: selectedRole.name },
             { label: "Role Key", key: "key", value: selectedRole.key },
@@ -256,19 +252,19 @@ const ManageRoles = () => {
               value: selectedRole.description,
             },
           ].map((field) => (
-            <div 
-              key={field.key} 
-              className={styles.detailRow}
+            <div
+              key={field.key}
+              className={detailUI.detailRow}
               style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
             >
-              <div className={styles.inlineRowWrapper} style={field.key === "description" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
-                <label className={styles.fieldLabel} style={field.key === "description" ? { marginBottom: "12px" } : {}}>{field.label}</label>
-                <div className={styles.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+              <div className={`${detailUI.inlineRowWrapper} ${field.key === "description" ? detailUI.stackedRow : ""}`}>
+                <label className={detailUI.fieldLabel}>{field.label}</label>
+                <div className={detailUI.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
                   {editingField === field.key ? (
-                    <div className={styles.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                    <div className={detailUI.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
                       {field.key === "description" ? (
                         <textarea
-                          className={styles.inlineInput}
+                          className={detailUI.inlineInput}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           style={{ minHeight: "100px", resize: "vertical" }}
@@ -276,7 +272,7 @@ const ManageRoles = () => {
                         />
                       ) : (
                         <input
-                          className={styles.inlineInput}
+                          className={detailUI.inlineInput}
                           value={editValue}
                           onChange={(e) => setEditValue(field.key === "key" ? e.target.value.toUpperCase() : e.target.value)}
                           autoFocus
@@ -284,28 +280,28 @@ const ManageRoles = () => {
                       )}
                       <Check
                         size={18}
-                        className={styles.saveIcon}
+                        className={detailUI.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
                         style={field.key === "description" ? { marginTop: "10px" } : {}}
                       />
                       <X
                         size={18}
-                        className={styles.cancelIcon}
+                        className={detailUI.cancelIcon}
                         onClick={() => setEditingField(null)}
                         style={field.key === "description" ? { marginTop: "10px" } : {}}
                       />
                     </div>
                   ) : (
                     <>
-                      <span className={styles.fieldValue} style={field.key === "description" ? { whiteSpace: "pre-wrap", wordBreak: "break-word" } : {}}>
+                      <span className={detailUI.fieldValue} style={field.key === "description" ? { whiteSpace: "pre-wrap", wordBreak: "break-word" } : {}}>
                         {field.value || "N/A"}
                       </span>
                       <Pencil
                         size={18}
-                        className={styles.editIcon}
+                        className={detailUI.editIcon}
                         onClick={() => {
                           setEditingField(field.key);
-                          setEditValue(field.value || "");
+                          setEditValue(field.value ?? "");
                         }}
                       />
                     </>
@@ -316,27 +312,27 @@ const ManageRoles = () => {
           ))}
 
           {/* Permissions display */}
-          <div className={styles.detailRow} style={{ gridColumn: "1 / -1", alignItems: "flex-start" }}>
-            <div className={styles.inlineRowWrapper} style={{ flexDirection: "column", alignItems: "flex-start", width: "100%" }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "12px" }}>Assigned Permissions</label>
-              <div className={styles.fieldValueWrapper} style={{ width: "100%" }}>
-                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                   {selectedRole.permissions && selectedRole.permissions.length > 0 ? (
-                     selectedRole.permissions.map((p, idx) => (
-                       <span key={idx} style={{ padding: "4px 8px", background: "#f1f5f9", borderRadius: "4px", fontSize: "12px", color: "#334155", border: "1px solid #e2e8f0" }}>
-                         {typeof p === 'object' ? p.name : p}
-                       </span>
-                     ))
-                   ) : (
-                     <span style={{ color: "#888", fontSize: "14px" }}>No permissions assigned</span>
-                   )}
-                 </div>
-                 <button 
-                   onClick={() => setIsModalOpen(true)}
-                   style={{ marginTop: "15px", padding: "6px 12px", background: "#1089cb", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "13px" }}
-                 >
-                   Manage Permissions
-                 </button>
+          <div className={detailUI.detailRow} style={{ gridColumn: "1 / -1", alignItems: "flex-start" }}>
+            <div className={`${detailUI.inlineRowWrapper} ${detailUI.stackedRow}`}>
+              <label className={detailUI.fieldLabel}>Assigned Permissions</label>
+              <div className={detailUI.fieldValueWrapper} style={{ width: "100%" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                  {selectedRole.permissions && selectedRole.permissions.length > 0 ? (
+                    selectedRole.permissions.map((p, idx) => (
+                      <span key={idx} style={{ padding: "4px 8px", background: "#f1f5f9", borderRadius: "4px", fontSize: "12px", color: "#334155", border: "1px solid #e2e8f0" }}>
+                        {typeof p === 'object' ? p.name : p}
+                      </span>
+                    ))
+                  ) : (
+                    <span style={{ color: "#888", fontSize: "14px" }}>No permissions assigned</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  style={{ padding: "6px 12px", background: "#1089cb", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "13px" }}
+                >
+                  Manage Permissions
+                </button>
               </div>
             </div>
           </div>
@@ -349,10 +345,11 @@ const ManageRoles = () => {
           width="600px"
         >
           <RoleForm
+            key={selectedRole?._id?.$oid || selectedRole?._id || selectedRole?.id || "new"}
             editData={selectedRole}
             onClose={() => setIsModalOpen(false)}
             onSuccess={() => {
-              queryClient.invalidateQueries(["roles"]);
+              queryClient.invalidateQueries({ queryKey: ["roles"] });
             }}
           />
         </Modal>
@@ -361,11 +358,11 @@ const ManageRoles = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Roles</h1>
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Search roles..."
@@ -374,19 +371,18 @@ const ManageRoles = () => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   setAppliedSearch(quickSearch);
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setCurrentPage(1);
                 }
               }}
               className={commonStyles.searchInput}
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               onClick={() => setShowColManager(!showColManager)}
               className={commonStyles.secondaryBtn}
@@ -399,7 +395,7 @@ const ManageRoles = () => {
                   onClick={() => setShowColManager(false)}
                   className={commonStyles.invisibleOverlay}
                 ></div>
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <h4>Manage Columns</h4>
                     <X
@@ -437,8 +433,8 @@ const ManageRoles = () => {
         </div>
       </div>
 
-      <div className={commonStyles.card} style={{ marginTop: "20px" }}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        <div className={listing.tableScroll}>
           {isLoading ? (
             <div className={commonStyles.loadingState}>
               <Loader />
@@ -449,10 +445,11 @@ const ManageRoles = () => {
             </div>
           ) : (
             <Table
-              columns={dynamicColumns}
+              columns={[selection.column, ...dynamicColumns]}
               data={paginatedData}
               sortConfig={sortConfig}
               onSort={(key) => {
+                setCurrentPage(1);
                 setSortConfig((prev) => ({
                   key,
                   direction:
@@ -463,13 +460,13 @@ const ManageRoles = () => {
           )}
         </div>
         {!isLoading && !isError && totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={filteredData.length}
             onPageChange={setCurrentPage}
             itemName="roles"
-          />
+          /></div>
         )}
       </div>
 
@@ -480,10 +477,11 @@ const ManageRoles = () => {
         width="600px"
       >
         <RoleForm
+          key={selectedRole?._id?.$oid || selectedRole?._id || selectedRole?.id || "new"}
           editData={selectedRole}
           onClose={() => setIsModalOpen(false)}
           onSuccess={() => {
-            queryClient.invalidateQueries(["roles"]);
+            queryClient.invalidateQueries({ queryKey: ["roles"] });
           }}
         />
       </Modal>

@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Hash, Percent, FileText, AlignLeft, ShieldCheck } from "lucide-react";
 import { createTax, updateTax } from "../../services/taxServices";
 import styles from "../Coupon/coupon.module.css";
-import { toast } from "react-hot-toast";
 
 const generateCode = (name) => {
   return name

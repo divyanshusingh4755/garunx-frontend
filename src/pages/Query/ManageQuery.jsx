@@ -1,4 +1,7 @@
-import React, { useState, useMemo, useEffect } from "react";
+import listing from "../../styles/listing.module.css";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import { collectPages, sortRows } from "../listingBatch.mjs";
+import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
@@ -16,7 +19,6 @@ import { toast } from "react-hot-toast";
 import { fetchAllQueries, fetchQueryDetails, replyToQuery, updateQueryStatus, updateQueryPriority, updateQueryCategory, assignQuery } from "../../services/queryServices";
 import usersStyles from "../Users/users.module.css";
 import Cookies from "js-cookie";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import ErrorBoundary from "../../components/UI/ErrorBoundary/ErrorBoundary";
@@ -124,7 +126,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
       } else {
         toast.error("Could not find admin ID from session");
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to decode token");
     }
   };
@@ -134,7 +136,6 @@ const QueryDetailView = ({ queryId, onBack }) => {
 
   const queryInfo = detailData?.data?.query || detailData?.query || {};
   const messages = detailData?.data?.messages || detailData?.messages || [];
-  const activities = detailData?.data?.activities || detailData?.activities || [];
 
   const currentStatus = queryInfo.status || "";
   const currentPriority = queryInfo.priority || "";
@@ -142,7 +143,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
 
   const renderActionModal = () => {
     if (!activeModal) return null;
-    
+
     const isStatus = activeModal === "STATUS";
     const isPriority = activeModal === "PRIORITY";
     const isCategory = activeModal === "CATEGORY";
@@ -239,23 +240,23 @@ const QueryDetailView = ({ queryId, onBack }) => {
   return (
     <div className={styles.container}>
       {renderActionModal()}
-        <div className={styles.tableHeaderSection}>
-          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
-            <button className={commonStyles.backBtn} onClick={onBack}>
-              <ArrowLeft size={18} />
-            </button>
-            <h2 className={styles.tableTitle}>Query Details - {queryInfo.queryReference || "N/A"}</h2>
-          </div>
+      <div className={styles.tableHeaderSection}>
+        <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
+          <button className={commonStyles.backBtn} onClick={onBack}>
+            <ArrowLeft size={18} />
+          </button>
+          <h2 className={styles.tableTitle}>Query Details - {queryInfo.queryReference || "N/A"}</h2>
         </div>
+      </div>
 
       <div className={styles.tabNav} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span className={styles.activeTab}>Overview &amp; Messages</span>
         <div style={{ display: "flex", gap: "16px", alignItems: "center", paddingRight: "8px" }}>
-          
+
           {/* Helper for badge colors */}
           {(() => {
             const getStatusStyle = (val) => {
-              switch(val) {
+              switch (val) {
                 case 'ONGOING': return { bg: '#fef3c7', text: '#92400e', border: '#fde68a' };
                 case 'RESOLVED': return { bg: '#dcfce7', text: '#166534', border: '#bbf7d0' };
                 case 'CLOSED': return { bg: '#f1f5f9', text: '#475569', border: '#e2e8f0' };
@@ -263,8 +264,8 @@ const QueryDetailView = ({ queryId, onBack }) => {
               }
             };
             const getPriorityStyle = (val) => {
-              if(val === 'HIGH' || val === 'CRITICAL') return { bg: '#fee2e2', text: '#991b1b', border: '#fecaca' };
-              if(val === 'MEDIUM') return { bg: '#ffedd5', text: '#9a3412', border: '#fed7aa' };
+              if (val === 'HIGH' || val === 'CRITICAL') return { bg: '#fee2e2', text: '#991b1b', border: '#fecaca' };
+              if (val === 'MEDIUM') return { bg: '#ffedd5', text: '#9a3412', border: '#fed7aa' };
               return { bg: '#f1f5f9', text: '#475569', border: '#e2e8f0' };
             };
             const getCategoryStyle = () => ({ bg: '#f3e8ff', text: '#6b21a8', border: '#e9d5ff' });
@@ -340,7 +341,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
               <p style={{ fontSize: '12px', color: '#64748b' }}>Subject</p>
               <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.subject || "N/A"}</p>
             </div>
-            
+
             {/* Assignment Section */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px dashed #cbd5e1" }}>
               <div>
@@ -385,7 +386,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
               </div>
               <div>
                 <p style={{ fontSize: '12px', color: '#64748b' }}>Date Created</p>
-                <p style={{ fontSize: '14px', color: '#334155' }}>{new Date(queryInfo.createdAt || Date.now()).toLocaleDateString()}</p>
+                <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.createdAt ? new Date(queryInfo.createdAt).toLocaleDateString() : "—"}</p>
               </div>
             </div>
           </div>
@@ -401,8 +402,8 @@ const QueryDetailView = ({ queryId, onBack }) => {
               {messages.map((msg) => {
                 const isUser = msg.senderType === "USER";
                 return (
-                  <div key={msg._id} style={{ 
-                    display: 'flex', gap: '12px', 
+                  <div key={msg._id} style={{
+                    display: 'flex', gap: '12px',
                     flexDirection: isUser ? 'row' : 'row-reverse',
                     alignSelf: isUser ? 'flex-start' : 'flex-end',
                     maxWidth: '85%'
@@ -423,9 +424,9 @@ const QueryDetailView = ({ queryId, onBack }) => {
                           {new Date(msg.createdAt).toLocaleString()}
                         </span>
                       </div>
-                      <div style={{ 
-                        background: isUser ? '#fff' : '#e0f2fe', 
-                        padding: '12px 16px', 
+                      <div style={{
+                        background: isUser ? '#fff' : '#e0f2fe',
+                        padding: '12px 16px',
                         borderRadius: '12px',
                         border: '1px solid',
                         borderColor: isUser ? '#e2e8f0' : '#bae6fd',
@@ -516,10 +517,11 @@ const ManageQuery = () => {
   });
 
   // Debounce Search Logic
-  
+
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);
+    setCurrentPage(1);
     if (quickSearch !== tempFilters.searchTerm) {
       setQuickSearch(tempFilters.searchTerm);
     }
@@ -530,6 +532,7 @@ const ManageQuery = () => {
     const reset = { searchTerm: "", priority: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
+    setCurrentPage(1);
     setQuickSearch("");
     setShowFilters(false);
   };
@@ -550,9 +553,9 @@ const ManageQuery = () => {
   ]);
 
   // --- Fetch Data ---
-  const { data: queriesRes, isLoading, isError: isQueriesError, error: queriesError } = useQuery({
-    queryKey: ["queries", appliedFilters, sortConfig],
-    queryFn: () => fetchAllQueries({}),
+  const { data: queriesRes, isLoading, refetch, isError: isQueriesError, error: queriesError } = useQuery({
+    queryKey: ["queries", "listing"],
+    queryFn: () => collectPages(fetchAllQueries),
   });
 
   if (isQueriesError) {
@@ -562,9 +565,9 @@ const ManageQuery = () => {
   const filteredData = useMemo(() => {
     const list = Array.isArray(queriesRes) ? queriesRes : (queriesRes?.data || []);
     if (!Array.isArray(list)) return [];
-    
+
     let filtered = list;
-    
+
     // Status Filter (Tabs)
     if (activeStatus !== "ALL") {
       filtered = filtered.filter((q) => q.status === activeStatus);
@@ -573,8 +576,8 @@ const ManageQuery = () => {
     // Client-side search & priority filter
     if (appliedFilters.searchTerm) {
       const lowerTerm = appliedFilters.searchTerm.toLowerCase();
-      filtered = filtered.filter(q => 
-        q.subject?.toLowerCase().includes(lowerTerm) || 
+      filtered = filtered.filter(q =>
+        q.subject?.toLowerCase().includes(lowerTerm) ||
         q.queryReference?.toLowerCase().includes(lowerTerm) ||
         q.requesterId?.fullName?.toLowerCase().includes(lowerTerm)
       );
@@ -583,18 +586,19 @@ const ManageQuery = () => {
       filtered = filtered.filter(q => q.priority === appliedFilters.priority);
     }
 
-    return filtered;
-  }, [queriesRes, activeStatus, appliedFilters]);
+    return sortRows(filtered, sortConfig, (row, key) => key === "date" ? row.createdAt : key === "user" ? row.requesterId?.fullName : row[key]);
+  }, [queriesRes, activeStatus, appliedFilters, sortConfig]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (pageToShow - 1) * itemsPerPage;
     return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, currentPage]);
+  }, [filteredData, pageToShow]);
 
   // Handlers
   const handleView = (item) => {
@@ -607,9 +611,6 @@ const ManageQuery = () => {
     setSelectedQueryId(null);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/queries/export", { queryIds: filteredData.map(extractExportId).filter(Boolean) }, "Queries_Report");
-  };
 
   const toggleColumn = (key) => {
     setVisibleKeys((prev) =>
@@ -628,7 +629,7 @@ const ManageQuery = () => {
         config.render = (row) => {
           const req = row.requesterId || {};
           return (
-            <div 
+            <div
               style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
               onClick={() => handleView(row)}
               className={styles.locationNameLink}
@@ -655,7 +656,7 @@ const ManageQuery = () => {
         config.render = (row) => (
           <div
             style={{
-              maxWidth: "200px",
+              maxWidth: "400px",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -678,9 +679,9 @@ const ManageQuery = () => {
         config.render = (row) => {
           const isHigh = row.priority === "HIGH";
           return (
-            <span style={{ 
-              fontSize: "12px", 
-              padding: "2px 8px", 
+            <span style={{
+              fontSize: "12px",
+              padding: "2px 8px",
               borderRadius: "12px",
               background: isHigh ? '#fef2f2' : '#f1f5f9',
               color: isHigh ? '#ef4444' : '#64748b',
@@ -693,7 +694,7 @@ const ManageQuery = () => {
       } else if (key === "date") {
         config.render = (row) => (
           <span style={{ fontSize: "13px", color: "#64748b" }}>
-            {new Date(row.createdAt || Date.now()).toLocaleDateString()}
+            {row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—"}
           </span>
         );
       } else if (key === "status") {
@@ -713,6 +714,8 @@ const ManageQuery = () => {
     return cols;
   }, [visibleKeys]);
 
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]), isLoading || isQueriesError);
+  const handleExport = () => selection.runExport("/queries/export", "queryIds", "Queries_Report");
   if (view === "detail" && selectedQueryId) {
     return (
       <ErrorBoundary>
@@ -722,7 +725,7 @@ const ManageQuery = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Queries..." />}
       {isQueriesError && (
         <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
@@ -731,10 +734,10 @@ const ManageQuery = () => {
       )}
 
       <div className={commonStyles.header}>
-        <h2 className={commonStyles.title}>Queries Management</h2>
+        <h1 className={commonStyles.title}>Queries Management</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Search by ID or Subject..."
@@ -750,7 +753,7 @@ const ManageQuery = () => {
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowFilters(!showFilters)}
@@ -821,12 +824,12 @@ const ManageQuery = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
           {/* Column Manager */}
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -840,7 +843,7 @@ const ManageQuery = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -873,36 +876,41 @@ const ManageQuery = () => {
           <button
             key={s}
             className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
-            onClick={() => setActiveStatus(s)}
+            onClick={() => {
+              setActiveStatus(s);
+              setCurrentPage(1);
+            }}
           >
             {s === "ALL" ? "All" : s === "PENDING" ? "Pending" : "Resolved"}
           </button>
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isQueriesError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            columns={dynamicColumns}
-            data={paginatedData}
+            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            data={isQueriesError ? [] : paginatedData}
             sortConfig={sortConfig}
-            onSort={(key) =>
+            onSort={(key) => {
+              setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
                 direction:
                   prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
+              }));
+            }}
           />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={filteredData.length}
             onPageChange={setCurrentPage}
             itemName="queries"
-          />
+          /></div>
         )}
       </div>
     </div>

@@ -108,3 +108,19 @@ export const sendPushNotification = async (payload) => {
     throw error;
   }
 };
+
+// Personal in-app notifications (not admin templates).
+export const fetchMyNotifications = async (params = {}) =>
+  (await axiosInstance.get("/notification", { params })).data.data;
+
+export const fetchUnreadNotificationCount = async () =>
+  (await axiosInstance.get("/notification/unread-count")).data.data;
+
+export const markNotificationRead = async (id) =>
+  (await axiosInstance.patch(`/notification/${id}/read`)).data.data;
+
+export const markAllNotificationsRead = async () =>
+  (await axiosInstance.patch("/notification/read-all")).data.data;
+
+export const deleteMyNotification = async (id) =>
+  (await axiosInstance.delete(`/notification/${id}`)).data.data;

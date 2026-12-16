@@ -147,8 +147,8 @@ export const toggleComponentStatus = async (id, currentStatus) => {
 };
 
 export const updateProductStatusAPI = async (id, payload, isChecking = false) => {
-  const tid = isChecking 
-    ? toast.loading("Checking impact...") 
+  const tid = isChecking
+    ? toast.loading("Checking impact...")
     : toast.loading("Updating product status...");
 
   try {
@@ -159,7 +159,7 @@ export const updateProductStatusAPI = async (id, payload, isChecking = false) =>
     );
 
     if (isChecking) {
-       toast.dismiss(tid);
+      toast.dismiss(tid);
     } else {
       toast.success("Product status updated successfully", { id: tid });
     }
@@ -200,3 +200,5 @@ export const fetchProducts = fetchComponents;
 export const fetchProductsByLocation = fetchComponentsByLocation;
 export const fetchSingleProduct = fetchSingleComponent;
 // Duplicate re-export removed – function already exported above
+
+export const fetchAdminComponents = async (params = {}) => (await axiosInstance.get("/component/admin", { params })).data;

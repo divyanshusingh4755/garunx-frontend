@@ -41,6 +41,7 @@ import ManagePackage from "./pages/Package/ManagePackage";
 import AddPackagePage from "./pages/Package/AddPackagePage";
 import PackageDetail from "./pages/Package/PackageDetail";
 import ManageTier from "./pages/Tier/ManageTier";
+import TierDetail from "./pages/Tier/TierDetail";
 import ManageItems from "./pages/Item/ManageItems";
 import BookingList from "./pages/Booking/BookingList";
 import BookingDetail from "./pages/Booking/BookingDetail";
@@ -126,18 +127,19 @@ function App() {
           <Route path="/services" element={<ManageService />} />
           <Route path="/services/add" element={<AddServicePage />} />
           <Route path="/services/:id" element={<ServiceDetail />} />
-          <Route path="/location" element={<AddLocation />} />
-          <Route path="/location/:id" element={<LocationDetail />} />
-          <Route path="/manage-location" element={<LocationList />} />
-          <Route path="/manage-city" element={<AddCity />} />
-          <Route path="/manage-state" element={<AddState />} />
+          <Route path="/locations/add" element={<AddLocation />} />
+          <Route path="/locations/:id" element={<LocationDetail />} />
+          <Route path="/locations" element={<LocationList />} />
+          <Route path="/cities" element={<AddCity />} />
+          <Route path="/states" element={<AddState />} />
           <Route path="/products" element={<ManageProduct />} />
-          <Route path="/manage-items" element={<ManageItems />} />
+          <Route path="/items" element={<ManageItems />} />
           <Route path="/categories" element={<ManageCategory />} />
-          <Route path="/manage-package" element={<ManagePackage />} />
+          <Route path="/packages" element={<ManagePackage />} />
           <Route path="/packages/add" element={<AddPackagePage />} />
           <Route path="/packages/:id" element={<PackageDetail />} />
-          <Route path="/manage-tier" element={<ManageTier />} />
+          <Route path="/tiers" element={<ManageTier />} />
+          <Route path="/tiers/:id" element={<TierDetail />} />
           <Route path="/agents" element={<Dashboard />} />
           <Route path="/policy" element={<ManagePolicy />} />
           <Route path="/banner" element={<ManageBanner />} />

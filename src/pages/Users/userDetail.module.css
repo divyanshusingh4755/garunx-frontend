@@ -98,3 +98,47 @@
 .familyCard h3 { font-size: 16px; margin: 0 0 10px 0; color: #000; }
 .familyCard p { font-size: 13px; color: #514f4d; margin: 4px 0; }
 .familyCard p strong { color: #000; }
+.profileHeading { font-size: 16px; font-weight: 600; margin: 0 0 16px; }
+.profileGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 32px; }
+.profileGrid .field { gap: 12px; align-items: flex-start; }
+.profileGrid .field label { min-width: 0; flex: 0 0 42%; }
+.profileGrid .field span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.documentGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 16px; margin: 18px 0; max-width: 900px; }
+.container button:disabled { opacity: .5; cursor: not-allowed; }
+.verificationHint { font-size: 13px; color: #5c5c5c; margin: 8px 0 0; }
+.verificationError { color: #b42318; font-size: 14px; }
+.verificationOverlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: grid; place-items: center; padding: 16px; z-index: 1000; }
+.verificationDialog { background: white; padding: 20px; border-radius: 12px; width: min(400px,100%); box-sizing: border-box; }
+.verificationDialog h3 { margin: 0 0 15px; font-size: 16px; }
+.verificationDialog textarea { display: block; width: 100%; box-sizing: border-box; min-height: 100px; padding: 10px; margin: 8px 0 15px; border: 1px solid #ddd; border-radius: 8px; }
+@media(max-width:768px) { .profileGrid { grid-template-columns: 1fr; } .tabs { gap: 12px; flex-wrap: wrap; } }
+
+/* Booking history: scoped to user and coordinator detail tabs. */
+.bookingHistoryCard { margin: 0; padding: 12px 16px 16px; min-width: 0; flex: none; }
+.bookingHistoryTable { width: 100%; height: auto; max-height: none; margin: 0; overflow-x: auto; }
+.bookingHistoryTable table { min-width: 560px; table-layout: fixed; }
+.bookingHistoryTable table th { padding: 12px 16px; font-size: 12px; font-weight: 600; vertical-align: middle; }
+.bookingHistoryTable table td { box-sizing: border-box; height: 48px; padding: 12px 16px; font-size: 14px; vertical-align: middle; }
+.bookingHistoryTable th:nth-child(1) { width: 25%; }
+.bookingHistoryTable th:nth-child(2) { width: 40%; }
+.bookingHistoryTable th:nth-child(3) { width: 35%; }
+.bookingHistoryTable td:nth-child(2) span { font-weight: 500; }
+.bookingHistoryTable td[colspan] { padding: 24px 16px !important; }
+.bookingHistoryCard > :last-child:not(.bookingHistoryTable) { margin-top: 12px; }
+@media (max-width: 768px) {
+  .bookingHistoryCard { padding: 8px; }
+  .bookingHistoryTable table th, .bookingHistoryTable table td { padding: 10px 12px; }
+}
+
+/* User booking tab only: natural table height and in-flow pagination. */
+.userBookingsCard { box-sizing: border-box; min-width: 0; width: 100%; padding: 16px 20px 20px; background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,.05); }
+.userBookingsTable { width: 100%; min-width: 0; height: auto; overflow-x: auto; margin: 0; }
+.userBookingsTable > div { height: auto; min-height: 0; display: block; }
+.userBookingsTable table { width: 100%; min-width: 700px; height: auto !important; min-height: 0 !important; table-layout: auto; }
+.userBookingsTable tbody, .userBookingsTable tr { height: auto !important; min-height: 0 !important; }
+.userBookingsTable th { padding: 8px 10px; }
+.userBookingsTable td { height: 36px; padding: 0 8px; vertical-align: middle; }
+.userBookingsPagination { padding-top: 16px; }
+.userBookingsPagination > div { position: static; padding: 0 8px; box-shadow: none; }
+.userBookingsError { padding: 20px 12px; text-align: center; color: #64748b; font-size: 14px; }
+@media (max-width: 768px) { .userBookingsCard { padding: 12px; } }

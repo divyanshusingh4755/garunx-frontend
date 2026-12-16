@@ -1,0 +1,14 @@
+.form { display: flex; flex-direction: column; gap: 12px; min-width: 0; color: #1b2559; font-size: 14px; }
+.form :global(.gx-input-grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.form :global(.gx-input-group) { min-width: 0; gap: 6px; margin: 0; }
+.form :global(.gx-label) { font-size: 14px; font-weight: 500; line-height: 20px; text-transform: none; letter-spacing: 0; }
+.form :global(.gx-input), .form :global(.gx-select), .form :global(.gx-textarea) { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 14px; line-height: 20px; border-radius: 8px; padding: 8px 12px; }
+.form :global(.gx-select) { padding-right: 36px; }
+.form :global(.gx-textarea) { min-height: 76px; resize: vertical; }
+.form :global(.gx-input):disabled, .form :global(.gx-select):disabled { background-color: #f4f7fe; color: #64748b; cursor: not-allowed; }
+.section { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid #e0e5f2; font-size: 16px; line-height: 24px; font-weight: 600; }
+.form :global(.gx-form-actions) { border-top: 1px solid #e0e5f2; padding-top: 12px; margin-top: 4px; flex-wrap: wrap; }
+.form :global(.gx-btn-primary), .form :global(.gx-btn-neutral) { padding: 8px 16px; border-radius: 8px; font-weight: 500; line-height: 20px; box-shadow: none; }
+.form :global(.gx-btn-primary):disabled { opacity: .65; cursor: not-allowed; transform: none; }
+.error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; }
+@media (max-width: 600px) { .form :global(.gx-input-grid) { grid-template-columns: minmax(0, 1fr); } }

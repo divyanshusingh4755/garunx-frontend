@@ -630,3 +630,76 @@
     font-size: 0.6875rem;
   }
 }
+
+/* Dashboard-only spacing and narrow content-column refinements. */
+.container {
+  padding-right: 8px;
+  padding-left: 8px;
+  container-type: inline-size;
+}
+
+.statLabel, .statSubtitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.statValue {
+  font-size: clamp(1.25rem, 2.2cqi, 1.6rem);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.panelHeader, .filterGroup, .queryTop, .queryMeta {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterGroup {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.dateSelect {
+  max-width: 100%;
+}
+
+.queryCard {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+}
+
+.queryRequester {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.barCol { min-width: 0; }
+.barCol:focus-visible .barTooltip { opacity: 1; }
+.refreshBtn:disabled { cursor: not-allowed; opacity: 0.7; }
+.badgeUnavailable {
+  composes: badgeSuccess;
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+.panelMessage {
+  font-size: 0.8125rem;
+  color: #64748b;
+  text-align: center;
+  padding: 12px 0;
+}
+
+/* Respond to the available dashboard width, including the expanded sidebar. */
+@container (max-width: 1050px) {
+  .lowerGrid { grid-template-columns: 1fr; }
+  .statsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 480px) {
+  .statsGrid { grid-template-columns: 1fr; }
+  .filterGroup { width: 100%; margin-left: 0; }
+  .dateSelect, .totalBookingsBadge { width: 100%; box-sizing: border-box; }
+}
+
+@media (max-width: 768px) {
+  .statsGrid { grid-template-columns: 1fr; }
+}

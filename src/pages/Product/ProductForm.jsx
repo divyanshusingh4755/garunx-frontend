@@ -10,9 +10,8 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { uploadLocationImage } from "../../services/locationServices";
-import { createComponent, updateComponent, createComponentItem } from "../../services/productServices";
+import { createComponent, updateComponent } from "../../services/productServices";
 import { fetchCategories } from "../../services/categoryServices";
-import { fetchItems } from "../../services/itemServices";
 import styles from "./productForm.module.css";
 import { toast } from "react-hot-toast";
 import RichTextEditor from "../../components/UI/RichTextEditor";
@@ -38,12 +37,6 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
     queryFn: () => fetchCategories({ isActive: true }),
   });
 
-  // --- 📡 FETCH ITEMS ---
-  const { data: itemsRes } = useQuery({
-    queryKey: ["componentItems"],
-    queryFn: () => fetchItems(),
-  });
-
   const categoriesList = useMemo(() => {
     let list = [];
     if (!categoriesRes) list = [];
@@ -55,14 +48,6 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
 
     return list.filter(cat => String(cat.type).toLowerCase() === "product");
   }, [categoriesRes]);
-
-  const itemsList = useMemo(() => {
-    if (!itemsRes) return [];
-    if (Array.isArray(itemsRes)) return itemsRes;
-    if (Array.isArray(itemsRes?.data)) return itemsRes.data;
-    if (Array.isArray(itemsRes?.data?.data)) return itemsRes.data.data;
-    return [];
-  }, [itemsRes]);
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];

@@ -1,3 +1,5 @@
+import useListingSelection from "../../../components/UI/Table/useListingSelection";
+import listing from "../../../styles/listing.module.css";
 import React, { useState, useEffect, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Eye, Download, Settings2, X } from "lucide-react";
@@ -312,8 +314,9 @@ const ManageAdminUsers = () => {
     });
   };
 
+  const selection = useListingSelection(admins, JSON.stringify([pageToFetch, search, sortConfig, status]), isLoading || isError);
   const handleExport = () => {
-    const exportData = admins.map((admin) => ({
+    const exportData = selection.exportRows.map((admin) => ({
       fullName: admin.fullName || "",
       email: admin.email || "",
       phoneNumber: admin.phoneNumber || "",
@@ -406,15 +409,15 @@ const ManageAdminUsers = () => {
 
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>
           Admin Users
         </h1>
 
-        <div className={commonStyles.actions}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
           <div
-            className={commonStyles.searchContainer}
+            className={`${commonStyles.searchContainer} ${listing.search}`}
           >
             <input
               type="search"
@@ -439,14 +442,13 @@ const ManageAdminUsers = () => {
           <button
             type="button"
             className={commonStyles.secondaryBtn}
-            disabled={isFetching || admins.length === 0}
+            disabled={selection.disabled || isFetching} title={selection.title}
             onClick={handleExport}
           >
-            <Download size={14} />
-            Export Page
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               type="button"
               className={commonStyles.secondaryBtn}
@@ -463,7 +465,7 @@ const ManageAdminUsers = () => {
                   onClick={() => setShowColManager(false)}
                 />
 
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <h4>Manage Columns</h4>
 
@@ -522,8 +524,8 @@ const ManageAdminUsers = () => {
         </p>
       )}
 
-      <div className={commonStyles.card} style={{ marginTop: "20px" }}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        <div className={listing.tableScroll}>
           {isLoading ? (
             <Loader text="Loading Administrators..." />
           ) : isError ? (
@@ -545,7 +547,7 @@ const ManageAdminUsers = () => {
             </div>
           ) : (
             <Table
-              columns={columns}
+              columns={[selection.column, ...columns]}
               data={admins}
               loading={isFetching}
               sortConfig={sortConfig}
@@ -555,13 +557,13 @@ const ManageAdminUsers = () => {
         </div>
 
         {!isLoading && !isError && (
-          <Pagination
+          <div className={listing.paginationShell}><Pagination
             currentPage={pageToFetch}
             totalPages={totalPages}
             totalItems={totalItems}
             onPageChange={setCurrentPage}
             itemName="administrators"
-          />
+          /></div>
         )}
       </div>
 

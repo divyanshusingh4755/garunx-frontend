@@ -16,11 +16,19 @@ export const loginUser = async (identifier, password) => {
       password,
       role: "ADMIN",
     });
+    const data = response.data;
+    if (!data?.success) {
+      throw new Error(data?.message || "Login failed");
+    }
+    if (!data.accessToken || !data.refreshToken || data.user?.role !== "ADMIN") {
+      throw new Error("Invalid admin login response. Please try again.");
+    }
     toast.success("Welcome back! Login successful.", { id: tid });
-    return response.data;
+    return data;
   } catch (error) {
-    toast.error(handleError(error, "Login failed"), { id: tid });
-    throw error.response?.data || { message: "Server Error" };
+    const message = handleError(error, "Login failed");
+    toast.error(message, { id: tid });
+    throw error.response?.data || { message };
   }
 };
 
@@ -41,11 +49,15 @@ export const submitAdminApplication = async (data) => {
 
   try {
     const response = await axiosInstance.post(AUTH_ENDPOINTS.ADMIN_APPLICATIONS, data);
+    if (!response.data?.success) {
+      throw new Error(response.data?.message || "Failed to submit admin application");
+    }
     toast.success("Application submitted successfully. Please wait for admin approval.", { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, "Failed to submit admin application"), { id: tid });
-    throw error.response?.data || { message: "Failed to submit admin application" };
+    const message = handleError(error, "Failed to submit admin application");
+    toast.error(message, { id: tid });
+    throw error.response?.data || { message };
   }
 };
 
@@ -80,47 +92,67 @@ export const registerUser = async (data) => {
 };
 
 export const forgotPassword = async (email) => {
-  const tid = toast.loading("Sending OTP to your email...");
-  console.log("📡 Sending OTP to:", email);
+  const tid = toast.loading("Requesting a verification code...");
   try {
     const response = await axiosInstance.post(AUTH_ENDPOINTS.FORGOT_PASSWORD, {
-      email,
+      email: email.trim().toLowerCase(),
       role: "ADMIN",
     });
-    toast.success("OTP sent successfully!", { id: tid });
-    return response.data;
+    if (response.data?.success !== true) {
+      throw new Error(response.data?.message || "Failed to request a verification code");
+    }
+    // The backend response must never be used as the user's verification code.
+    // Do not propagate any OTP returned by the current backend into UI state.
+    toast.success("Verification code request accepted.", { id: tid });
+    return { success: true };
   } catch (error) {
-    toast.error(handleError(error, "Failed to send OTP"), { id: tid });
-    throw error.response?.data || { message: "Failed to send OTP" };
+    const message = handleError(error, "Failed to request a verification code");
+    toast.error(message, { id: tid });
+    throw { message };
   }
 };
 
-export const verifyOtp = async (data) => {
+export const verifyOtp = async ({ email, otp }) => {
   const tid = toast.loading("Verifying OTP...");
   try {
-    // data = { email: "...", otp: "..." }
-    const response = await axiosInstance.post("/auth/verify-otp", data);
+    const response = await axiosInstance.post(AUTH_ENDPOINTS.VERIFY_OTP, {
+      email,
+      otp,
+    });
+    const result = response.data;
+    if (result?.success !== true) {
+      throw new Error(result?.message || "Invalid or expired OTP");
+    }
+    const verified = result.data;
+    if (verified?.role !== "ADMIN" || verified.isResetVerified !== true ||
+      typeof verified.userId !== "string" || !/^[a-f0-9]{24}$/i.test(verified.userId)) {
+      throw new Error("Could not verify an administrator password reset. Please start over.");
+    }
     toast.success("OTP verified! You can now reset password.", { id: tid });
-    return response.data;
+    return { success: true, data: { userId: verified.userId } };
   } catch (error) {
-    toast.error(handleError(error, "Invalid or expired OTP"), { id: tid });
-    throw error.response?.data || { message: "Verification failed" };
+    const message = handleError(error, "Invalid or expired OTP");
+    toast.error(message, { id: tid });
+    throw { message };
   }
 };
 
-export const resetPassword = async (payload) => {
+export const resetPassword = async ({ userId, newPassword }) => {
   const tid = toast.loading("Updating your password...");
-  console.log("📡 Saving New Password with OTP...");
   try {
-    const response = await axiosInstance.post(
-      AUTH_ENDPOINTS.RESET_PASSWORD,
-      payload,
-    );
+    const response = await axiosInstance.post(AUTH_ENDPOINTS.RESET_PASSWORD, {
+      userId,
+      newPassword,
+    });
+    if (response.data?.success !== true) {
+      throw new Error(response.data?.message || "Failed to reset password");
+    }
     toast.success("Password updated! Please login.", { id: tid });
-    return response.data;
+    return { success: true };
   } catch (error) {
-    toast.error(handleError(error, "Failed to reset password"), { id: tid });
-    throw error.response?.data || { message: "Failed to reset password" };
+    const message = handleError(error, "Failed to reset password");
+    toast.error(message, { id: tid });
+    throw { message };
   }
 };
 // 5. Upload Multiple Images

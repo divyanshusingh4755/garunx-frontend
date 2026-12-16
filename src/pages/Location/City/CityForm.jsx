@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Loader2,
@@ -28,7 +28,7 @@ const CityForm = ({ editData, onClose, onSuccess }) => {
   });
 
   // Fetch states for dropdown
-  const { data: statesRaw = [], isLoading: statesLoading } = useQuery({
+  const { data: statesRaw = [] } = useQuery({
     queryKey: ["states"],
     queryFn: fetchAllStates,
   });

@@ -1,3 +1,6 @@
+import listing from "../../styles/listing.module.css";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import { collectPages, matchesSearch } from "../listingBatch.mjs";
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, CheckCircle, Clock, Banknote, XCircle, Download, Settings2, X } from "lucide-react";
@@ -45,7 +48,7 @@ const ManagePayment = () => {
     adminNotes: "",
   });
 
-  
+
   const [visibleKeys, setVisibleKeys] = useState([
     "requestedBy",
     "amount",
@@ -53,25 +56,16 @@ const ManagePayment = () => {
     "createdAt"
   ]);
 
-  const handleExport = () => {
-    if (!withdrawals.length) return toast.error("No data to export");
-    exportToCSV(withdrawals, "Withdrawals_Report");
-  };
 
 
-  
 
-  
 
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: ["withdrawals", appliedSearch, activeTab, currentPage],
-    queryFn: () => fetchWithdrawals({
-      search: appliedSearch || undefined,
-      status: activeTab === "All" ? undefined : activeTab,
-      page: currentPage,
-      limit
-    }),
-    placeholderData: (previousData) => previousData,
+
+
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ["withdrawals", activeTab],
+    queryFn: () => collectPages(fetchWithdrawals, { status: activeTab === "All" ? undefined : activeTab.toUpperCase() }),
+
   });
 
   const withdrawals = useMemo(() => {
@@ -87,29 +81,30 @@ const ManagePayment = () => {
     } else if (Array.isArray(data?.result)) {
       list = data.result;
     }
-    
+
     // Client side filter fallback if backend doesn't handle status filtering
     if (activeTab !== "All" && Array.isArray(list)) {
-       list = list.filter(item => String(item.status || "").toUpperCase() === activeTab.toUpperCase());
+      list = list.filter(item => String(item.status || "").toUpperCase() === activeTab.toUpperCase());
     }
-    return list;
-  }, [data, activeTab]);
+    return list.filter(row => matchesSearch(row, appliedSearch, ["ownerId.fullName", "ownerId.email", "ownerId.phoneNumber", "ownerId.userReference", "_id", "status"]));
+  }, [data, activeTab, appliedSearch]);
 
-  const isServerPaginated = Boolean(data?.pagination || data?.totalPages);
-  const totalPages = data?.pagination?.pages || data?.totalPages || Math.ceil(withdrawals.length / limit) || 1;
+  const isServerPaginated = false;
+  const totalPages = Math.max(1, data?.pagination?.pages || data?.totalPages || Math.ceil(withdrawals.length / limit) || 1);
+  const pageToShow = Math.min(currentPage, totalPages);
   const totalItems = data?.pagination?.total || data?.total || withdrawals.length;
 
   const displayData = useMemo(() => {
     if (isServerPaginated) return withdrawals;
-    const startIndex = (currentPage - 1) * limit;
+    const startIndex = (pageToShow - 1) * limit;
     return withdrawals.slice(startIndex, startIndex + limit);
-  }, [withdrawals, isServerPaginated, currentPage, limit]);
+  }, [withdrawals, isServerPaginated, pageToShow, limit]);
 
   const approveMutation = useMutation({
     mutationFn: approveWithdrawal,
     onSuccess: () => {
       toast.success("Withdrawal Approved");
-      queryClient.invalidateQueries(["withdrawals"]);
+      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
     },
     onError: (err) => toast.error(err.message)
   });
@@ -119,7 +114,7 @@ const ManagePayment = () => {
     onSuccess: () => {
       toast.success("Withdrawal Processing");
       setProcessingModalState((prev) => ({ ...prev, isOpen: false }));
-      queryClient.invalidateQueries(["withdrawals"]);
+      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
     },
     onError: (err) => toast.error(err.message || "Failed to mark as processing")
   });
@@ -129,7 +124,7 @@ const ManagePayment = () => {
     onSuccess: () => {
       toast.success("Withdrawal marked as Paid");
       setPaidModalState((prev) => ({ ...prev, isOpen: false }));
-      queryClient.invalidateQueries(["withdrawals"]);
+      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
     },
     onError: (err) => toast.error(err.message || "Failed to mark withdrawal as paid")
   });
@@ -139,7 +134,7 @@ const ManagePayment = () => {
     onSuccess: () => {
       toast.success("Withdrawal Rejected");
       setRejectModalState((prev) => ({ ...prev, isOpen: false }));
-      queryClient.invalidateQueries(["withdrawals"]);
+      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
     },
     onError: (err) => toast.error(err.message || "Failed to reject withdrawal")
   });
@@ -148,7 +143,7 @@ const ManagePayment = () => {
     const cols = [];
     Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
       const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      
+
       if (key === "requestedBy") {
         config.render = (row) => {
           const owner = typeof row.ownerId === "object" ? row.ownerId : null;
@@ -177,7 +172,7 @@ const ManagePayment = () => {
           if (s === "PROCESSING") { color = "#2563eb"; bg = "#dbeafe"; }
           if (s === "PAID") { color = "#16a34a"; bg = "#dcfce7"; }
           if (s === "REJECTED") { color = "#dc2626"; bg = "#fef2f2"; }
-          
+
           return (
             <span style={{ padding: "4px 10px", borderRadius: "12px", background: bg, color: color, fontSize: "12px", fontWeight: 600 }}>
               {s || "PENDING"}
@@ -236,8 +231,8 @@ const ManagePayment = () => {
                 isPending
                   ? "Approve Withdrawal"
                   : isApproved
-                  ? "Already Approved"
-                  : "Cannot approve in current status"
+                    ? "Already Approved"
+                    : "Cannot approve in current status"
               }
               style={{
                 background: isApproved ? "#dcfce7" : "#f0fdf4",
@@ -272,10 +267,10 @@ const ManagePayment = () => {
                 isApproved
                   ? "Mark as Processing"
                   : isPending
-                  ? "Approve first before processing"
-                  : isProcessingState
-                  ? "Already Processing"
-                  : "Cannot process in current status"
+                    ? "Approve first before processing"
+                    : isProcessingState
+                      ? "Already Processing"
+                      : "Cannot process in current status"
               }
               style={{
                 background: isProcessingState ? "#dbeafe" : "#eff6ff",
@@ -312,10 +307,10 @@ const ManagePayment = () => {
                 isApproved || isProcessingState
                   ? "Mark as Paid"
                   : isPending
-                  ? "Approve first before marking paid"
-                  : s === "PAID"
-                  ? "Already Paid"
-                  : "Cannot pay in current status"
+                    ? "Approve first before marking paid"
+                    : s === "PAID"
+                      ? "Already Paid"
+                      : "Cannot pay in current status"
               }
               style={{
                 background: s === "PAID" ? "#ccfbf1" : "#f0fdfa",
@@ -351,8 +346,8 @@ const ManagePayment = () => {
                 isPending
                   ? "Reject Withdrawal"
                   : isApproved || isProcessingState || s === "PAID"
-                  ? "Cannot reject once approved"
-                  : "Already rejected"
+                    ? "Cannot reject once approved"
+                    : "Already rejected"
               }
               style={{
                 background: s === "REJECTED" ? "#fee2e2" : "#fef2f2",
@@ -380,12 +375,14 @@ const ManagePayment = () => {
     return cols;
   }, [visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
 
+  const selection = useListingSelection(displayData, JSON.stringify([pageToShow, activeTab, appliedSearch]), isLoading || isError || isFetching);
+  const handleExport = () => { if (!selection.disabled) exportToCSV(selection.exportRows.map(row => ({ requestedBy: row.ownerId?.fullName ?? row.ownerId, amount: row.amount ?? row.withdrawalAmount, status: row.status, createdAt: row.requestedAt ?? row.createdAt })), "Withdrawals_Report", visibleKeys); };
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Withdrawal Requests</h1>
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <Search className={commonStyles.searchIcon} size={18} />
             <input
               type="text"
@@ -402,11 +399,11 @@ const ManagePayment = () => {
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -419,7 +416,7 @@ const ManagePayment = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -454,7 +451,7 @@ const ManagePayment = () => {
       </div>
 
       <div className={commonStyles.tabs}>
-        {["All", "Pending", "Approved", "Processing", "Paid", "Rejected"].map(tab => (
+        {["All", "Pending", "Approved", "Processing", "Paid", "Rejected", "Cancelled"].map(tab => (
           <button
             key={tab}
             className={activeTab === tab ? commonStyles.tabActive : commonStyles.tab}
@@ -465,25 +462,26 @@ const ManagePayment = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable} style={{ overflowX: "auto", width: "100%", paddingBottom: "6px" }}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           {isLoading && !isFetching ? (
             <Loader text="Loading Withdrawals..." />
           ) : (
             <div style={{ minWidth: "1150px" }}>
-              <Table columns={dynamicColumns} data={displayData} />
+              <Table loading={isLoading} columns={[selection.column, ...dynamicColumns]} data={isError ? [] : displayData} />
             </div>
           )}
         </div>
-        
+
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={totalItems}
             onPageChange={setCurrentPage}
             itemName="withdrawals"
-          />
+          /></div>
         )}
       </div>
       <Modal

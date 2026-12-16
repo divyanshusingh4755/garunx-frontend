@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,24 +24,20 @@ import {
 } from "lucide-react";
 import {
   fetchServices,
-  removeService,
-  updateService,
   updateServiceStatusAPI
 } from "../../services/serviceServices";
-import { exportToCSV } from "../../utils/exportUtils";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
 import Table from "../../components/UI/Table/Table";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import ServiceForm from "./ServiceForm";
 import SubserviceForm from "./SubserviceForm";
-import styles from "./manageService.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
+import listing from "../../styles/listing.module.css";
 import usersStyles from "../Users/users.module.css";
-import locationStyles from "../Location/locationList.module.css";
 import { fetchCategories } from "../../services/categoryServices";
 import { fetchPackages } from "../../services/packageServices";
-import { toast } from "react-hot-toast";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -57,7 +53,7 @@ const findId = (obj) => {
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "SERVICE NAME", key: "name", sortable: true },
-  category: { header: "CATEGORY", key: "category", sortable: true },
+  category: { header: "CATEGORY", key: "category", sortable: false },
   locations: { header: "LOCATIONS", key: "locations" },
   tiers: { header: "TIERS", key: "tiers" },
   isActive: { header: "STATUS", key: "isActive" },
@@ -66,25 +62,24 @@ const MASTER_COLUMN_CONFIGS = {
 const ManageService = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [view, setView] = useState("list"); // "list" or "detail"
+  const [view] = useState("list"); // "list" or "detail"
   const [selectedService, setSelectedService] = useState(null);
 
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSubModalOpen, setIsSubModalOpen] = useState(false);
-  
+
   // Deactivation Diagnosis States
   const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
   const [diagnosisData, setDiagnosisData] = useState(null);
   const [serviceToDeactivate, setServiceToDeactivate] = useState(null);
   const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
-  const [editingSubservice, setEditingSubservice] = useState(null);
 
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [appliedFilters, setAppliedFilters] = useState({
     category: "",
   });
@@ -112,7 +107,7 @@ const ManageService = () => {
     queryFn: () => fetchCategories({})
   });
   const categoriesList = useMemo(() => {
-    console.log("📡 [ManageService API Debug]: categoriesRes:", categoriesRes);
+
     if (!categoriesRes) return [];
 
     // Check all possible response structures
@@ -129,25 +124,25 @@ const ManageService = () => {
       if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
     }
 
-    console.log("✅ [ManageService Parsed Categories]:", list);
+
     return list;
   }, [categoriesRes]);
 
-  const { data: services, isLoading, isFetching } = useQuery({
-    queryKey: ["services", page, activeStatus, appliedFilters],
+  const { data: services, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ["services", page, activeStatus, appliedFilters, sortConfig, appliedSearch],
     queryFn: () => fetchServices({
       page,
       limit: 10,
       isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-      category: appliedFilters.category || undefined
+      categoryId: appliedFilters.category || undefined, searchTerm: appliedSearch || undefined, sortBy: sortConfig.key, sortOrder: sortConfig.direction
     }),
-    placeholderData: (previousData) => previousData,
+
   });
 
   // Fetch packages for mapping IDs in impact diagnosis
   const { data: packagesRes } = useQuery({
     queryKey: ["packagesMapping"],
-    queryFn: () => fetchPackages({ limit: 1000 }),
+    queryFn: () => fetchPackages({ limit: 100 }),
   });
   const allPackagesList = useMemo(() => {
     if (!packagesRes) return [];
@@ -172,7 +167,7 @@ const ManageService = () => {
       return resolvedObjName || null;
     }
     const val = String(item);
-    
+
     // Attempt to map from context if it looks like an ID
     if (val.length === 24) {
       if (parentKey.toLowerCase().includes("package")) {
@@ -192,35 +187,13 @@ const ManageService = () => {
 
     // Hide raw numbers (like counts) or raw primitives
     if (!isNaN(val)) return null;
-    
+
     return val;
   };
 
   // Switch to full API based logic with live search
-  const displayServices = useMemo(() => {
-    let filtered = Array.isArray(services?.data) ? services.data : [];
-
-    // Local Status Filtering
-    if (activeStatus === "Active") {
-      filtered = filtered.filter(s => s.isActive !== false);
-    } else if (activeStatus === "Inactive") {
-      filtered = filtered.filter(s => s.isActive === false);
-    }
-
-    if (!searchTerm) return filtered;
-
-    const lowerSearch = searchTerm.toLowerCase();
-    return filtered.filter(s => {
-      const nameMatch = s.name?.toLowerCase().includes(lowerSearch);
-      const categoryMatch = s.category?.toLowerCase().includes(lowerSearch);
-      const locationMatch = s.locations?.some(loc => {
-        const locName = typeof loc === 'string' ? loc : (loc.name || loc.cityName || "");
-        return locName.toLowerCase().includes(lowerSearch);
-      });
-
-      return nameMatch || categoryMatch || locationMatch;
-    });
-  }, [services, searchTerm, activeStatus]);
+  const displayServices = Array.isArray(services?.data) ? services.data : [];
+  useEffect(() => { if (services && !isFetching && page > Math.max(1, services.totalPages ?? 1)) setPage(Math.max(1, services.totalPages ?? 1)); }, [services, isFetching, page]);
 
   // Sync selected service when data updates
   React.useEffect(() => {
@@ -233,49 +206,14 @@ const ManageService = () => {
     }
   }, [services, view, selectedService]);
 
-  const deleteMutation = useMutation({
-    mutationFn: removeService,
-    onSuccess: () => queryClient.invalidateQueries(["services"]),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => updateService(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries(["services"]);
-      setEditingField(null);
-    },
-  });
   const statusMutation = useMutation({
     mutationFn: ({ id, payload }) => updateServiceStatusAPI(id, payload, false),
     onSuccess: () => {
-      queryClient.invalidateQueries(["services"]);
+      queryClient.invalidateQueries({ queryKey: ["services"] });
       setDiagnosisModalOpen(false);
     },
   });
 
-  // Inline Edit States
-  const [editingField, setEditingField] = useState(null);
-  const [editValue, setEditValue] = useState("");
-
-  const handleEditClick = (field, value) => {
-    setEditingField(field);
-    setEditValue(value);
-  };
-
-  const handleSaveInline = (field) => {
-    const id = findId(selectedService);
-    updateMutation.mutate({
-      id,
-      data: { [field]: editValue },
-    });
-  };
-
-  const handleDelete = (row) => {
-    const id = findId(row);
-    if (window.confirm("Are you sure you want to deactivate this service?")) {
-      deleteMutation.mutate(id);
-    }
-  };
 
   // --- Table Rendering Helpers ---
   const renderCell = (row, key) => {
@@ -301,7 +239,7 @@ const ManageService = () => {
         const cat = categoriesList.find(
           (c) => (c._id || c.id) === catId
         );
-        const catName = cat?.name || cat?.label || cat?.value || catId || "—";
+        const catName = cat?.name || cat?.label || cat?.value || (typeof catId === "object" ? catId?.label || catId?.name : catId) || "—";
         return (
           <span style={{ fontSize: "14px" }}>
             {catName}
@@ -326,23 +264,23 @@ const ManageService = () => {
           <span style={{ fontSize: "13px", color: "#1B2559" }}>
             {tierNames.length > 0
               ? tierNames.map((name, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      display: "inline-block",
-                      background: "#f0f4ff",
-                      color: "#1089cb",
-                      borderRadius: "12px",
-                      padding: "2px 10px",
-                      fontSize: "12px",
-                      fontWeight: 500,
-                      marginRight: "4px",
-                      marginBottom: "2px",
-                    }}
-                  >
-                    {name}
-                  </span>
-                ))
+                <span
+                  key={i}
+                  style={{
+                    display: "inline-block",
+                    background: "#f0f4ff",
+                    color: "#1089cb",
+                    borderRadius: "12px",
+                    padding: "2px 10px",
+                    fontSize: "12px",
+                    fontWeight: 500,
+                    marginRight: "4px",
+                    marginBottom: "2px",
+                  }}
+                >
+                  {name}
+                </span>
+              ))
               : <span style={{ color: "#a3aed0" }}>No tiers</span>
             }
           </span>
@@ -358,6 +296,9 @@ const ManageService = () => {
         return value || "N/A";
     }
   };
+
+  const selection = useListingSelection(displayServices, JSON.stringify([page, activeStatus, appliedFilters, sortConfig, appliedSearch]), isFetching || isError || statusMutation.isPending || isCheckingDiagnosis);
+  const handleExport = () => selection.runExport("/service/export", "serviceIds", "Services_Report");
 
   const columns = visibleKeys.map((key) => ({
     ...MASTER_COLUMN_CONFIGS[key],
@@ -420,30 +361,29 @@ const ManageService = () => {
   });
 
   return (
-    <div className={commonStyles.pageContainer}>
-      {isLoading && (
-        <Loader fullPage={true} text="Loading Services..." />
-      )}
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Services</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchWrapper}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
               className={commonStyles.searchInput}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setSearchTerm(e.target.value); if (!e.target.value.trim()) { setAppliedSearch(""); setPage(1); } }}
+              onKeyDown={(e) => { if (e.key === "Enter") { setAppliedSearch(searchTerm.trim()); setPage(1); } }}
             />
           </div>
 
           {/* --- FILTER --- */}
-          <div className={commonStyles.columnManagerContainer}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => {
               setTempFilters(appliedFilters);
               setShowFilters(!showFilters);
+              setShowColManager(false);
             }}>
               <Filter size={14} /> Filter
               {appliedFilters.category && <div className={commonStyles.activeFilterDot} />}
@@ -451,10 +391,10 @@ const ManageService = () => {
             {showFilters && (
               <>
                 <div
-                  style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'transparent' }}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Filter Services</span>
                     <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
@@ -469,7 +409,7 @@ const ManageService = () => {
                       >
                         <option value="">All Categories</option>
                         {categoriesList.map(cat => (
-                          <option key={cat._id} value={cat.label || cat.name || cat.value}>{cat.label || cat.name || cat.value}</option>
+                          <option key={cat._id} value={cat._id}>{cat.label || cat.name || cat.value}</option>
                         ))}
                       </select>
                     </div>
@@ -478,11 +418,11 @@ const ManageService = () => {
                     <button className={commonStyles.resetBtn} onClick={() => {
                       const reset = { category: "" };
                       setTempFilters(reset);
-                      setAppliedFilters(reset);
+                      setAppliedFilters(reset); setSearchTerm(""); setAppliedSearch(""); setPage(1);
                       setShowFilters(false);
                     }}>Reset</button>
                     <button className={commonStyles.applyBtn} onClick={() => {
-                      setAppliedFilters(tempFilters);
+                      setAppliedFilters(tempFilters); setAppliedSearch(searchTerm.trim()); setPage(1);
                       setShowFilters(false);
                     }}>Apply</button>
                   </div>
@@ -491,22 +431,22 @@ const ManageService = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={() => exportToCSV(displayServices, "services_export", visibleKeys)}>
-            <Download size={14} /> Export
+          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
           {/* --- SETTINGS (Column Manager) --- */}
-          <div className={commonStyles.columnManagerContainer}>
-            <button className={commonStyles.secondaryBtn} onClick={() => setShowColManager(!showColManager)}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
+            <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>
               <Settings2 size={14} /> Settings
             </button>
             {showColManager && (
               <>
                 <div
-                  style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'transparent' }}
+                  className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
@@ -535,8 +475,8 @@ const ManageService = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={() => navigate("/services/add")}>
-            <Plus size={14} /> Add Service
+          <button className={commonStyles.primaryBtn} onClick={() => navigate("/services/add")}>
+            <Plus size={16} /> Add Service
           </button>
         </div>
       </div>
@@ -556,13 +496,15 @@ const ManageService = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
-          <Table 
-            columns={columns} 
-            data={displayServices} 
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={listing.tableScroll}>
+          <Table
+            columns={[selection.column, ...columns]} loading={isLoading}
+            data={displayServices}
             sortConfig={sortConfig}
             onSort={(key) => {
+              setPage(1);
               setSortConfig((prev) => ({
                 key,
                 direction:
@@ -573,13 +515,13 @@ const ManageService = () => {
         </div>
 
         {/* Global Pagination Footer - Fixed Design */}
-        <Pagination
+        <div className={listing.paginationShell}><Pagination
           currentPage={page}
-          totalPages={services?.totalPages || services?.pagination?.totalPages || services?.pagination?.pages || Math.ceil((services?.total || 1) / 10) || 1}
-          totalItems={services?.total || displayServices.length}
+          totalPages={Math.max(1, services?.totalPages ?? 1)}
+          totalItems={services?.total ?? 0}
           onPageChange={setPage}
           itemName="services"
-        />
+        /></div>
       </div>
 
       {/* Deactivate Diagnosis Modal */}
@@ -603,12 +545,12 @@ const ManageService = () => {
                 </p>
               </div>
             </div>
-            
+
             <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
               <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
                 Dependency Impact Analysis
               </h4>
-              
+
               {diagnosisData ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {Object.entries(diagnosisData)
@@ -617,81 +559,81 @@ const ManageService = () => {
                       // Pre-check to hide empty keys or keys with only nulls
                       const lowerKey = key.toLowerCase();
                       if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
-                      
+
                       let hasContent = false;
                       if (Array.isArray(val)) {
-                         hasContent = val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0;
+                        hasContent = val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0;
                       } else if (typeof val === 'object' && val !== null) {
-                         const objEntries = Object.entries(val).filter(([subKey]) => {
-                           const lk = subKey.toLowerCase();
-                           return !lk.includes("count") && !lk.includes("pricing");
-                         });
-                         hasContent = objEntries.some(([subKey, subVal]) => {
-                           if (Array.isArray(subVal)) return subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean).length > 0;
-                           return !!resolveImpactName(subVal, subKey);
-                         });
+                        const objEntries = Object.entries(val).filter(([subKey]) => {
+                          const lk = subKey.toLowerCase();
+                          return !lk.includes("count") && !lk.includes("pricing");
+                        });
+                        hasContent = objEntries.some(([subKey, subVal]) => {
+                          if (Array.isArray(subVal)) return subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean).length > 0;
+                          return !!resolveImpactName(subVal, subKey);
+                        });
                       }
                       if (!hasContent) return null;
 
                       return (
-                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                        {!Array.isArray(val) && typeof val !== 'object' && (
-                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                        )}
-                      </div>
-                      
-                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                           {Array.isArray(val) ? (
-                             val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0 ? (
-                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                 {[...new Set(val.map(item => resolveImpactName(item, key)).filter(Boolean))].map((resolved, i) => (
-                                   <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
-                                 ))}
-                               </ul>
-                             ) : (
-                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                             )
-                           ) : (
-                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                               {Object.entries(val).map(([subKey, subVal]) => {
-                                 const lk = subKey.toLowerCase();
-                                 if (lk.includes("count") || lk.includes("pricing")) return null;
-                                 
-                                 if (Array.isArray(subVal)) {
-                                   const resolvedArr = [...new Set(subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean))];
-                                   if (resolvedArr.length === 0) return null;
-                                   return (
-                                     <li key={subKey} style={{ marginBottom: "8px" }}>
-                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                        <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
-                                          {resolvedArr.map((resolved, i) => (
-                                            <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
-                                          ))}
-                                        </ul>
-                                     </li>
-                                   );
-                                 } else {
-                                   const resolved = resolveImpactName(subVal, subKey);
-                                   if (!resolved) return null;
-                                   return (
-                                     <li key={subKey} style={{ marginBottom: "8px" }}>
-                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                        <span style={{marginLeft: "8px"}}>{resolved}</span>
-                                     </li>
-                                   );
-                                 }
-                               }).filter(Boolean)}
-                               {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
-                             </ul>
-                           )}
+                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                            {!Array.isArray(val) && typeof val !== 'object' && (
+                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                            )}
+                          </div>
+
+                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                              {Array.isArray(val) ? (
+                                val.map(item => resolveImpactName(item, key)).filter(Boolean).length > 0 ? (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {[...new Set(val.map(item => resolveImpactName(item, key)).filter(Boolean))].map((resolved, i) => (
+                                      <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                )
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                  {Object.entries(val).map(([subKey, subVal]) => {
+                                    const lk = subKey.toLowerCase();
+                                    if (lk.includes("count") || lk.includes("pricing")) return null;
+
+                                    if (Array.isArray(subVal)) {
+                                      const resolvedArr = [...new Set(subVal.map(item => resolveImpactName(item, subKey)).filter(Boolean))];
+                                      if (resolvedArr.length === 0) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                            {resolvedArr.map((resolved, i) => (
+                                              <li key={i} style={{ marginBottom: "4px" }}>{resolved}</li>
+                                            ))}
+                                          </ul>
+                                        </li>
+                                      );
+                                    } else {
+                                      const resolved = resolveImpactName(subVal, subKey);
+                                      if (!resolved) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <span style={{ marginLeft: "8px" }}>{resolved}</span>
+                                        </li>
+                                      );
+                                    }
+                                  }).filter(Boolean)}
+                                  {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                                </ul>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                 })}
+                      );
+                    })}
                   {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
                     <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
                       <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
@@ -717,9 +659,9 @@ const ManageService = () => {
               </button>
               <button
                 className={usersStyles.addNewBtn}
-                style={{ 
-                  background: "#dc2626", 
-                  color: "white", 
+                style={{
+                  background: "#dc2626",
+                  color: "white",
                   padding: "8px 24px",
                   borderRadius: "6px",
                   fontWeight: "500",

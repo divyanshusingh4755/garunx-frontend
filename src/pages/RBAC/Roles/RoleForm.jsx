@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, AlignLeft, Shield, Key } from "lucide-react";
 import { createRole, updateRole, fetchAllPermissions, assignPermissionsToRole } from "../../../services/rbacServices";

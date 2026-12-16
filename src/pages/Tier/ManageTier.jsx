@@ -1,4 +1,7 @@
-import React, { useState, useMemo, useEffect } from "react";
+import listing from "../../styles/listing.module.css";
+import axiosInstance from "../../api/axiosInstance";
+import { useNavigate } from "react-router-dom";
+import React, { useCallback, useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -18,23 +21,17 @@ import {
   Loader2
 } from "lucide-react";
 import {
-  fetchTiers,
-  removeTier,
-  updateTier,
-  toggleTierStatus,
   updateTierStatusAPI
 } from "../../services/tierServices";
 import usersStyles from "../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import TierForm from "./TierForm";
 import RichTextEditor from "../../components/UI/RichTextEditor";
 import Pagination from "../../components/UI/Pagination/Pagination";
-import styles from "./tier.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
-import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
@@ -47,7 +44,7 @@ const MASTER_COLUMN_CONFIGS = {
 
 const ManageTier = () => {
   const queryClient = useQueryClient();
-  const [view, setView] = useState("list"); // "list" or "detail"
+  const navigate = useNavigate();
   const [selectedTier, setSelectedTier] = useState(null);
 
   // UI States
@@ -55,7 +52,6 @@ const ManageTier = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [tempFilters, setTempFilters] = useState({ status: "" });
-  const [appliedFilters, setAppliedFilters] = useState({ status: "" });
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [quickSearch, setQuickSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -68,11 +64,10 @@ const ManageTier = () => {
   const [tierToDeactivate, setTierToDeactivate] = useState(null);
 
   // Debounce Search Logic
-  
+
 
   // Inline Edit States
-  const [editingField, setEditingField] = useState(null);
-  const [editValue, setEditValue] = useState("");
+
 
   const [visibleKeys, setVisibleKeys] = useState([
     "name",
@@ -87,85 +82,57 @@ const ManageTier = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["tiers", appliedSearch, sortConfig, activeStatusFilter, currentPage],
-    queryFn: () =>
-      fetchTiers({
-        search: appliedSearch || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        isActive:
-          activeStatusFilter === "Active"
-            ? true
-            : activeStatusFilter === "Inactive"
-            ? false
-            : undefined,
-        page: currentPage,
-        limit: 10,
-      }),
-    placeholderData: (previousData) => previousData,
+    queryFn: async () => {
+      const fetchPage = (page) => axiosInstance.get("/tier/admin", {
+        params: {
+          searchTerm: appliedSearch || undefined,
+          sortBy: sortConfig.key,
+          sortOrder: sortConfig.direction,
+          isActive:
+            activeStatusFilter === "Active"
+              ? true
+              : activeStatusFilter === "Inactive"
+                ? false
+                : undefined,
+          page,
+          limit: 10,
+        }
+      }).then(({ data }) => data);
+      const response = await fetchPage(currentPage);
+      const pageCount = Math.max(1, response?.totalPages ?? 1);
+      return currentPage > pageCount ? fetchPage(pageCount) : response;
+    },
   });
 
   const tiers = data?.data || data || [];
-  const totalPages = data?.pagination?.pages || Math.ceil(tiers.length / 10) || 1;
-  const totalItems = data?.pagination?.total || tiers.length;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const pageToShow = Math.min(currentPage, totalPages);
+  const totalItems = data?.total ?? 0;
 
   // --- Mutations ---
-  const deleteMutation = useMutation({
-    mutationFn: removeTier,
-    onSuccess: () => {
-      queryClient.invalidateQueries(["tiers"]);
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (payload) => updateTier(selectedTier?._id || selectedTier?._id?.$oid, payload),
-    onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["tiers"]);
-      const newDoc = updatedData?.data || updatedData;
-      setSelectedTier(newDoc);
-      setEditingField(null);
-    },
-  });
-
   const statusMutation = useMutation({
     mutationFn: ({ id, payload }) => updateTierStatusAPI(id, payload, false),
     onSuccess: () => {
-      queryClient.invalidateQueries(["tiers"]);
+      queryClient.invalidateQueries({ queryKey: ["tiers"] });
     },
   });
 
   // --- Handlers ---
-  const handleEdit = (tier) => {
-    setSelectedTier(tier);
-    setView("detail");
-  };
-
-  const handleBackToList = () => {
-    setView("list");
-    setSelectedTier(null);
-    setEditingField(null);
-  };
-
-  const handleInlineUpdate = (key) => {
-    if (!editValue.trim()) return toast.error("Value cannot be empty");
-
-    const payload = {
-      ...selectedTier,
-      [key]: editValue
-    };
-
-    // Auto-update reference if name is changed (pattern-matched with Category/Add flow)
-    if (key === "name") {
-      payload.tierReference = editValue.trim().toUpperCase().replace(/\s+/g, '_') + "_PLAN";
+  const handleEdit = useCallback((tier) => {
+    const id = tier?._id?.$oid || tier?._id;
+    if (typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id)) {
+      toast.error("Invalid tier ID");
+      return;
     }
+    navigate(`/tiers/${id}`);
+  }, [navigate]);
 
-    updateMutation.mutate(payload);
-  };
-
-  const handleExport = () => {
-    exportDataAPI("/tier/export", { tierIds: tiers.map(extractExportId).filter(Boolean) }, "Tiers_Report");
-  };
+  const handleApplyFilters = () => { setActiveStatusFilter(tempFilters.status || "All"); setCurrentPage(1); setShowFilters(false); };
+  const handleResetFilters = () => { setTempFilters({ status: "" }); setActiveStatusFilter("All"); setCurrentPage(1); setShowFilters(false); };
+  const selection = useListingSelection(tiers, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || !!isError);
+  const handleExport = () => selection.runExport("/tier/export", "tierIds", "Tiers_Report");
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -265,91 +232,17 @@ const ManageTier = () => {
     });
 
     return cols;
-  }, [visibleKeys, queryClient]);
-
-  if (view === "detail" && selectedTier) {
-    return (
-      <div className={commonStyles.pageContainer}>
-        <div className={commonStyles.card}>
-          <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
-            <button
-              onClick={handleBackToList}
-              className={commonStyles.backBtn}
-            >
-              <ArrowLeft size={18} /> Back
-            </button>
-            <h2 className={commonStyles.title}>Tier Detail</h2>
-          </div>
-
-          <div className={commonStyles.tabs}>
-            <span className={commonStyles.tabActive}>Details</span>
-          </div>
-
-          <div>
-            <div className={locationStyles.detailsGridContainer} style={{ padding: "0 25px" }}>
-              {[
-                { label: "Tier Name", key: "name", value: selectedTier.name },
-                { label: "Tier Reference", key: "tierReference", value: selectedTier.tierReference },
-              ].map((field) => (
-                <div key={field.key} className={locationStyles.detailRow}>
-                  <div className={locationStyles.inlineRowWrapper}>
-                    <label className={locationStyles.fieldLabel}>{field.label}</label>
-                    <div className={locationStyles.fieldValueWrapper}>
-                      {editingField === field.key ? (
-                        <div className={locationStyles.editInputGroup}>
-                          <input
-                            className={locationStyles.inlineInput}
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            autoFocus
-                            onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
-                          />
-                          <Check
-                            size={16}
-                            className={locationStyles.saveIcon}
-                            onClick={() => handleInlineUpdate(field.key)}
-                          />
-                          <X
-                            size={16}
-                            className={locationStyles.cancelIcon}
-                            onClick={() => setEditingField(null)}
-                          />
-                        </div>
-                      ) : (
-                        <div className={locationStyles.valueWithIcon}>
-                          <span className={locationStyles.fieldValue}>
-                            {field.value || "---"}
-                          </span>
-                          <Pencil
-                            size={14}
-                            className={locationStyles.editIconSmall}
-                            onClick={() => {
-                              setEditingField(field.key);
-                              setEditValue(selectedTier[field.key]);
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  }, [visibleKeys, handleEdit, isCheckingDiagnosis, tierToDeactivate, statusMutation]);
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Tiers..." />}
 
       <div className={commonStyles.header}>
-        <h2 className={commonStyles.title}>Tier Management</h2>
+        <h1 className={commonStyles.title}>Tier Management</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Search tiers..."
@@ -358,23 +251,21 @@ const ManageTier = () => {
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setAppliedSearch(quickSearch.trim());
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
               <Filter size={14} /> Filter
             </button>
             {showFilters && (
               <>
                 <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Advanced Filters</span>
                     <X size={14} onClick={() => setShowFilters(false)} className={commonStyles.cursorPointer} />
@@ -398,8 +289,8 @@ const ManageTier = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+            <Download size={14} /> {selection.label}
           </button>
 
           <div className={commonStyles.columnManagerContainer}>
@@ -416,7 +307,7 @@ const ManageTier = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -475,32 +366,34 @@ const ManageTier = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            columns={dynamicColumns}
+            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
             data={tiers}
             sortConfig={sortConfig}
-            onSort={(key) =>
+            onSort={(key) => {
+              setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
                 direction:
                   prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
+              }));
+            }}
           />
         </div>
-      </div>
 
-      {totalPages >= 1 && (
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={data?.total || tiers.length}
-          onPageChange={setCurrentPage}
-          itemName="tiers"
-        />
-      )}
+        {totalPages >= 1 && (
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            itemName="tiers"
+          /></div>
+        )}
+      </div>
 
       <Modal
         isOpen={isModalOpen}
@@ -516,7 +409,7 @@ const ManageTier = () => {
             setIsModalOpen(false);
             setSelectedTier(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries(["tiers"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["tiers"] })}
         />
       </Modal>
 
@@ -541,12 +434,12 @@ const ManageTier = () => {
                 </p>
               </div>
             </div>
-            
+
             <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
               <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
                 Dependency Impact Analysis
               </h4>
-              
+
               {diagnosisData ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   {Object.entries(diagnosisData)
@@ -554,7 +447,7 @@ const ManageTier = () => {
                     .map(([key, val]) => {
                       const lowerKey = key.toLowerCase();
                       if (lowerKey.includes("count")) return null;
-                      
+
                       const renderItem = (item) => {
                         if (typeof item === 'string' || typeof item === 'number') return item;
                         if (typeof item === 'object' && item !== null) {
@@ -565,69 +458,69 @@ const ManageTier = () => {
 
                       let hasContent = false;
                       if (Array.isArray(val)) {
-                         hasContent = val.length > 0;
+                        hasContent = val.length > 0;
                       } else if (typeof val === 'object' && val !== null) {
-                         const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
-                         hasContent = objEntries.some(([subKey, subVal]) => {
-                           if (Array.isArray(subVal)) return subVal.length > 0;
-                           return !!subVal;
-                         });
+                        const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                        hasContent = objEntries.some(([, subVal]) => {
+                          if (Array.isArray(subVal)) return subVal.length > 0;
+                          return !!subVal;
+                        });
                       }
                       if (!hasContent) return null;
 
                       return (
-                    <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                      <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                        {!Array.isArray(val) && typeof val !== 'object' && (
-                           <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                        )}
-                      </div>
-                      
-                      {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                        <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                           {Array.isArray(val) ? (
-                             val.length > 0 ? (
-                               <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                 {val.map((item, i) => (
-                                   <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                 ))}
-                               </ul>
-                             ) : (
-                               <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                             )
-                           ) : (
-                             <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                               {Object.entries(val).map(([subKey, subVal]) => {
-                                 const lk = subKey.toLowerCase();
-                                 if (lk.includes("count")) return null;
-                                 
-                                 if (Array.isArray(subVal)) {
-                                   if (subVal.length === 0) return null;
-                                   return (
-                                     <li key={subKey} style={{ marginBottom: "8px" }}>
-                                        <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                        <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
-                                          {subVal.map((item, i) => (
-                                            <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                          ))}
-                                        </ul>
-                                     </li>
-                                   );
-                                 }
-                                 return (
-                                   <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
-                                     <strong style={{textTransform: "capitalize", color: "#475569"}}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
-                                   </li>
-                                 );
-                               })}
-                             </ul>
-                           )}
+                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                            {!Array.isArray(val) && typeof val !== 'object' && (
+                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                            )}
+                          </div>
+
+                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                              {Array.isArray(val) ? (
+                                val.length > 0 ? (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {val.map((item, i) => (
+                                      <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                )
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                  {Object.entries(val).map(([subKey, subVal]) => {
+                                    const lk = subKey.toLowerCase();
+                                    if (lk.includes("count")) return null;
+
+                                    if (Array.isArray(subVal)) {
+                                      if (subVal.length === 0) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
+                                            {subVal.map((item, i) => (
+                                              <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                            ))}
+                                          </ul>
+                                        </li>
+                                      );
+                                    }
+                                    return (
+                                      <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
+                                        <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                  })}
+                      );
+                    })}
                 </div>
               ) : (
                 <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
@@ -669,7 +562,7 @@ const ManageTier = () => {
                   try {
                     const id = tierToDeactivate._id?.$oid || tierToDeactivate._id;
                     await updateTierStatusAPI(id, { status: false, isActive: false, confirmed: true }, false);
-                    queryClient.invalidateQueries(["tiers"]);
+                    queryClient.invalidateQueries({ queryKey: ["tiers"] });
                     setDiagnosisModalOpen(false);
                   } catch (err) {
                     console.error("Deactivation failed", err);

@@ -1,3 +1,5 @@
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import listing from "../../styles/listing.module.css";
 import React, { useState, useMemo, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,13 +20,11 @@ import {
 } from "lucide-react";
 import {
   fetchBanners,
-  removeBanner,
   updateBanner,
   toggleBannerStatus,
 } from "../../services/bannerServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import usersStyles from "../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -79,7 +79,7 @@ const ManageBanner = () => {
   };
 
   // Debounce Search Logic
-  
+
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -102,11 +102,11 @@ const ManageBanner = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["banners", appliedSearch, sortConfig, activeStatusFilter, currentPage, appliedFilters],
     queryFn: () => {
       const params = {
-        search: appliedSearch || undefined,
+        searchTerm: appliedSearch || undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
         page: currentPage,
@@ -116,7 +116,7 @@ const ManageBanner = () => {
       };
       if (activeStatusFilter === "Active") params.isActive = true;
       if (activeStatusFilter === "Inactive") params.isActive = false;
-      return fetchBanners(params);
+      return fetchBanners(params, true);
     },
   });
 
@@ -131,12 +131,13 @@ const ManageBanner = () => {
     return list;
   }, [data, activeStatusFilter]);
 
-  const totalPages = data?.totalPages || 1;
+  const totalPages = Math.max(1, data?.totalPages || 1);
+  useEffect(() => { if (!isLoading && currentPage > totalPages) setCurrentPage(totalPages); }, [currentPage, totalPages, isLoading]);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateBanner(selectedBanner._id?.$oid || selectedBanner._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["banners"]);
+      queryClient.invalidateQueries({ queryKey: ["banners"] });
       const newData = updatedData.data || updatedData;
       setSelectedBanner(newData);
       setEditingField(null);
@@ -146,16 +147,7 @@ const ManageBanner = () => {
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleBannerStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries(["banners"]);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: removeBanner,
-    onSuccess: () => {
-      queryClient.invalidateQueries(["banners"]);
-      setSelectedBanner(null);
-      setView("list");
+      queryClient.invalidateQueries({ queryKey: ["banners"] });
     },
   });
 
@@ -180,7 +172,7 @@ const ManageBanner = () => {
         (item) => item.displayOrder === orderNum && (item._id?.$oid || item._id) !== (selectedBanner._id?.$oid || selectedBanner._id)
       );
       if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned.`);
-      
+
       updateMutation.mutate({ ...selectedBanner, displayOrder: orderNum });
       return;
     }
@@ -203,9 +195,8 @@ const ManageBanner = () => {
     updateMutation.mutate(payload);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/banner/export", { bannerIds: banners.map(extractExportId).filter(Boolean) }, "Banners_Report");
-  };
+  const selection = useListingSelection(banners, JSON.stringify([currentPage, appliedSearch, sortConfig, activeStatusFilter, appliedFilters]), isLoading || isError);
+  const handleExport = () => selection.runExport("/banner/export", "bannerIds", "Banners_Report");
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -262,8 +253,8 @@ const ManageBanner = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
-                setSelectedBanner(row);
-                setIsModalOpen(true);
+              setSelectedBanner(row);
+              setIsModalOpen(true);
             }}
             title="Edit"
           >
@@ -367,15 +358,15 @@ const ManageBanner = () => {
                               <option value="MOBILE">Mobile</option>
                             </select>
                           ) : editingField === field.key && field.key !== "redirect.type" ? (
-                              <input
-                                className={locationStyles.inlineInput}
-                                value={editValue}
-                                type={field.key === "displayOrder" ? "number" : "text"}
-                                onChange={(e) => setEditValue(e.target.value)}
-                                autoFocus
-                                onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
-                              />
-                            ) : null}
+                            <input
+                              className={locationStyles.inlineInput}
+                              value={editValue}
+                              type={field.key === "displayOrder" ? "number" : "text"}
+                              onChange={(e) => setEditValue(e.target.value)}
+                              autoFocus
+                              onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
+                            />
+                          ) : null}
                           <Check
                             size={16}
                             className={locationStyles.saveIcon}
@@ -408,30 +399,30 @@ const ManageBanner = () => {
                   </div>
                 </div>
               ))}
-              
+
               <div className={locationStyles.detailRow} style={{ gridColumn: "1 / -1" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
                   <label className={locationStyles.fieldLabel} style={{ textAlign: "left" }}>Image</label>
                   <div className={styles.imagePreviewWrapper} style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "flex-start" }}>
                     {selectedBanner.image ? (
                       <div style={{ position: "relative", display: "inline-block" }}>
-                        <label 
+                        <label
                           style={{ position: "relative", display: "inline-block", cursor: "pointer", margin: 0 }}
                           onMouseEnter={() => setHoveredIndex(0)}
                           onMouseLeave={() => setHoveredIndex(null)}
                         >
-                          <img 
-                            src={selectedBanner.image} 
-                            alt="Banner" 
+                          <img
+                            src={selectedBanner.image}
+                            alt="Banner"
                             className={styles.previewImage}
                             style={{ width: "200px", height: "120px", objectFit: "cover", borderRadius: "8px", opacity: isUploadingImage ? 0.5 : 1 }}
                           />
                           <div style={{
                             position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: "8px", opacity: hoveredIndex === 0 ? 1 : 0, transition: "opacity 0.2s"
                           }}>
-                            {isUploadingImage ? <span style={{color: "white", fontSize: "12px"}}>Uploading...</span> : <>
+                            {isUploadingImage ? <span style={{ color: "white", fontSize: "12px" }}>Uploading...</span> : <>
                               <Upload color="white" size={24} />
-                              <span style={{color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500"}}>Update</span>
+                              <span style={{ color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500" }}>Update</span>
                             </>}
                           </div>
                           <input type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
@@ -444,7 +435,7 @@ const ManageBanner = () => {
                               if (imageUrl) {
                                 updateMutation.mutate({ ...selectedBanner, image: imageUrl });
                               }
-                            } catch (err) {
+                            } catch {
                               toast.error("Image upload failed");
                             } finally {
                               setIsUploadingImage(false);
@@ -455,7 +446,7 @@ const ManageBanner = () => {
                       </div>
                     ) : (
                       <div style={{ display: "flex", alignItems: "center", height: "120px" }}>
-                        <label style={{ 
+                        <label style={{
                           display: "inline-flex",
                           alignItems: "center",
                           gap: "6px",
@@ -469,7 +460,7 @@ const ManageBanner = () => {
                           fontWeight: "600",
                           transition: "all 0.2s ease"
                         }}>
-                          {isUploadingImage ? <span style={{fontSize: "12px"}}>Uploading...</span> : <>
+                          {isUploadingImage ? <span style={{ fontSize: "12px" }}>Uploading...</span> : <>
                             <Upload size={16} />
                             Upload Image
                           </>}
@@ -483,7 +474,7 @@ const ManageBanner = () => {
                               if (imageUrl) {
                                 updateMutation.mutate({ ...selectedBanner, image: imageUrl });
                               }
-                            } catch (err) {
+                            } catch {
                               toast.error("Image upload failed");
                             } finally {
                               setIsUploadingImage(false);
@@ -496,7 +487,7 @@ const ManageBanner = () => {
                   </div>
                 </div>
               </div>
-              
+
             </div>
           </div>
         </div>
@@ -505,14 +496,14 @@ const ManageBanner = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Banners..." />}
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Banners</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
@@ -521,16 +512,14 @@ const ManageBanner = () => {
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setAppliedSearch(quickSearch.trim());
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => {
@@ -550,7 +539,7 @@ const ManageBanner = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowFilters(false)}
                 />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Advanced Filters</span>
                     <X
@@ -605,11 +594,11 @@ const ManageBanner = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -622,7 +611,7 @@ const ManageBanner = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -680,29 +669,29 @@ const ManageBanner = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
-        <Table
-          columns={dynamicColumns}
-          data={banners}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        <div className={listing.tableScroll}>
+          {isError ? <div className={listing.errorState}>Unable to load records. <button onClick={() => refetch()}>Retry</button></div> : <Table
+            columns={[selection.column, ...dynamicColumns]}
+            data={banners}
+            sortConfig={sortConfig}
+            onSort={(key) =>
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
+          />}
         </div>
         {totalPages >= 1 && (
-          <Pagination
+          <div className={listing.paginationShell}><Pagination
             currentPage={currentPage}
             totalPages={totalPages}
             totalItems={data?.total || banners.length}
             onPageChange={setCurrentPage}
             itemName="banners"
-          />
+          /></div>
         )}
       </div>
 
@@ -721,7 +710,7 @@ const ManageBanner = () => {
             setIsModalOpen(false);
             setSelectedBanner(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries(["banners"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["banners"] })}
         />
       </Modal>
     </div>

@@ -40,7 +40,7 @@ export const fetchCoupons = async (params = {}) => {
 export const updateCoupon = async (id, data) => {
   const tid = toast.loading("Updating coupon details...");
   try {
-    const { _id, __v, createdAt, updatedAt, ...restOfData } = data;
+    const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
     const response = await axiosInstance.put(
       API_ENDPOINTS.UPDATE_COUPON(id),
       restOfData,

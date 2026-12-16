@@ -1,4 +1,8 @@
-import React, { useState, useMemo, useEffect } from "react";
+import locationStyles from "../Location/locationList.module.css";
+import { collectListing, searchSortListing } from "../listingCollection";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import listing from "../../styles/listing.module.css";
+import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -17,12 +21,10 @@ import {
 } from "lucide-react";
 import {
   fetchPolicies,
-  removePolicy,
   updatePolicy,
   togglePolicyStatus,
 } from "../../services/policyServices";
 import usersStyles from "../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -56,7 +58,7 @@ const ManagePolicy = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Debounce Search Logic
-  
+
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -76,36 +78,20 @@ const ManagePolicy = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading } = useQuery({
-    queryKey: ["policies", appliedSearch, sortConfig, activeStatusFilter, currentPage],
-    queryFn: () =>
-      fetchPolicies({
-        search: appliedSearch || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
-        page: currentPage,
-        limit: 10
-      }),
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["policies", activeStatusFilter],
+    queryFn: () => collectListing(fetchPolicies, { isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined }),
   });
 
-  const policies = useMemo(() => {
-    const list = Array.isArray(data) ? data : (data?.data || []);
-    if (activeStatusFilter === "Active") {
-      return list.filter(p => p.isActive !== false);
-    }
-    if (activeStatusFilter === "Inactive") {
-      return list.filter(p => p.isActive === false);
-    }
-    return list;
-  }, [data, activeStatusFilter]);
-
-  const totalPages = data?.totalPages || 1;
+  const filteredPolicies = useMemo(() => searchSortListing(data || [], appliedSearch, ["title", "type", "userType"], sortConfig), [data, appliedSearch, sortConfig]);
+  const totalPages = Math.max(1, Math.ceil(filteredPolicies.length / 17));
+  const policies = filteredPolicies.slice((Math.min(currentPage, totalPages) - 1) * 17, Math.min(currentPage, totalPages) * 17);
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updatePolicy(selectedPolicy._id?.$oid || selectedPolicy._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries(["policies"]);
+      queryClient.invalidateQueries({ queryKey: ["policies"] });
       const newData = updatedData.data || updatedData;
       setSelectedPolicy(newData);
       setEditingField(null);
@@ -115,14 +101,7 @@ const ManagePolicy = () => {
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => togglePolicyStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries(["policies"]);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: removePolicy,
-    onSuccess: () => {
-      queryClient.invalidateQueries(["policies"]);
+      queryClient.invalidateQueries({ queryKey: ["policies"] });
     },
   });
 
@@ -148,9 +127,8 @@ const ManagePolicy = () => {
     updateMutation.mutate(payload);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/policy/export", { policyIds: policies.map(extractExportId).filter(Boolean) }, "Policies_Report");
-  };
+  const selection = useListingSelection(policies, JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]), isLoading || isError);
+  const handleExport = () => selection.runExport("/policy/export", "policyIds", "Policies_Report");
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -199,8 +177,8 @@ const ManagePolicy = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
-                setSelectedPolicy(row);
-                setIsModalOpen(true);
+              setSelectedPolicy(row);
+              setIsModalOpen(true);
             }}
             title="Edit"
           >
@@ -356,14 +334,14 @@ const ManagePolicy = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Policies..." />}
 
       <div className={commonStyles.header}>
-        <h2 className={commonStyles.title}>Policy Management</h2>
+        <h1 className={commonStyles.title}>Policy Management</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Search policies..."
@@ -373,18 +351,17 @@ const ManagePolicy = () => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   setAppliedSearch(quickSearch);
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -398,7 +375,7 @@ const ManagePolicy = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -457,29 +434,30 @@ const ManagePolicy = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
-        <Table
-          columns={dynamicColumns}
-          data={policies}
-          sortConfig={sortConfig}
-          onSort={(key) =>
-            setSortConfig((prev) => ({
-              key,
-              direction:
-                prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-        />
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        <div className={listing.tableScroll}>
+          {isError ? <div className={listing.errorState}>Unable to load records. <button onClick={() => refetch()}>Retry</button></div> : <Table
+            columns={[selection.column, ...dynamicColumns]}
+            data={policies}
+            sortConfig={sortConfig}
+            onSort={(key) => {
+              setCurrentPage(1);
+              setSortConfig((prev) => ({
+                key,
+                direction:
+                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+              }));
+            }}
+          />}
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={data?.total || policies.length}
+            totalItems={filteredPolicies.length}
             onPageChange={setCurrentPage}
             itemName="policies"
-          />
+          /></div>
         )}
       </div>
 
@@ -492,12 +470,13 @@ const ManagePolicy = () => {
         title={selectedPolicy ? "Update Policy" : "Add New Policy"}
       >
         <PolicyForm
+          key={selectedPolicy?._id?.$oid || selectedPolicy?._id || "new"}
           editData={selectedPolicy}
           onClose={() => {
             setIsModalOpen(false);
             setSelectedPolicy(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries(["policies"])}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["policies"] })}
         />
       </Modal>
     </div>

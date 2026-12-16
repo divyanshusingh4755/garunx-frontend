@@ -4,9 +4,8 @@ import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "luc
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchTiers } from "../../../../services/tierServices";
-import { updatePackage, addPackageTiers, deletePackageTier } from "../../../../services/packageServices";
+import { addPackageTiers, deletePackageTier } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
-import { toast } from "react-hot-toast";
 
 const findId = (obj) => {
   if (!obj) return null;

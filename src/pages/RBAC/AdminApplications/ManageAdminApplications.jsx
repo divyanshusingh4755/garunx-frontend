@@ -1,3 +1,4 @@
+import listing from "../../../styles/listing.module.css";
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, CheckCircle, XCircle } from "lucide-react";
@@ -297,14 +298,14 @@ const ManageAdminApplications = () => {
     })();
 
     return (
-        <div className={commonStyles.pageContainer}>
+        <div className={`${commonStyles.pageContainer} ${listing.page}`}>
             <div className={commonStyles.header}>
                 <h1 className={commonStyles.title}>
                     Admin Applications
                 </h1>
 
-                <div className={commonStyles.actions}>
-                    <div className={commonStyles.searchContainer}>
+                <div className={`${commonStyles.actions} ${listing.actions}`}>
+                    <div className={`${commonStyles.searchContainer} ${listing.search}`}>
                         <input
                             type="search"
                             placeholder="Search Applications..."
@@ -357,7 +358,7 @@ const ManageAdminApplications = () => {
                 <Loader text="Loading Admin Applications..." />
             ) : isError ? (
                 <div
-                    className={commonStyles.card}
+                    className={`${commonStyles.card} ${listing.card}`}
                     role="alert"
                     style={{ padding: "24px" }}
                 >
@@ -378,9 +379,9 @@ const ManageAdminApplications = () => {
                 </div>
             ) : (
                 <>
-                    <div className={commonStyles.card}>
+                    <div className={`${commonStyles.card} ${listing.card}`}>
                         <div
-                            className={commonStyles.responsiveTable}
+                            className={listing.tableScroll}
                         >
                             <Table
                                 columns={columns}
@@ -388,15 +389,14 @@ const ManageAdminApplications = () => {
                                 loading={isFetching}
                             />
                         </div>
+                        <div className={listing.paginationShell}><Pagination
+                            currentPage={activePage}
+                            totalPages={totalPages}
+                            totalItems={filteredApplications.length}
+                            onPageChange={setCurrentPage}
+                            itemName="applications"
+                        /></div>
                     </div>
-
-                    <Pagination
-                        currentPage={activePage}
-                        totalPages={totalPages}
-                        totalItems={filteredApplications.length}
-                        onPageChange={setCurrentPage}
-                        itemName="applications"
-                    />
                 </>
             )}
 

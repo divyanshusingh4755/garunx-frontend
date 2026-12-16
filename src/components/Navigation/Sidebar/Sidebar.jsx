@@ -63,15 +63,15 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "#",
       hasDropdown: true,
       subItems: [
-        { name: "Manage Location", path: "/manage-location" },
-        { name: "Manage City", path: "/manage-city" },
-        { name: "Manage State", path: "/manage-state" },
+        { name: "Locations", path: "/locations" },
+        { name: "Cities", path: "/cities" },
+        { name: "States", path: "/states" },
       ],
     },
     {
       name: "Tiers",
       icon: <ShieldCheck size={20} />,
-      path: "/manage-tier",
+      path: "/tiers",
     },
     {
       name: "Categories",
@@ -81,7 +81,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     {
       name: "Items",
       icon: <Layers size={20} />,
-      path: "/manage-items",
+      path: "/items",
     },
     {
       name: "Products",
@@ -96,9 +96,9 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     {
       name: "Packages",
       icon: <Package size={20} />,
-      path: "/manage-package",
+      path: "/packages",
     },
-    { name: "Booking", icon: <BookOpen size={20} />, path: "/bookings" },
+    { name: "Bookings", icon: <BookOpen size={20} />, path: "/bookings" },
 
     {
       name: "Banner Management",

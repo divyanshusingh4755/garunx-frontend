@@ -6,6 +6,7 @@ import { fetchAllFamilyTrees } from "../../../services/familyTreeServices";
 import Table from "../../../components/UI/Table/Table";
 import Loader from "../../../components/UI/Loader/Loader";
 import Pagination from "../../../components/UI/Pagination/Pagination";
+import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 
 const PAGE_LIMIT = 10;
@@ -69,17 +70,25 @@ const AllFamilyTrees = () => {
         refetch,
     } = useQuery({
         queryKey: ["allFamilyTrees", page, activeTreeType, appliedSearch],
-        queryFn: () => fetchAllFamilyTrees({
-            page,
-            limit: PAGE_LIMIT,
-            treeType: activeTreeType === "ALL" ? undefined : activeTreeType,
-            search: appliedSearch || undefined,
-        }),
+        queryFn: async () => {
+            const requestPage = (requestedPage) =>
+                fetchAllFamilyTrees({
+                    page: requestedPage,
+                    limit: PAGE_LIMIT,
+                    treeType: activeTreeType === "ALL" ? undefined : activeTreeType,
+                    search: appliedSearch || undefined,
+                });
+            const result = await requestPage(page);
+            const lastPage = Math.max(result?.data?.pagination?.totalPages ?? 1, 1);
+            return page > lastPage ? requestPage(lastPage) : result;
+        },
         retry: false,
     });
 
     const trees = apiResponse?.data?.trees || [];
     const pagination = apiResponse?.data?.pagination;
+    const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
+    const pageToShow = Math.min(page, totalPages);
 
     // SEARCH HANDLERS
     const handleSearch = (event) => {
@@ -177,7 +186,7 @@ const AllFamilyTrees = () => {
     ], [navigate]);
 
     return (
-        <div className={commonStyles.pageContainer}>
+        <div className={`${commonStyles.pageContainer} ${listStyles.page}`}>
             {isLoading && (
                 <Loader
                     fullPage={true}
@@ -191,10 +200,10 @@ const AllFamilyTrees = () => {
                     All Family Trees
                 </h1>
 
-                <div className={commonStyles.actions}>
+                <div className={`${commonStyles.actions} ${listStyles.actions}`}>
                     {/* Quick Search */}
                     <form
-                        className={commonStyles.searchContainer}
+                        className={`${commonStyles.searchContainer} ${listStyles.search}`}
                         onSubmit={handleSearch}
                     >
                         <input
@@ -248,7 +257,8 @@ const AllFamilyTrees = () => {
                     <button
                         type="button"
                         key={type.value}
-                        className={`${commonStyles.tab}${activeTreeType === type.value ? commonStyles.tabActive : ""}`}
+                        aria-pressed={activeTreeType === type.value}
+                        className={activeTreeType === type.value ? commonStyles.tabActive : commonStyles.tab}
                         onClick={() => handleTreeTypeChange(type.value)}
                     >
                         {type.label}
@@ -258,47 +268,49 @@ const AllFamilyTrees = () => {
 
             {/* Error State */}
 
-            {isError ? (
-                <div className="gx-form-card">
-                    <p>
-                        {error?.response?.data?.message || error?.message || "Unable to load family trees."}
-                    </p>
+            <div className={`${commonStyles.card} ${listStyles.card}`}>
+                {isError ? (
+                    <div className={listStyles.errorState} role="alert">
+                        <p>
+                            {error?.response?.data?.message || error?.message || "Unable to load family trees."}
+                        </p>
 
-                    <button
-                        type="button"
-                        className={commonStyles.secondaryBtn}
-                        disabled={isFetching}
-                        onClick={() => refetch()}
-                    >
-                        <RefreshCw size={16} />
-                        Retry
-                    </button>
-                </div>
-            ) : (
-                <>
-                    {/* Family Trees Table */}
+                        <button
+                            type="button"
+                            className={commonStyles.secondaryBtn}
+                            disabled={isFetching}
+                            onClick={() => refetch()}
+                        >
+                            <RefreshCw size={16} />
+                            Retry
+                        </button>
+                    </div>
+                ) : (
+                    <>
+                        {/* Family Trees Table */}
 
-                    <div className={commonStyles.card}>
-                        <div className={commonStyles.responsiveTable}>
+                        <div className={listStyles.tableScroll}>
                             <Table
                                 columns={columns}
                                 data={trees}
-                                loading={isFetching}
+                                loading={isLoading}
                             />
                         </div>
-                    </div>
 
-                    {/* Pagination */}
+                        {/* Pagination */}
 
-                    <Pagination
-                        currentPage={page}
-                        totalPages={Math.max(pagination?.totalPages ?? 1, 1)}
-                        totalItems={pagination?.totalTrees ?? 0}
-                        onPageChange={setPage}
-                        itemName="family trees"
-                    />
-                </>
-            )}
+                        <div className={listStyles.paginationShell}>
+                            <Pagination
+                                currentPage={pageToShow}
+                                totalPages={totalPages}
+                                totalItems={pagination?.totalTrees ?? 0}
+                                onPageChange={setPage}
+                                itemName="family trees"
+                            />
+                        </div>
+                    </>
+                )}
+            </div>
         </div>
     );
 };

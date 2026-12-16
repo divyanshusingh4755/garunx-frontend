@@ -7,8 +7,9 @@ import Table from "../../../components/UI/Table/Table";
 import Loader from "../../../components/UI/Loader/Loader";
 import Pagination from "../../../components/UI/Pagination/Pagination";
 import styles from "../users.module.css";
+import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
-import { formatStatus, formatDate, formatAmount } from "./researchUtils";
+import { formatStatus, formatDate, formatAmount, getEntityId } from "./researchUtils";
 
 const PAGE_LIMIT = 10;
 
@@ -54,18 +55,26 @@ const ResearchRequests = () => {
         refetch,
     } = useQuery({
         queryKey: ["familyResearchRequests", page, activeStatus, appliedFilters,],
-        queryFn: () => fetchFamilyResearchRequests({
-            page,
-            limit: PAGE_LIMIT,
-            status: activeStatus || undefined,
-            paymentStatus: appliedFilters.paymentStatus || undefined,
-        }),
+        queryFn: async () => {
+            const requestPage = (requestedPage) =>
+                fetchFamilyResearchRequests({
+                    page: requestedPage,
+                    limit: PAGE_LIMIT,
+                    status: activeStatus || undefined,
+                    paymentStatus: appliedFilters.paymentStatus || undefined,
+                });
+            const result = await requestPage(page);
+            const lastPage = Math.max(result?.data?.pagination?.totalPages ?? 1, 1);
+            return page > lastPage ? requestPage(lastPage) : result;
+        },
 
         retry: false,
     });
 
     const requests = apiResponse?.data?.requests || [];
     const pagination = apiResponse?.data?.pagination;
+    const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
+    const pageToShow = Math.min(page, totalPages);
 
     // --- Filter Handlers ---
     const handleApplyFilters = () => {
@@ -94,9 +103,11 @@ const ResearchRequests = () => {
                 key: "customerId",
                 render: (row) => (
                     <span
+                        role="link" tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.click(); }}
                         className={styles.clickableName}
                         onClick={() => {
-                            const id = row.requestId || row._id;
+                            const id = getEntityId(row.requestId) || getEntityId(row);
 
                             if (id) {
                                 navigate(`/family-tree/research-requests/${id}`);
@@ -150,9 +161,9 @@ const ResearchRequests = () => {
                             className={commonStyles.viewBtn}
                             title="View Research Request"
                             aria-label="View Research Request"
-                            disabled={!row.requestId && !row._id}
+                            disabled={!(getEntityId(row.requestId) || getEntityId(row))}
                             onClick={() => {
-                                const id = row.requestId || row._id;
+                                const id = getEntityId(row.requestId) || getEntityId(row);
                                 if (id) {
                                     navigate(`/family-tree/research-requests/${id}`);
                                 }
@@ -168,7 +179,7 @@ const ResearchRequests = () => {
     );
 
     return (
-        <div className={commonStyles.pageContainer}>
+        <div className={`${commonStyles.pageContainer} ${listStyles.page}`}>
             {isLoading && (
                 <Loader
                     fullPage={true}
@@ -182,9 +193,9 @@ const ResearchRequests = () => {
                     Research Requests
                 </h1>
 
-                <div className={commonStyles.actions}>
+                <div className={`${commonStyles.actions} ${listStyles.actions}`}>
                     {/* --- Filter Section --- */}
-                    <div className={commonStyles.relative}>
+                    <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
                         <button
                             type="button"
                             className={commonStyles.secondaryBtn}
@@ -204,15 +215,11 @@ const ResearchRequests = () => {
                                     onClick={() => setShowFilters(false)}
                                 />
 
-                                <div className={commonStyles.filterPopup}>
+                                <div className={`${commonStyles.filterPopup} ${listStyles.filterPopup}`}>
                                     <div className={commonStyles.popupHeader}>
                                         <span>Filter Research Requests</span>
 
-                                        <X
-                                            size={14}
-                                            className={commonStyles.cursorPointer}
-                                            onClick={() => setShowFilters(false)}
-                                        />
+                                        <button type="button" className={listStyles.closeButton} aria-label="Close filters" onClick={() => setShowFilters(false)}><X size={14} /></button>
                                     </div>
 
                                     <div
@@ -250,7 +257,7 @@ const ResearchRequests = () => {
                                     </div>
 
                                     <div
-                                        className={commonStyles.popupFooter}
+                                        className={`${commonStyles.popupFooter} ${listStyles.filterFooter}`}
                                     >
                                         <button
                                             type="button"
@@ -295,6 +302,7 @@ const ResearchRequests = () => {
                     <button
                         type="button"
                         key={status.value}
+                        aria-pressed={activeStatus === status.value}
                         className={activeStatus === status.value ? commonStyles.tabActive : commonStyles.tab}
                         onClick={() => handleStatusChange(status.value)}
                     >
@@ -304,9 +312,9 @@ const ResearchRequests = () => {
             </div>
 
             {/* --- Research Requests Table --- */}
-            <div className={commonStyles.card}>
+            <div className={`${commonStyles.card} ${listStyles.card}`}>
                 {isError ? (
-                    <div className="gx-form-card">
+                    <div className={listStyles.errorState} role="alert">
                         <p>
                             {error?.response?.data?.message || error?.message || "Failed to load research requests"}
                         </p>
@@ -322,21 +330,23 @@ const ResearchRequests = () => {
                     </div>
                 ) : (
                     <>
-                        <div className={commonStyles.responsiveTable}>
+                        <div className={listStyles.tableScroll}>
                             <Table
                                 columns={columns}
                                 data={requests}
-                                loading={isFetching}
+                                loading={isLoading}
                             />
                         </div>
 
-                        <Pagination
-                            currentPage={page}
-                            totalPages={Math.max(pagination?.totalPages ?? 1, 1)}
-                            totalItems={pagination?.totalRequests ?? 0}
-                            onPageChange={setPage}
-                            itemName="research requests"
-                        />
+                        <div className={listStyles.paginationShell}>
+                            <Pagination
+                                currentPage={pageToShow}
+                                totalPages={totalPages}
+                                totalItems={pagination?.totalRequests ?? 0}
+                                onPageChange={setPage}
+                                itemName="research requests"
+                            />
+                        </div>
                     </>
                 )}
             </div>

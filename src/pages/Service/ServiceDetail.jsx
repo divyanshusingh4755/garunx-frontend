@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useParams, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -30,15 +30,10 @@ import { toast } from "react-hot-toast";
 import {
   fetchServiceDetail,
   updateService,
-  fetchServices,
-  updateSubservice,
   updateSubserviceGlobal,
   deleteSubserviceGlobal,
   createSubservice,
   fetchSubservices,
-  addSubserviceProducts,
-  removeSubserviceProduct,
-  updateSubserviceVariant,
   addServiceLocations,
   removeServiceLocation,
   addServiceTiers,
@@ -53,10 +48,6 @@ import {
 import { fetchCategories } from "../../services/categoryServices";
 import {
   fetchComponents,
-  fetchSingleComponent,
-  fetchComponentsByLocation,
-  fetchComponentDetailsByLocation,
-  createComponent,
   fetchComponentItems,
 } from "../../services/productServices";
 import {
@@ -120,14 +111,13 @@ const resolveTierId = (t, allTiersList) => {
 
 const ServiceDetail = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const routerLocation = useLocation();
 
   // --- 🛠️ STATE ---
   const [activeTab, setActiveTab] = useState("Service Details");
   const [selectedSubId, setSelectedSubId] = useState(null);
-  const [selectedLocationName, setSelectedLocationName] = useState(
+  const [selectedLocationName] = useState(
     routerLocation.state?.initialLocation || "",
   );
   const [editingField, setEditingField] = useState(null);
@@ -137,7 +127,6 @@ const ServiceDetail = () => {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [isTierModalOpen, setIsTierModalOpen] = useState(false);
   const [isSubserviceModalOpen, setIsSubserviceModalOpen] = useState(false);
-  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
   const [selectedLocIds, setSelectedLocIds] = useState([]);
   const [selectedTierIds, setSelectedTierIds] = useState([]);
 
@@ -147,7 +136,6 @@ const ServiceDetail = () => {
   const [serviceCompTierIds, setServiceCompTierIds] = useState([]);
   const [tempComponents, setTempComponents] = useState([]); // [{ componentId, name, isRequired, items: [], selectedBundleItems: [] }]
   const [existingServiceComponents, setExistingServiceComponents] = useState([]);
-  const [selectedCompTierFilter, setSelectedCompTierFilter] = useState("");
 
   // Bundle Items for Mapping
   const [fetchedBundleItems, setFetchedBundleItems] = useState({}); // { componentId: [items] }
@@ -163,15 +151,9 @@ const ServiceDetail = () => {
 
   // Search/Filters
   const [locationSearch, setLocationSearch] = useState("");
-  const [componentSearch, setComponentSearch] = useState("");
-  const [selectedPricingLocationId, setSelectedPricingLocationId] =
-    useState(null);
   const [selectedPricingTierId, setSelectedPricingTierId] = useState(null);
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
-  const [pricingCompId, setPricingCompId] = useState("");
-  const [pricingCompPrice, setPricingCompPrice] = useState("");
   const [selectedPricingLocIds, setSelectedPricingLocIds] = useState([]);
-  const [selectedPricingCompIds, setSelectedPricingCompIds] = useState([]);
   const [bulkPrices, setBulkPrices] = useState({});
   const [bulkTaxProfiles, setBulkTaxProfiles] = useState({});
   const [bulkTaxModes, setBulkTaxModes] = useState({});
@@ -189,23 +171,10 @@ const ServiceDetail = () => {
   // Diagnosis
   const [isDiagnosticsLoading, setIsDiagnosticsLoading] = useState(false);
 
-  // Location / Tier edit
-  const [editLocationModal, setEditLocationModal] = useState(null); // loc object
-  const [editTierModal, setEditTierModal] = useState(null); // tier object
-
   // Subservice Creation
   const [newSubData, setNewSubData] = useState({
     name: "",
     description: "",
-  });
-  const [quickCompData, setQuickCompData] = useState({
-    name: "",
-    categoryId: "",
-    description: "",
-    imageUrl: "",
-    isRemovable: true,
-    isBundled: false,
-    isActive: true,
   });
 
   // --- 📡 FETCH DATA ---
@@ -292,15 +261,11 @@ const ServiceDetail = () => {
   const pricingTierId = selectedPricingTierId || "";
   const pricingLocId = selectedPricingLocIds.length > 0 ? selectedPricingLocIds[0] : "";
 
-  const { data: resolvedPricingRes, isFetching: isFetchingResolvedPricing } = useQuery({
+  const { isFetching: isFetchingResolvedPricing } = useQuery({
     queryKey: ["servicePricingResolve", id, pricingTierId, pricingLocId],
     queryFn: () => fetchServicePricing(id, pricingTierId, pricingLocId),
     enabled: !!id && !!pricingTierId && !!pricingLocId && activeTab === "Component Pricing",
   });
-
-  const resolvedPricingData = useMemo(() => {
-    return resolvedPricingRes?.data || resolvedPricingRes || {};
-  }, [resolvedPricingRes]);
 
   useEffect(() => {
     if (activeTab === "Component Pricing") {
@@ -334,7 +299,6 @@ const ServiceDetail = () => {
   const {
     data: allMappingsRes,
     isFetching: isFetchingAllMappings,
-    refetch: refetchMappings,
   } = useQuery({
     queryKey: [
       "serviceAllMappings",
@@ -555,34 +519,13 @@ const ServiceDetail = () => {
       const res = await uploadLocationImage(file);
       const url = res.url || res.data?.url;
       if (url) updateMutation.mutate({ [type]: url });
-    } catch (err) {
+    } catch {
       toast.error("Upload failed");
-    }
-  };
-
-  const handleSubImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      const res = await uploadLocationImage(file);
-      const url = res.url || res.data?.url;
-      if (url) setNewSubData((prev) => ({ ...prev, image: url }));
-    } catch (err) {
-      toast.error("Upload failed");
-    }
-  };
-
-  const handlePricingUpdate = async (subId, variantId, newPrice) => {
-    try {
-      await updateSubserviceVariant(id, subId, variantId, { price: newPrice });
-      queryClient.invalidateQueries(["serviceDetail", id]);
-    } catch (err) {
-      toast.error("Failed to update price");
     }
   };
 
   // Helper: get price from API data for a component+tier+location
-  const getPriceFromService = (compId, tierId, locId) => {
+  const getPriceFromService = useCallback((compId, tierId, locId) => {
     const tierGroup =
       fullServiceData.components?.[tierId]?.components?.find(
         (c) => findId(c.componentId) === compId,
@@ -591,9 +534,9 @@ const ServiceDetail = () => {
       (p) => findId(p.locationId) === locId,
     );
     return locPricing?.price ?? null;
-  };
+  }, [fullServiceData]);
 
-  const getTaxProfileFromService = (compId, tierId, locId) => {
+  const getTaxProfileFromService = useCallback((compId, tierId, locId) => {
     const tierGroup =
       fullServiceData.components?.[tierId]?.components?.find(
         (c) => findId(c.componentId) === compId,
@@ -602,9 +545,9 @@ const ServiceDetail = () => {
       (p) => findId(p.locationId) === locId,
     );
     return findId(locPricing?.tax?.taxProfileId || locPricing?.taxProfileId) ?? "";
-  };
+  }, [fullServiceData]);
 
-  const getTaxModeFromService = (compId, tierId, locId) => {
+  const getTaxModeFromService = useCallback((compId, tierId, locId) => {
     const tierGroup =
       fullServiceData.components?.[tierId]?.components?.find(
         (c) => findId(c.componentId) === compId,
@@ -613,7 +556,7 @@ const ServiceDetail = () => {
       (p) => findId(p.locationId) === locId,
     );
     return locPricing?.tax?.priceMode || locPricing?.taxPriceMode || "EXCLUSIVE";
-  };
+  }, [fullServiceData]);
 
   // Tiers and Locations are no longer auto-selected. Leaving them empty means "All"
 
@@ -640,56 +583,7 @@ const ServiceDetail = () => {
     setBulkPrices(newBulk);
     setBulkTaxProfiles(newBulkTaxProfiles);
     setBulkTaxModes(newBulkTaxModes);
-  }, [selectedPricingTierId, selectedPricingLocIds, allMappedComponents, fullServiceData, defaultTaxProfileId]);
-
-  // Helper: build save payload for selected tier + locations, merging existing prices with edits
-  const buildPricingPayload = (overrideCompId, overridePrice, deleteCompId) => {
-    // 1. Gather all existing pricing for this tier from fullServiceData
-    const existingTierComps =
-      fullServiceData.components?.[selectedPricingTierId]?.components || [];
-
-    // Build a map: locId -> compId -> price
-    const locCompMap = {};
-
-    existingTierComps.forEach((comp) => {
-      const compId = findId(comp.componentId);
-      (comp.pricing || []).forEach((p) => {
-        const locId = findId(p.locationId);
-        if (!locCompMap[locId]) locCompMap[locId] = {};
-        locCompMap[locId][compId] = Number(p.price);
-      });
-    });
-
-    // 2. Apply updates/deletions for the currently selected locations
-    selectedPricingLocIds.forEach((locId) => {
-      if (!locCompMap[locId]) locCompMap[locId] = {};
-
-      if (overrideCompId && overridePrice != null) {
-        locCompMap[locId][overrideCompId] = Number(overridePrice);
-      }
-      if (deleteCompId) {
-        delete locCompMap[locId][deleteCompId];
-      }
-    });
-
-    // 3. Convert locCompMap to the required payload format
-    const pricingArray = Object.entries(locCompMap)
-      .map(([locId, compMap]) => {
-        const components = Object.entries(compMap)
-          .filter(
-            ([cId, price]) => price != null && !isNaN(price) && price !== "",
-          )
-          .map(([cId, price]) => ({ componentId: cId, price: Number(price) }));
-        return { locationId: locId, components };
-      })
-      .filter((p) => p.components.length > 0);
-
-    return {
-      serviceId: id,
-      tierId: selectedPricingTierId,
-      pricing: pricingArray,
-    };
-  };
+  }, [selectedPricingTierId, selectedPricingLocIds, allMappedComponents, fullServiceData, defaultTaxProfileId, getPriceFromService, getTaxProfileFromService, getTaxModeFromService]);
 
   const buildBulkPricingPayload = (pricesMap, taxProfilesMap, taxModesMap, targetTierId) => {
     const existingTierComps =
@@ -736,7 +630,7 @@ const ServiceDetail = () => {
       .map(([locId, compMap]) => {
         const components = Object.entries(compMap)
           .filter(
-            ([cId, data]) => data.price != null && !isNaN(data.price) && data.price !== "",
+            ([, data]) => data.price != null && !isNaN(data.price) && data.price !== "",
           )
           .map(([cId, data]) => ({ 
             componentId: cId, 
@@ -783,20 +677,6 @@ const ServiceDetail = () => {
     pricingMutation.mutate(payload);
   };
 
-  const handleDeleteSinglePricing = (tId, cId, locId) => {
-    if (!window.confirm("Are you sure you want to delete this pricing?")) return;
-    
-    const payload = buildPayloadForCell(tId, locId, cId, null, null, null);
-    
-    if (payload.pricing.length === 0) {
-      toast.error("At least one component must have a price. You cannot delete the last price.");
-      return;
-    }
-
-    payload.isDelete = true;
-    pricingMutation.mutate(payload);
-  };
-
   const buildPayloadForCell = (tierId, locIdToChange, compIdToChange, newValue, taxProfileId, taxPriceMode) => {
     let tId = findId(tierId);
     
@@ -832,7 +712,7 @@ const ServiceDetail = () => {
     const pricingArray = Object.entries(locCompMap)
       .map(([locId, compMap]) => {
         const components = Object.entries(compMap)
-          .filter(([cId, data]) => data.price != null && !isNaN(data.price) && data.price !== "")
+          .filter(([, data]) => data.price != null && !isNaN(data.price) && data.price !== "")
           .map(([cId, data]) => ({ 
             componentId: cId, 
             price: Number(data.price),
@@ -913,21 +793,6 @@ const ServiceDetail = () => {
     return rows;
   }, [fullServiceData, pricingTierId, pricingLocId, allTiersList, serviceData.tiers, serviceData.locations, allMappedComponents]);
 
-  const openPricingModal = (compId = "") => {
-    setPricingCompId(compId);
-    if (compId && selectedPricingLocIds.length > 0) {
-      const existing = getPriceFromService(
-        compId,
-        selectedPricingTierId,
-        selectedPricingLocIds[0],
-      );
-      setPricingCompPrice(existing != null ? existing.toString() : "");
-    } else {
-      setPricingCompPrice("");
-    }
-    setIsPricingModalOpen(true);
-  };
-
   if (isLoading) return <Loader fullPage={true} text="Loading Service..." />;
   if (isError)
     return (
@@ -1004,14 +869,14 @@ const ServiceDetail = () => {
                       await updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true);
                       queryClient.invalidateQueries(["serviceDetail", id]);
                       toast.success(`Service has been AUTO-ACTIVATED successfully!`);
-                    } catch (e) {
+                    } catch {
                       // Error handled in API
                     }
                   } else {
                     toast.error(`Service is INACTIVE — ${reasons.join(", ")}`, { duration: 6000 });
                   }
                 }
-              } catch (e) {
+              } catch {
                 toast.error("Failed to fetch diagnostics");
               } finally {
                 setIsDiagnosticsLoading(false);
@@ -1648,7 +1513,7 @@ const ServiceDetail = () => {
                               }
 
                               setIsServiceComponentModalOpen(true);
-                            } catch (err) {
+                            } catch {
                               toast.error("Failed to load mapping data");
                             }
                           }}
@@ -1688,7 +1553,7 @@ const ServiceDetail = () => {
                               };
                               
                               bulkComponentMutation.mutate(payload);
-                            } catch (err) {
+                            } catch {
                               toast.error("Failed to remove component");
                             }
                           }}
@@ -2475,7 +2340,7 @@ const ServiceDetail = () => {
                             queryClient.invalidateQueries(["serviceFullPricing", id]);
                             setIsPricingModalOpen(false);
                             setBulkPrices({});
-                          } catch (err) {
+                          } catch {
                             toast.error("Failed to update pricing", { id: tid });
                           } finally {
                             setIsSavingBulkPrices(false);
@@ -3265,7 +3130,7 @@ const ServiceDetail = () => {
                 </div>
 
                 {/* Inner helper to fetch bundle items */}
-                {tempComponents.map((comp, idx) => {
+                {tempComponents.map((comp) => {
                   if (
                     comp.componentId &&
                     !fetchedBundleItems[comp.componentId]

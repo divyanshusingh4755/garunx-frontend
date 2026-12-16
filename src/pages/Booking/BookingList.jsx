@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useState, useMemo, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { fetchBookings } from "../../services/bookingServices";
 import usersStyles from "../Users/users.module.css";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
 import { useNavigate } from "react-router-dom";
 import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
 import {
@@ -19,21 +19,21 @@ import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "../Location/locationList.module.css";
+import listing from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
+  bookingReference: { header: "ID", key: "bookingReference", width: "180px", minWidth: "120px" },
   customerName: { header: "CUSTOMER NAME", key: "customerName", width: "200px", minWidth: "180px" },
   createdAt: { header: "BOOKED ON", key: "createdAt", width: "120px", minWidth: "120px" },
-  status: { header: "BOOKING - STATUS", key: "status", width: "150px", minWidth: "130px" },
-  bookingReference: { header: "BOOKING - ID", key: "bookingReference", width: "180px", minWidth: "150px" },
   bookedBy: { header: "BOOKING MADE BY", key: "bookedBy", width: "180px", minWidth: "150px" },
   role: { header: "ROLE", key: "role", width: "150px", minWidth: "130px" },
+  status: { header: "STATUS", key: "status", width: "150px", minWidth: "130px" },
   scheduledAt: { header: "SCHEDULED FOR", key: "scheduledAt", width: "180px", minWidth: "160px" },
 };
 
 const BookingList = () => {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   // UI States
   const [showColManager, setShowColManager] = useState(false);
@@ -68,49 +68,42 @@ const BookingList = () => {
     paymentStatus: "",
   });
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["bookings", appliedFilters, sortConfig, currentPage, activeStatus],
-    queryFn: () =>
-      fetchBookings({
-        searchTerm: appliedFilters.searchTerm || undefined,
-        status: appliedFilters.status || (activeStatus !== "All" ? activeStatus.toUpperCase() : undefined),
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        page: currentPage,
-        limit: 10,
-      }),
-    keepPreviousData: true,
+    queryFn: async () => {
+      const requestPage = (page) =>
+        fetchBookings({
+          searchTerm: appliedFilters.searchTerm || undefined,
+          status: activeStatus !== "All" ? activeStatus : undefined,
+          sortBy: sortConfig.key,
+          sortOrder: sortConfig.direction,
+          page,
+          limit: 10,
+        });
+      const result = await requestPage(currentPage);
+      const lastPage = Math.max(1, result?.totalPages ?? 1);
+      return currentPage > lastPage ? requestPage(lastPage) : result;
+    },
   });
 
-  const totalPages = data?.totalPages || 1;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const bookings = useMemo(() => {
     const list = data?.data || data || [];
     if (!Array.isArray(list)) return [];
-    
-    // Additional frontend filtering if API doesn't support all
-    let filteredList = list;
-    
-    if (activeStatus !== "All") {
-      filteredList = filteredList.filter(b => b.status === activeStatus.toUpperCase());
-    }
-    
-    return filteredList.map(item => ({
-      ...item,
-      customerName: item.customerDetails?.name || "Aman Sharma", // Changed default to mockup style
-      bookedBy: item.bookedBy || item.userId?.email || "Allen John", // Hardcoded as placeholder based on mockup
-      role: "Coordinator", // Hardcoded as placeholder based on mockup
-    }));
-  }, [data, activeStatus]);
 
-  
+    return list.map(item => ({ ...item, customerName: item.customerDetails?.name || "—", bookedBy: item.bookedBy === "USER" ? (item.userId?.fullName || item.userId?.email || "—") : "—", role: item.bookedBy || "—" }));
+  }, [data]);
 
   const handleApplyFilters = () => {
     setAppliedFilters((prev) => ({
       ...prev,
+      searchTerm: quickSearch.trim(),
       status: tempFilters.status,
       paymentStatus: tempFilters.paymentStatus,
     }));
+    setActiveStatus(tempFilters.status || "All");
     setCurrentPage(1);
     setShowFilters(false);
   };
@@ -122,34 +115,29 @@ const BookingList = () => {
       status: "",
       paymentStatus: "",
     }));
-    setQuickSearch("");
+    setQuickSearch(""); setActiveStatus("All"); setAppliedFilters({ searchTerm: "", status: "", paymentStatus: "" });
     setCurrentPage(1);
     setShowFilters(false);
   };
 
   const updateSort = useCallback((key) => {
+    setCurrentPage(1);
     setSortConfig((prev) => ({
       key,
       direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
     }));
   }, []);
 
-  const handleExport = () => {
-    exportDataAPI(BOOKING_ENDPOINTS.EXPORT_BOOKINGS, { bookingIds: bookings.map(b => b.bookingId || b._id?.$oid || b._id).filter(Boolean) }, "Bookings_Report");
-  };
+  const selection = useListingSelection(bookings, JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]), isFetching || isError);
+  const handleExport = () => selection.runExport(BOOKING_ENDPOINTS.EXPORT_BOOKINGS, "bookingIds", "Bookings_Report");
 
   const dynamicColumns = useMemo(() => {
-    const cols = [
-      {
-        render: () => <input type="checkbox" className={styles.tableCheck} />,
-        width: "40px",
-      },
-    ];
+    const cols = [];
 
     Object.keys(MASTER_COLUMN_CONFIGS).forEach((key) => {
       if (!visibleKeys.includes(key)) return;
 
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
+      const config = { ...MASTER_COLUMN_CONFIGS[key], sortable: ["createdAt", "scheduledAt", "status", "bookingReference"].includes(key) };
 
       if (key === "customerName") {
         config.render = (row) => (
@@ -183,19 +171,19 @@ const BookingList = () => {
         config.render = (row) => {
           const val = row[key];
           const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
-          
+
           let className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
-          
+
           // Let's normalize display value
           let displayVal = val;
-          if (val === "PAID" || val === "CONFIRMED" || val === "COMPLETED") displayVal = "Succeeded";
-          
+          displayVal = val?.replaceAll("_", " ") || "—";
+
           return (
-            <span 
-              className={className} 
-              style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
+            <span
+              className={className}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
                 gap: '4px',
                 maxWidth: '120px',
                 whiteSpace: 'nowrap',
@@ -204,7 +192,7 @@ const BookingList = () => {
               }}
               title={val}
             >
-              {isSuccess && <span style={{ color: "green", fontWeight: "bold", flexShrink: 0 }}>✓</span>} 
+              {isSuccess && <span style={{ color: "green", fontWeight: "bold", flexShrink: 0 }}>✓</span>}
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayVal}</span>
             </span>
           );
@@ -214,8 +202,8 @@ const BookingList = () => {
           <span style={{ whiteSpace: "nowrap" }}>
             {row[key]
               ? new Date(row[key]).toLocaleDateString("en-US", {
-                  month: 'short', day: '2-digit', year: '2-digit'
-                }) + ', ' + new Date(row[key]).toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })
+                month: 'short', day: '2-digit', year: '2-digit'
+              }) + ', ' + new Date(row[key]).toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })
               : "N/A"}
           </span>
         );
@@ -223,42 +211,39 @@ const BookingList = () => {
       cols.push(config);
     });
     return cols;
-  }, [visibleKeys]);
+  }, [visibleKeys, navigate]);
 
   return (
-    <div className={commonStyles.pageContainer}>
-      {(isLoading || isFetching) && <Loader fullPage={true} text="Loading Bookings..." />}
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Bookings</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
               className={commonStyles.searchInput}
               value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
+              onChange={(e) => { setQuickSearch(e.target.value); if (!e.target.value.trim()) { setAppliedFilters(prev => ({ ...prev, searchTerm: "" })); setCurrentPage(1); } }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setPage === 'function') setPage(1);
+                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch.trim() }));
                   if (typeof setCurrentPage === 'function') setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <div className={commonStyles.relative}>
-            <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
+            <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilters({ status: activeStatus === "All" ? "" : activeStatus, paymentStatus: appliedFilters.paymentStatus }); setShowFilters(!showFilters); setShowColManager(false); }}>
               <Filter size={14} /> Filter
             </button>
             {showFilters && (
               <>
                 <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
-                <div className={commonStyles.filterPopup}>
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Advanced Filters</span>
                     <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
@@ -268,10 +253,7 @@ const BookingList = () => {
                       <label>Status</label>
                       <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
                         <option value="">All Statuses</option>
-                        <option value="Succeeded">Succeeded</option>
-                        <option value="Refunded">Refunded</option>
-                        <option value="Uncaptured">Uncaptured</option>
-                        <option value="Cancelled">Cancelled</option>
+                        <option value="PENDING_PAYMENT">PENDING PAYMENT</option><option value="CONFIRMED">CONFIRMED</option><option value="ASSIGNMENT_PENDING">ASSIGNMENT PENDING</option><option value="ASSIGNED">ASSIGNED</option><option value="IN_PROGRESS">IN PROGRESS</option><option value="COMPLETED">COMPLETED</option><option value="CANCELLED">CANCELLED</option><option value="EXPIRED">EXPIRED</option>
                       </select>
                     </div>
                   </div>
@@ -284,18 +266,16 @@ const BookingList = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <button className={commonStyles.secondaryBtn}>
-            <Upload size={14} /> Import
-          </button>
 
-          <div className={commonStyles.relative}>
+
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
-              onClick={() => setShowColManager(!showColManager)}
+              onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}
             >
               <Settings2 size={14} /> Settings
             </button>
@@ -306,7 +286,7 @@ const BookingList = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -341,40 +321,41 @@ const BookingList = () => {
       </div>
 
       <div className={commonStyles.tabs}>
-        {["All", "Succeeded", "Refunded", "Uncaptured", "Cancelled"].map((s) => (
+        {["All", "PENDING_PAYMENT", "CONFIRMED", "ASSIGNMENT_PENDING", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "EXPIRED"].map((s) => (
           <button
-            key={s}
+            key={s.replaceAll("_", " ")}
             className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
-              setActiveStatus(s);
+              setActiveStatus(s); setTempFilters(prev => ({ ...prev, status: s === "All" ? "" : s })); setAppliedFilters(prev => ({ ...prev, status: s === "All" ? "" : s }));
               setCurrentPage(1);
             }}
           >
-            {s}
+            {s.replaceAll("_", " ")}
           </button>
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={listing.tableScroll}>
           <Table
-            columns={dynamicColumns}
+            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
             data={bookings}
             sortConfig={sortConfig}
             onSort={updateSort}
           />
         </div>
+
+        {totalPages >= 1 && (
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
+            totalPages={totalPages}
+            totalItems={data?.total ?? 0}
+            onPageChange={setCurrentPage}
+            itemName="bookings"
+          /></div>
+        )}
       </div>
-      
-      {totalPages >= 1 && (
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={data?.totalItems || data?.totalBookings || bookings.length}
-          onPageChange={setCurrentPage}
-          itemName="bookings"
-        />
-      )}
     </div>
   );
 };

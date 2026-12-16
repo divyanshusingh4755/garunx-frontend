@@ -257,7 +257,7 @@ const PackageServices = ({ pkg }) => {
       }
 
       setIsModalOpen(true);
-    } catch (err) {
+    } catch {
       toast.error("Failed to load mapping data");
     }
   };
@@ -296,7 +296,7 @@ const PackageServices = ({ pkg }) => {
       };
 
       bulkSaveMutation.mutate({ payload, isDelete: true });
-    } catch (err) {
+    } catch {
       toast.error("Failed to remove service mapping");
     }
   };

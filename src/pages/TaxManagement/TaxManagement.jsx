@@ -1,7 +1,11 @@
-import React, { useState, useMemo, useEffect } from "react";
+import detailUI from "../../styles/adminDetail.module.css";
+import listing from "../../styles/listing.module.css";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import { collectPages } from "../listingBatch.mjs";
+import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Search, Download, Settings2, X, Trash2, UserCheck, ArrowLeft, Check } from "lucide-react";
-import { fetchAllTaxes, toggleTaxStatus, updateTax } from "../../services/taxServices";
+import { fetchTaxPage, toggleTaxStatus, updateTax } from "../../services/taxServices";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
@@ -10,7 +14,6 @@ import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css";
 import detailStyles from "../Location/City/addCity.module.css";
 import { toast } from "react-hot-toast";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Pagination from "../../components/UI/Pagination/Pagination";
 
 const MASTER_COLUMN_CONFIGS = {
@@ -36,7 +39,7 @@ const TaxManagement = () => {
   const [sortConfig, setSortConfig] = useState({ key: "name", direction: "asc" });
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  
+
   // Inline edit states for Detail view
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -51,11 +54,11 @@ const TaxManagement = () => {
   ]);
 
   // Debounce Search Logic
-  
 
-  const { data: taxesData, isLoading } = useQuery({
-    queryKey: ["taxes"],
-    queryFn: () => fetchAllTaxes(),
+
+  const { data: taxesData, isLoading, isError, refetch } = useQuery({
+    queryKey: ["taxes", "listing"],
+    queryFn: () => collectPages(fetchTaxPage),
   });
 
   const toggleMutation = useMutation({
@@ -93,7 +96,7 @@ const TaxManagement = () => {
       );
     }
 
-    return list.sort((a, b) => {
+    return [...list].sort((a, b) => {
       const key = sortConfig.key;
       const valA = a[key] !== undefined ? a[key] : "";
       const valB = b[key] !== undefined ? b[key] : "";
@@ -103,12 +106,13 @@ const TaxManagement = () => {
     });
   }, [taxesData, appliedSearch, sortConfig, activeStatus]);
 
-  const totalPages = Math.ceil(taxes.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(taxes.length / itemsPerPage));
+  const pageToShow = Math.min(currentPage, totalPages);
 
   const paginatedData = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (pageToShow - 1) * itemsPerPage;
     return taxes.slice(startIndex, startIndex + itemsPerPage);
-  }, [taxes, currentPage]);
+  }, [taxes, pageToShow]);
 
   const handleEdit = (tax) => {
     setSelectedTax(tax);
@@ -128,7 +132,7 @@ const TaxManagement = () => {
 
   const handleInlineUpdate = (key) => {
     const valueToUse = key === "totalRate" ? (editValue === "" ? 0 : Number(editValue)) : editValue;
-    
+
     if (key !== "description" && String(editValue).trim() === "") {
       return toast.error("Value cannot be empty");
     }
@@ -150,9 +154,6 @@ const TaxManagement = () => {
     updateMutation.mutate(payload);
   };
 
-  const handleExport = () => {
-    exportDataAPI("/tax/export", { taxIds: taxes.map(extractExportId).filter(Boolean) }, "Taxes_Report");
-  };
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -236,23 +237,26 @@ const TaxManagement = () => {
     return cols;
   }, [visibleKeys, toggleMutation]);
 
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedSearch, sortConfig]), isLoading || isError);
+  const handleExport = () => selection.runExport("/tax/export", "taxProfileIds", "Taxes_Report");
+
   if (view === "detail" && selectedTax) {
     return (
-      <div className={detailStyles.container} style={{ background: '#fff', padding: '24px', minHeight: '100vh' }}>
-        <div className={detailStyles.tableHeaderSection}>
+      <div className={detailUI.container}>
+        <div className={detailUI.tableHeaderSection}>
           <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
             <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} />
             </button>
-            <h2 className={detailStyles.tableTitle} style={{ fontSize: '20px', fontWeight: '700', color: '#1b2559', margin: 0 }}>Tax Details</h2>
+            <h2 className={detailUI.tableTitle} >Tax Details</h2>
           </div>
         </div>
 
-        <div className={detailStyles.tabNav}>
-          <span className={detailStyles.activeTab}>Details Overview</span>
+        <div className={detailUI.tabNav}>
+          <span className={detailUI.activeTab}>Details Overview</span>
         </div>
 
-        <div className={detailStyles.detailViewContainer}>
+        <div className={detailUI.detailViewContainer}>
           {[
             { label: "Tax Name", key: "name", value: selectedTax.name },
             { label: "Tax Code", key: "code", value: selectedTax.code },
@@ -260,15 +264,15 @@ const TaxManagement = () => {
             { label: "Total Rate (%)", key: "totalRate", value: selectedTax.totalRate },
             { label: "Description", key: "description", value: selectedTax.description },
           ].map((field) => (
-            <div key={field.key} className={detailStyles.detailRow}>
-              <div className={detailStyles.inlineRowWrapper}>
-                <label className={detailStyles.fieldLabel}>{field.label}</label>
-                <div className={detailStyles.fieldValueWrapper} style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+            <div key={field.key} className={detailUI.detailRow} style={field.key === "description" ? { gridColumn: "1 / -1" } : {}}>
+              <div className={detailUI.inlineRowWrapper}>
+                <label className={detailUI.fieldLabel}>{field.label}</label>
+                <div className={detailUI.fieldValueWrapper} style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
                   {editingField === field.key ? (
-                    <div className={detailStyles.editInputGroup} style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
+                    <div className={detailUI.editInputGroup} style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
                       {field.key === "treatment" ? (
                         <select
-                          className={detailStyles.inlineSelect}
+                          className={detailUI.inlineSelect}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
                           autoFocus
@@ -281,7 +285,7 @@ const TaxManagement = () => {
                         </select>
                       ) : field.key === "description" ? (
                         <textarea
-                          className={detailStyles.inlineInput}
+                          className={detailUI.inlineInput}
                           style={{ height: "80px", resize: "none", width: '100%', maxWidth: '400px', padding: '8px', border: '1px solid #e0e5f2', borderRadius: '8px', outline: 'none' }}
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
@@ -289,7 +293,7 @@ const TaxManagement = () => {
                         />
                       ) : (
                         <input
-                          className={detailStyles.inlineInput}
+                          className={detailUI.inlineInput}
                           type={field.key === "totalRate" ? "number" : "text"}
                           value={editValue}
                           onChange={(e) => {
@@ -304,30 +308,30 @@ const TaxManagement = () => {
                         />
                       )}
                       <Check
-                        size={22}
-                        className={detailStyles.saveIcon}
+                        size={16}
+                        className={detailUI.saveIcon}
                         style={{ color: '#05cd99', cursor: 'pointer' }}
                         onClick={() => handleInlineUpdate(field.key)}
                       />
                       <X
-                        size={22}
-                        className={detailStyles.cancelIcon}
+                        size={16}
+                        className={detailUI.cancelIcon}
                         style={{ color: '#ee5d50', cursor: 'pointer' }}
                         onClick={() => setEditingField(null)}
                       />
                     </div>
                   ) : (
                     <>
-                      <span className={detailStyles.fieldValue} style={{ fontSize: '14px', color: '#2b3674' }}>
-                        {field.key === "totalRate" ? `${field.value}%` : (field.value || "—")}
+                      <span className={detailUI.fieldValue} style={{ fontSize: '14px', color: '#2b3674' }}>
+                        {field.key === "totalRate" ? `${field.value}%` : (field.value ?? "—")}
                       </span>
                       <Pencil
-                        size={22}
-                        className={detailStyles.editIcon}
+                        size={16}
+                        className={detailUI.editIcon}
                         style={{ color: '#a3aed0', cursor: 'pointer', marginLeft: 'auto' }}
                         onClick={() => {
                           setEditingField(field.key);
-                          setEditValue(field.value || "");
+                          setEditValue(field.value ?? "");
                         }}
                       />
                     </>
@@ -342,14 +346,14 @@ const TaxManagement = () => {
   }
 
   return (
-    <div className={commonStyles.pageContainer}>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading taxes..." />}
 
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Tax Management</h1>
 
-        <div className={commonStyles.actions}>
-          <div className={commonStyles.searchContainer}>
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
             <input
               type="text"
               placeholder="Quick Search..."
@@ -359,18 +363,17 @@ const TaxManagement = () => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   setAppliedSearch(quickSearch);
-                  if (typeof setPage === 'function') setPage(1);
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
+                  setCurrentPage(1);
                 }
               }}
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport}>
-            <Download size={14} /> Export
+          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+            <Download size={14} /> {selection.label}
           </button>
 
-          <div className={commonStyles.relative}>
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
               onClick={() => setShowColManager(!showColManager)}
@@ -384,7 +387,7 @@ const TaxManagement = () => {
                   className={commonStyles.invisibleOverlay}
                   onClick={() => setShowColManager(false)}
                 />
-                <div className={commonStyles.colDropdown}>
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
                     <X
@@ -429,6 +432,7 @@ const TaxManagement = () => {
             className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
               setActiveStatus(s);
+              setCurrentPage(1);
             }}
           >
             {s}
@@ -436,24 +440,28 @@ const TaxManagement = () => {
         ))}
       </div>
 
-      <div className={commonStyles.card}>
-        <div className={commonStyles.responsiveTable}>
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            columns={dynamicColumns}
-            data={paginatedData}
+            columns={[selection.column, ...dynamicColumns]}
+            data={isError ? [] : paginatedData}
             loading={isLoading}
-            onSort={(key, direction) => setSortConfig({ key, direction })}
+            onSort={(key) => {
+              setCurrentPage(1);
+              setSortConfig(prev => ({ key, direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc" }));
+            }}
             sortConfig={sortConfig}
           />
         </div>
         {totalPages >= 1 && (
-          <Pagination
-            currentPage={currentPage}
+          <div className={listing.paginationShell}><Pagination
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={taxes.length}
             onPageChange={setCurrentPage}
             itemName="taxes"
-          />
+          /></div>
         )}
       </div>
 

@@ -1,0 +1,17 @@
+.table { flex: 0 0 auto; }
+.table table { height: auto !important; min-width: 760px; }
+.table table tbody, .table table tr { height: auto; }
+.table table td { padding: 9px 10px; vertical-align: middle; font-size: 13px; }
+.table table th { padding: 8px 10px; }
+.notification { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.notification svg { flex-shrink: 0; margin-top: 2px; }
+.notification strong { font-size: 14px; font-weight: 600; color: #1b2559; overflow-wrap: anywhere; }
+.notification p { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: #64748b; white-space: pre-wrap; overflow-wrap: anywhere; }
+.unreadIcon, .unread { color: #1089cb; }
+.unread { font-weight: 600; }
+.readIcon, .read { color: #64748b; }
+.select { height: 36px; border: 1px solid #e0e5f2; border-radius: 8px; padding: 0 10px; color: #2b3674; background: #fff; font-size: 13px; }
+.rowActions { display: flex; gap: 6px; align-items: center; }
+.rowActions button, .rowActions a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: #edf6fc; color: #1089cb; cursor: pointer; }
+.rowActions button:disabled { cursor: not-allowed; opacity: .55; }
+.searchNote { margin: 8px 0; color: #64748b; font-size: 12px; }

@@ -30,8 +30,17 @@ import styles from "./sidebar.module.css";
 
 const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
   const { logout } = useContext(AuthContext);
-  const [openDropdown, setOpenDropdown] = useState("");
   const location = useLocation();
+  const isNotificationsRoute =
+    location.pathname === "/notifications" ||
+    location.pathname.startsWith("/notifications/");
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const activeDropdown =
+    openDropdown === null
+      ? isNotificationsRoute
+        ? "Notifications"
+        : ""
+      : openDropdown;
 
   const menuItems = [
     {
@@ -135,7 +144,12 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     { name: "Payments", icon: <CreditCard size={20} />, path: "/payments" },
     { name: "FAQs", icon: <HelpCircle size={20} />, path: "/faq" },
     { name: "Query Reason", icon: <HelpCircle size={20} />, path: "/query-reason" },
-    { name: "Notifications", icon: <Bell size={20} />, path: "/notifications" },
+    {
+      name: "Notifications", icon: <Bell size={20} />, path: "#", hasDropdown: true, subItems: [
+        { name: "All Notifications", path: "/notifications" },
+        { name: "Notification Templates", path: "/notifications/templates" },
+      ]
+    },
   ];
 
   return (
@@ -170,7 +184,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
                   onClick={(e) => {
                     if (item.hasDropdown) {
                       e.preventDefault();
-                      setOpenDropdown(openDropdown === item.name ? "" : item.name);
+                      setOpenDropdown(activeDropdown === item.name ? "" : item.name);
                     }
                   }}
                 >
@@ -183,21 +197,22 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
                 {item.hasDropdown && !isCollapsed && (
                   <ChevronDown
                     size={16}
-                    className={`${styles.chevron} ${openDropdown === item.name ? styles.rotate : ""}`}
+                    className={`${styles.chevron} ${activeDropdown === item.name ? styles.rotate : ""}`}
                     onClick={(e) => {
                       e.preventDefault();
-                      setOpenDropdown(openDropdown === item.name ? "" : item.name);
+                      setOpenDropdown(activeDropdown === item.name ? "" : item.name);
                     }}
                   />
                 )}
               </div>
 
-              {item.hasDropdown && openDropdown === item.name && !isCollapsed && (
+              {item.hasDropdown && activeDropdown === item.name && !isCollapsed && (
                 <div className={styles.subMenu}>
                   {item.subItems.map((sub, i) => (
                     <NavLink
                       key={i}
                       to={sub.path}
+                      end={sub.path === "/notifications"}
                       className={({ isActive }) =>
                         `${styles.subNavItem} ${isActive ? styles.subActive : ""}`
                       }

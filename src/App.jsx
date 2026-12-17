@@ -57,6 +57,7 @@ import ManageAdminUsers from "./pages/RBAC/AdminUsers/ManageAdminUsers";
 import ManageAdminApplications from "./pages/RBAC/AdminApplications/ManageAdminApplications";
 import ManageReview from "./pages/Review/ManageReview";
 import ManageQuery from "./pages/Query/ManageQuery";
+import AllNotifications from "./pages/Notification/AllNotifications";
 import ManageNotificationTemplates from "./pages/Notification/ManageNotificationTemplates";
 import ManagePayment from "./pages/Payment/ManagePayment";
 
@@ -149,7 +150,8 @@ function App() {
           <Route path="/tax-management" element={<TaxManagement />} />
           <Route path="/manage-reviews" element={<ManageReview />} />
           <Route path="/queries" element={<ManageQuery />} />
-          <Route path="/notifications" element={<ManageNotificationTemplates />} />
+          <Route path="/notifications" element={<AllNotifications />} />
+          <Route path="/notifications/templates" element={<ManageNotificationTemplates />} />
           <Route path="/rbac/permissions" element={<ManagePermissions />} />
           <Route path="/rbac/applications" element={<ManageAdminApplications />} />
           <Route path="/rbac/roles" element={<ManageRoles />} />

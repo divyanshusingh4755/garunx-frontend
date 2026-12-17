@@ -253,7 +253,14 @@ const BookingList = () => {
                       <label>Status</label>
                       <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
                         <option value="">All Statuses</option>
-                        <option value="PENDING_PAYMENT">PENDING PAYMENT</option><option value="CONFIRMED">CONFIRMED</option><option value="ASSIGNMENT_PENDING">ASSIGNMENT PENDING</option><option value="ASSIGNED">ASSIGNED</option><option value="IN_PROGRESS">IN PROGRESS</option><option value="COMPLETED">COMPLETED</option><option value="CANCELLED">CANCELLED</option><option value="EXPIRED">EXPIRED</option>
+                        <option value="PENDING_PAYMENT">Pending Payment</option>
+                        <option value="CONFIRMED">Confirmed</option>
+                        <option value="ASSIGNMENT_PENDING">Assignment Pending</option>
+                        <option value="ASSIGNED">Assigned</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="CANCELLED">Cancelled</option>
+                        <option value="EXPIRED">Expired</option>
                       </select>
                     </div>
                   </div>

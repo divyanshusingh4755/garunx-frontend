@@ -149,3 +149,6 @@
 .notificationStatus { padding: 20px 16px; margin: 0; text-align: center; font-size: 13px; color: #64748b; }
 .notificationFooter { border-bottom: 0; font-size: 12px; }
 @media (max-width: 768px) { .notificationPanel { position: fixed; top: 72px; right: 16px; } }
+
+.viewAllNotifications { width: 100%; text-align: center; color: #1089cb; font-size: 13px; font-weight: 600; text-decoration: none; }
+.viewAllNotifications:hover { text-decoration: underline; }

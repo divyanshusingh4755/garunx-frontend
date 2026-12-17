@@ -117,14 +117,10 @@ const ManagePolicy = () => {
   };
 
   const handleInlineUpdate = (key) => {
+    if (!["title", "content"].includes(key) || updateMutation.isPending) return;
     if (!editValue.trim()) return toast.error("Value cannot be empty");
 
-    const payload = {
-      ...selectedPolicy,
-      [key]: editValue
-    };
-
-    updateMutation.mutate(payload);
+    updateMutation.mutate({ [key]: editValue });
   };
 
   const selection = useListingSelection(policies, JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]), isLoading || isError);
@@ -253,30 +249,9 @@ const ManagePolicy = () => {
                   <div className={locationStyles.inlineRowWrapper}>
                     <label className={locationStyles.fieldLabel}>{field.label}</label>
                     <div className={locationStyles.fieldValueWrapper}>
-                      {editingField === field.key ? (
+                      {["title", "content"].includes(field.key) && editingField === field.key ? (
                         <div className={locationStyles.editInputGroup}>
-                          {field.key === "type" ? (
-                            <select
-                              className={locationStyles.inlineInput}
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              autoFocus
-                            >
-                              <option value="TERMS">Terms and Conditions</option>
-                              <option value="PRIVACY">Privacy Policy</option>
-                              <option value="REFUND">Refund Policy</option>
-                            </select>
-                          ) : field.key === "userType" ? (
-                            <select
-                              className={locationStyles.inlineInput}
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              autoFocus
-                            >
-                              <option value="User">User</option>
-                              <option value="Coordinator">Coordinator</option>
-                            </select>
-                          ) : field.key === "content" ? (
+                          {field.key === "content" ? (
                             <div style={{ width: "100%", position: "relative" }}>
                               <RichTextEditor
                                 value={editValue}
@@ -312,14 +287,16 @@ const ManagePolicy = () => {
                               field.value || "---"
                             )}
                           </span>
-                          <Pencil
-                            size={14}
-                            className={locationStyles.editIconSmall}
-                            onClick={() => {
-                              setEditingField(field.key);
-                              setEditValue(selectedPolicy[field.key]);
-                            }}
-                          />
+                          {["title", "content"].includes(field.key) && (
+                            <Pencil
+                              size={14}
+                              className={locationStyles.editIconSmall}
+                              onClick={() => {
+                                setEditingField(field.key);
+                                setEditValue(selectedPolicy[field.key]);
+                              }}
+                            />
+                          )}
                         </div>
                       )}
                     </div>

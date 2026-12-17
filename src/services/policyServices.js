@@ -13,9 +13,10 @@ const handleError = (error, defaultMsg) => {
 export const createPolicy = async (policyData) => {
   const tid = toast.loading("Creating new policy...");
   try {
+    const { type, userType, title, content } = policyData;
     const response = await axiosInstance.post(
       POLICY_ENDPOINTS.CREATE_POLICY,
-      policyData
+      { type, userType, title, content }
     );
     toast.success("Policy created successfully!", { id: tid });
     return response.data;
@@ -40,10 +41,16 @@ export const fetchPolicies = async (params = {}) => {
 export const updatePolicy = async (id, data) => {
   const tid = toast.loading("Updating policy...");
   try {
-    const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
+    // PUT /policy/:id accepts only title and content. Status uses its own endpoint.
+    const payload = {};
+    if (Object.prototype.hasOwnProperty.call(data, "title")) payload.title = data.title;
+    if (Object.prototype.hasOwnProperty.call(data, "content")) payload.content = data.content;
+    if (Object.keys(payload).length === 0) {
+      throw new Error("Only policy title and content can be updated.");
+    }
     const response = await axiosInstance.put(
       POLICY_ENDPOINTS.UPDATE_POLICY(id),
-      restOfData
+      payload
     );
     toast.success("Policy updated successfully!", { id: tid });
     return response.data;

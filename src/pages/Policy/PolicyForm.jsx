@@ -11,7 +11,6 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
     userType: editData?.userType || "User",
     title: editData?.title || "",
     content: editData?.content || "",
-    isActive: editData?.isActive !== false,
   }));
 
   const createMutation = useMutation({
@@ -33,9 +32,9 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (editData) {
-      updateMutation.mutate(formData);
+      updateMutation.mutate({ title: formData.title, content: formData.content });
     } else {
-      createMutation.mutate({ ...formData, isActive: true });
+      createMutation.mutate(formData);
     }
   };
 
@@ -49,6 +48,8 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
             <label>Policy Type *</label>
             <select
               value={formData.type}
+              disabled={Boolean(editData) || isPending}
+              title={editData ? "Policy type cannot be changed after creation" : undefined}
               onChange={(e) =>
                 setFormData({ ...formData, type: e.target.value })
               }
@@ -64,6 +65,8 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
             <label>User Type *</label>
             <select
               value={formData.userType}
+              disabled={Boolean(editData) || isPending}
+              title={editData ? "User type cannot be changed after creation" : undefined}
               onChange={(e) =>
                 setFormData({ ...formData, userType: e.target.value })
               }

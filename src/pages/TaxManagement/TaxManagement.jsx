@@ -468,6 +468,7 @@ const TaxManagement = () => {
       <Modal
         isOpen={isModalOpen}
         title={selectedTax ? "Edit Tax Profile" : "Add Tax Profile"}
+        compact={!selectedTax}
         onClose={() => setIsModalOpen(false)}
       >
         <TaxForm

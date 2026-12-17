@@ -28,7 +28,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
         key: data.key,
         description: data.description
       };
-      
+
       let roleId;
       let result;
       if (editData?._id) {
@@ -38,12 +38,12 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
         result = await createRole(payload);
         roleId = result?.data?._id?.$oid || result?.data?._id || result?.data?.id || result?._id || result?.id;
       }
-      
+
       // Always assign permissions if we have a roleId
       if (roleId) {
         await assignPermissionsToRole({ id: roleId, permissions: data.permissions });
       }
-      
+
       return result;
     },
     onSuccess: () => {
@@ -77,13 +77,13 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
   };
 
   return (
-    <div className={styles.formContainer}>
+    <div className={styles.formContainer} data-compact-form>
       <form onSubmit={handleSubmit}>
-        <div className={styles.formGrid} style={{ gridTemplateColumns: "1fr", gap: "20px" }}>
-          <div className={styles.inputsColumn} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
-            
-            <div className={styles.fieldRow} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" }}>
-              <div className={styles.field}>
+        <div className={styles.formGrid} data-form-grid style={editData ? { gridTemplateColumns: "1fr", gap: "20px" } : undefined}>
+          <div className={styles.inputsColumn} data-form-column style={editData ? { display: "flex", flexDirection: "column", gap: "15px" } : undefined}>
+
+            <div className={styles.fieldRow} data-form-row="pair" style={editData ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" } : undefined}>
+              <div className={styles.field} data-form-field>
                 <label>
                   <Shield size={14} /> ROLE NAME
                 </label>
@@ -96,7 +96,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
                 />
               </div>
 
-              <div className={styles.field}>
+              <div className={styles.field} data-form-field>
                 <label>
                   <Key size={14} /> ROLE KEY
                 </label>
@@ -110,7 +110,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
               </div>
             </div>
 
-            <div className={styles.field}>
+            <div className={styles.field} data-form-field>
               <label>
                 <AlignLeft size={14} /> DESCRIPTION
               </label>
@@ -123,14 +123,14 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
               />
             </div>
 
-            <div className={styles.field}>
-              <label style={{ marginBottom: "10px", display: "block" }}>
+            <div className={styles.field} data-form-field>
+              <label style={editData ? { marginBottom: "10px", display: "block" } : undefined}>
                 <Shield size={14} /> ASSIGN PERMISSIONS
               </label>
               {permsLoading ? (
                 <Loader2 size={20} className="gx-spin" />
               ) : (
-                <div style={{
+                <div data-permission-list style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
                   gap: "10px",
@@ -161,7 +161,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
           </div>
         </div>
 
-        <div className={styles.formActions} style={{ marginTop: "20px" }}>
+        <div className={styles.formActions} data-form-actions style={editData ? { marginTop: "20px" } : undefined}>
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
@@ -171,9 +171,9 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
             className={styles.submitBtn}
           >
             {mutation.isPending ? (
-               <>
-                 <Loader2 size={16} className="gx-spin" /> Saving...
-               </>
+              <>
+                <Loader2 size={16} className="gx-spin" /> Saving...
+              </>
             ) : editData?._id ? "Update Role" : "Create Role"}
           </button>
         </div>

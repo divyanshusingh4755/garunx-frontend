@@ -519,3 +519,91 @@
 .detailImageWrapper:hover .imageEditOverlay {
   opacity: 1;
 }
+
+/* Compact add modal — preserve the existing text/image layout and colors. */
+.formContainer {
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+.formContainer .formGrid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 0;
+  align-items: stretch;
+}
+.formContainer .inputsColumn,
+.formContainer .imageColumn,
+.formContainer .field,
+.formContainer .fieldRow {
+  min-width: 0;
+}
+.formContainer .inputsColumn { gap: 14px; }
+.formContainer .fieldRow {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.formContainer .field { gap: 6px; }
+.formContainer .field > label:not(.imageDropzone) {
+  font-size: 12px;
+  line-height: 16px;
+  min-height: 16px;
+  letter-spacing: .35px;
+}
+.formContainer .field > label svg { flex-shrink: 0; }
+.formContainer .field input:not([type="file"]),
+.formContainer .field select,
+.formContainer .field textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.formContainer .field input:not([type="file"]),
+.formContainer .field select { height: 40px; }
+.formContainer .field select { padding-right: 34px; }
+.formContainer .field textarea {
+  height: 104px;
+  min-height: 104px;
+}
+.formContainer .imageColumn { display: flex; }
+.formContainer .imageColumn > .field { flex: 1; }
+.formContainer .imageDropzone {
+  flex: 1;
+  height: auto;
+  min-height: 150px;
+  border-width: 1px;
+  border-radius: 12px;
+}
+.formContainer .imageDropzone .previewContainer {
+  position: absolute;
+  inset: 0;
+}
+.formContainer .placeholder { gap: 8px; }
+.formContainer .placeholder span { font-size: 13px; line-height: 18px; }
+.formContainer .formActions {
+  margin-top: 16px;
+  padding-top: 14px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.formContainer .cancelBtn,
+.formContainer .submitBtn {
+  min-height: 40px;
+  padding: 9px 20px;
+  font-size: 14px;
+  line-height: 20px;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .formContainer .formGrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .formContainer .imageDropzone { flex: none; height: 164px; }
+}
+@media (max-width: 480px) {
+  .formContainer .fieldRow { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .formContainer .inputsColumn { gap: 12px; }
+  .formContainer .formActions { margin-top: 14px; }
+  .formContainer .cancelBtn, .formContainer .submitBtn { flex: 1 1 auto; }
+}

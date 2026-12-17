@@ -36,14 +36,14 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
   };
 
   return (
-    <div className={styles.formContainer}>
+    <div className={styles.formContainer} data-compact-form>
       <form onSubmit={handleSubmit}>
-        <div className={styles.formGrid} style={{ gridTemplateColumns: "1fr", gap: "20px" }}>
+        <div className={styles.formGrid} data-form-grid style={editData ? { gridTemplateColumns: "1fr", gap: "20px" } : undefined}>
           {/* Full Width Column */}
-          <div className={styles.inputsColumn} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
-            
-            <div className={styles.fieldRow} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" }}>
-              <div className={styles.field}>
+          <div className={styles.inputsColumn} data-form-column style={editData ? { display: "flex", flexDirection: "column", gap: "15px" } : undefined}>
+
+            <div className={styles.fieldRow} data-form-row="pair" style={editData ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" } : undefined}>
+              <div className={styles.field} data-form-field>
                 <label>
                   <Shield size={14} /> PERMISSION NAME
                 </label>
@@ -56,7 +56,7 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
                 />
               </div>
 
-              <div className={styles.field}>
+              <div className={styles.field} data-form-field>
                 <label>
                   <Layers size={14} /> MODULE
                 </label>
@@ -70,7 +70,7 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
               </div>
             </div>
 
-            <div className={styles.field}>
+            <div className={styles.field} data-form-field>
               <label>
                 <AlignLeft size={14} /> DESCRIPTION
               </label>
@@ -85,7 +85,7 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
           </div>
         </div>
 
-        <div className={styles.formActions} style={{ marginTop: "20px" }}>
+        <div className={styles.formActions} data-form-actions style={editData ? { marginTop: "20px" } : undefined}>
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
@@ -95,9 +95,9 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
             className={styles.submitBtn}
           >
             {mutation.isPending ? (
-               <>
-                 <Loader2 size={16} className="gx-spin" /> Saving...
-               </>
+              <>
+                <Loader2 size={16} className="gx-spin" /> Saving...
+              </>
             ) : editData?._id ? "Update Permission" : "Create Permission"}
           </button>
         </div>

@@ -553,6 +553,7 @@ const ManagePermissions = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Add New Permission"
+        compact
         width="600px"
       >
         <PermissionForm

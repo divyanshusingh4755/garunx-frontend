@@ -474,6 +474,7 @@ const ManageRoles = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={selectedRole ? "Edit Role" : "Add New Role"}
+        compact={!selectedRole}
         width="600px"
       >
         <RoleForm

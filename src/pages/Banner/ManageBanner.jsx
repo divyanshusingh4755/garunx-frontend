@@ -702,6 +702,7 @@ const ManageBanner = () => {
           setSelectedBanner(null);
         }}
         title={selectedBanner ? "Update Banner" : "Add New Banner"}
+        compact={!selectedBanner}
       >
         <BannerForm
           editData={selectedBanner}

@@ -726,6 +726,7 @@ const AddCity = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Add New City"
+        compact
       >
         <CityForm
           onClose={() => setIsModalOpen(false)}

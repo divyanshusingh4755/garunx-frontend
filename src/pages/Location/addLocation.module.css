@@ -217,3 +217,84 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Add Location modal only — standalone location form is unchanged. */
+.popup {
+  width: 100%;
+  min-width: 0;
+}
+.popup .formCard {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.popup .sectionTitle {
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  margin-bottom: 14px;
+}
+.popup .inputGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin-bottom: 14px;
+  align-items: start;
+}
+.popup .inputGroup {
+  min-width: 0;
+  gap: 6px;
+  margin-bottom: 0;
+}
+.popup .inputGroup > label:not(.imageDropzone) {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: .35px;
+}
+.popup .inputGroup input:not([type="file"]),
+.popup .inputGroup textarea,
+.popup .selectInput {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 20px;
+  padding: 9px 12px;
+}
+.popup .inputGroup input:not([type="file"]),
+.popup .selectInput {
+  height: 40px;
+}
+.popup .selectInput { padding-right: 36px; }
+.popup .inputGroup textarea {
+  min-height: 72px;
+}
+.popup .addressInput,
+.popup .imageDropzone {
+  height: 104px;
+}
+.popup .imageDropzone {
+  border-width: 1px;
+  border-radius: 12px;
+  min-width: 0;
+}
+.popup .placeholder strong { font-size: 13px; line-height: 18px; }
+.popup .formFooter {
+  margin-top: 16px;
+  padding-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+.popup .submitBtn {
+  width: auto;
+  min-height: 40px;
+  padding: 9px 24px;
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: 10px;
+}
+@media (max-width: 560px) {
+  .popup .inputGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+  .popup .formFooter { margin-top: 14px; }
+  .popup .submitBtn { width: 100%; }
+}

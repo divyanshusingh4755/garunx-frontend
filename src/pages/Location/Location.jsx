@@ -104,11 +104,11 @@ const AddLocation = ({ onClose, isPopup }) => {
   };
 
   return (
-    <div className={isPopup ? "" : styles.container}>
+    <div className={isPopup ? styles.popup : styles.container}>
       <div className={isPopup ? "" : styles.contentGrid}>
         <div className={styles.formCard}>
           <div className={styles.sectionTitle}>
-             <MapPin size={18} color="#0076BE" /> <span>General Information</span>
+            <MapPin size={18} color="#0076BE" /> <span>General Information</span>
           </div>
           <form onSubmit={handleSubmit}>
             <div className={styles.inputGrid}>
@@ -201,7 +201,7 @@ const AddLocation = ({ onClose, isPopup }) => {
                 <label>FULL ADDRESS *</label>
                 <textarea
                   required
-                  style={{ height: "120px" }}
+                  className={styles.addressInput} style={isPopup ? undefined : { height: "120px" }}
                   placeholder="Enter complete building/street address..."
                   value={formData.fullAddress}
                   onChange={(e) =>
@@ -209,12 +209,12 @@ const AddLocation = ({ onClose, isPopup }) => {
                   }
                 ></textarea>
               </div>
-              
+
               <div className={styles.inputGroup}>
                 <label>LOCATION IMAGE</label>
                 <label
                   className={`${styles.imageDropzone} ${imageUrl ? styles.hasPreview : ""}`}
-                  style={{ height: "120px", borderRadius: "12px", border: "1px dashed #e0e5f2" }}
+                  style={isPopup ? undefined : { height: "120px", borderRadius: "12px", border: "1px dashed #e0e5f2" }}
                 >
                   {uploading ? (
                     <div className={styles.uploadStatus}>
@@ -262,19 +262,19 @@ const AddLocation = ({ onClose, isPopup }) => {
             </div>
 
             <div className={styles.formFooter}>
-                <button
+              <button
                 type="submit"
                 className={styles.submitBtn}
                 disabled={loading || uploading}
-                >
+              >
                 {loading ? (
-                    <>
+                  <>
                     <Loader2 className="gx-spin" size={18} /> Saving...
-                    </>
+                  </>
                 ) : (
-                    "Create Location"
+                  "Create Location"
                 )}
-                </button>
+              </button>
             </div>
           </form>
         </div>

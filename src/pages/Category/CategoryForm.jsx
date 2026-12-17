@@ -86,9 +86,9 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="gx-form-container">
+    <div className="gx-form-container" data-compact-form="category">
       <form onSubmit={handleSubmit}>
-        <div className={styles.contentGrid}>
+        <div className={styles.contentGrid} data-media-grid>
           {/* Main Info */}
           <div className="gx-form-card">
             <div className="gx-section-header">
@@ -150,7 +150,7 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
             <div className="gx-section-header">
               <Info size={18} /> <span>MEDIA</span>
             </div>
-            <div className={styles.imageDropzone} onClick={() => !imageUrl && document.getElementById("catImageInput").click()}>
+            <div className={styles.imageDropzone} data-form-dropzone onClick={() => !imageUrl && document.getElementById("catImageInput").click()}>
               {uploading ? (
                 <Loader2 className="gx-spin" />
               ) : imageUrl ? (

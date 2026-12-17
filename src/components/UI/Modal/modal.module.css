@@ -63,3 +63,264 @@
   .modalContent { width: 95%; }
   .modalBody { padding: 15px; }
 }
+
+/* Opt-in compact form modals: leave all existing dialog styles unchanged. */
+.compactOverlay {
+  padding: 16px;
+}
+.compactContent {
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.compactContent .modalHeader {
+  flex: 0 0 auto;
+  min-height: 60px;
+  gap: 12px;
+  padding: 14px 24px;
+}
+.compactContent .modalHeader h2 {
+  font-size: 18px;
+  line-height: 24px;
+}
+.compactContent .closeBtn {
+  flex-shrink: 0;
+}
+.compactContent .modalBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-height: none;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+@media (max-width: 480px) {
+  .compactOverlay { padding: 12px; }
+  .compactContent {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .compactContent .modalHeader { padding: 12px 16px; min-height: 56px; }
+  .compactContent .modalHeader h2 { font-size: 16px; line-height: 22px; }
+  .compactContent .modalBody { padding: 16px; }
+}
+
+/* Opt-in form spacing for the seven additional add dialogs. The data hooks
+   deliberately avoid affecting other modals, inline detail forms or editor tools. */
+.compactContent [data-compact-form] {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+.compactContent [data-compact-form] [data-form-grid] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.compactContent [data-compact-form] [data-form-column] {
+  gap: 14px;
+  min-width: 0;
+}
+.compactContent [data-compact-form] [data-form-row] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  width: 100%;
+  min-width: 0;
+}
+.compactContent [data-compact-form] [data-form-row="full"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.compactContent [data-compact-form] [data-form-field] {
+  min-width: 0;
+  gap: 6px;
+}
+.compactContent [data-compact-form] [data-form-field] > label,
+.compactContent [data-compact-form] :global(.gx-label) {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: .35px;
+  gap: 6px;
+}
+.compactContent [data-compact-form] [data-form-field] > label svg {
+  flex-shrink: 0;
+}
+.compactContent [data-compact-form] [data-form-field] > input:not([type="file"]):not([type="checkbox"]),
+.compactContent [data-compact-form] [data-form-field] > select,
+.compactContent [data-compact-form] :global(.gx-input),
+.compactContent [data-compact-form] :global(.gx-select) {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 20px;
+  padding: 9px 12px;
+}
+.compactContent [data-compact-form] [data-form-field] > select,
+.compactContent [data-compact-form] :global(.gx-select) {
+  padding-right: 34px;
+}
+.compactContent [data-compact-form] [data-form-field] > textarea {
+  width: 100%;
+  min-width: 0;
+  height: 88px;
+  min-height: 88px;
+  padding: 9px 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.compactContent [data-compact-form] [data-form-actions],
+.compactContent [data-compact-form] :global(.gx-form-actions) {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #f4f7fe;
+}
+.compactContent [data-compact-form] [data-form-grid] > [data-form-actions] {
+  margin-top: 2px;
+}
+.compactContent [data-compact-form] [data-form-actions] > button,
+.compactContent [data-compact-form] :global(.gx-form-actions) > button {
+  min-height: 40px;
+  padding: 9px 20px;
+  font-size: 14px;
+  line-height: 20px;
+  justify-content: center;
+  align-items: center;
+  white-space: normal;
+}
+/* Existing inline styles on tax controls and permission/upload boxes are kept
+   for other contexts. Override only their layout dimensions in these dialogs. */
+.compactContent [data-compact-form] [data-form-field] > input[style],
+.compactContent [data-compact-form] [data-form-field] > textarea[style] {
+  padding: 9px 12px !important;
+}
+.compactContent [data-compact-form] [data-form-field] > select[style] {
+  padding: 9px 34px 9px 12px !important;
+}
+.compactContent [data-compact-form] [data-permission-list] {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)) !important;
+  gap: 8px 12px !important;
+  padding: 10px 12px !important;
+  min-width: 0;
+}
+.compactContent [data-compact-form] [data-permission-list] > label {
+  min-width: 0;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.compactContent [data-compact-form] [data-permission-list] input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
+.compactContent [data-compact-form] [data-banner-media] {
+  margin-top: 0 !important;
+  gap: 12px !important;
+  min-width: 0;
+}
+.compactContent [data-compact-form] [data-banner-dropzone] {
+  height: 104px !important;
+  gap: 6px !important;
+  border-width: 1px !important;
+}
+.compactContent [data-compact-form] [data-banner-dropzone] > svg {
+  width: 24px;
+  height: 24px;
+}
+.compactContent [data-compact-form] [data-banner-dropzone] > span {
+  font-size: 13px !important;
+  line-height: 18px;
+}
+
+/* Keep the approved two-card media forms, but reduce the doubled inner padding. */
+.compactContent [data-compact-form] [data-media-grid] {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 0;
+  align-items: start;
+}
+.compactContent [data-compact-form="category"] [data-media-grid] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+}
+.compactContent [data-compact-form] :global(.gx-form-card) {
+  min-width: 0;
+  padding: 14px;
+}
+.compactContent [data-compact-form] :global(.gx-section-header) {
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+.compactContent [data-compact-form] :global(.gx-section-header) > svg {
+  flex-shrink: 0;
+}
+.compactContent [data-compact-form] :global(.gx-input-grid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.compactContent [data-compact-form] :global(.gx-input-group) {
+  min-width: 0;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.compactContent [data-compact-form] :global(.gx-form-card) > :global(.gx-input-group):last-child {
+  margin-bottom: 0;
+}
+.compactContent [data-compact-form] [data-form-checks] {
+  flex-wrap: wrap;
+  gap: 10px 16px !important;
+  margin-top: 12px !important;
+}
+.compactContent [data-compact-form] [data-form-checks] > :global(.gx-input-group) {
+  margin-bottom: 0;
+}
+.compactContent [data-compact-form] [data-form-dropzone] {
+  height: 172px;
+  min-width: 0;
+  border-radius: 12px;
+  border-width: 1px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.compactContent [data-compact-form] [data-form-dropzone] :global(svg) {
+  flex-shrink: 0;
+}
+.compactContent [data-compact-form] :global(.jodit-container) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .compactContent [data-compact-form] [data-media-grid],
+  .compactContent [data-compact-form="category"] [data-media-grid] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+@media (max-width: 480px) {
+  .compactContent [data-compact-form] [data-form-row],
+  .compactContent [data-compact-form] :global(.gx-input-grid) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .compactContent [data-compact-form] [data-form-grid],
+  .compactContent [data-compact-form] [data-form-column] { gap: 12px; }
+  .compactContent [data-compact-form] [data-form-actions] > button,
+  .compactContent [data-compact-form] :global(.gx-form-actions) > button {
+    flex: 1 1 auto;
+  }
+  .compactContent [data-compact-form] :global(.gx-form-card) { padding: 12px; }
+}

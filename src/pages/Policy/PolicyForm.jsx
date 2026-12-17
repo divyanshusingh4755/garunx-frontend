@@ -41,10 +41,10 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className={styles.formContainer}>
-      <form onSubmit={handleSubmit} className={styles.formGrid}>
-        <div style={{ display: "flex", gap: "15px" }}>
-          <div className={styles.field} style={{ flex: 1 }}>
+    <div className={styles.formContainer} data-compact-form>
+      <form onSubmit={handleSubmit} className={styles.formGrid} data-form-grid>
+        <div data-form-row="pair" style={editData ? { display: "flex", gap: "15px" } : undefined}>
+          <div className={styles.field} data-form-field style={{ flex: 1 }}>
             <label>Policy Type *</label>
             <select
               value={formData.type}
@@ -61,7 +61,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
             </select>
           </div>
 
-          <div className={styles.field} style={{ flex: 1 }}>
+          <div className={styles.field} data-form-field style={{ flex: 1 }}>
             <label>User Type *</label>
             <select
               value={formData.userType}
@@ -78,7 +78,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
           </div>
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Title *</label>
           <input
             type="text"
@@ -91,7 +91,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
           />
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Content *</label>
           <RichTextEditor
             value={formData.content}
@@ -101,7 +101,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
           />
         </div>
 
-        <div className={styles.formActions}>
+        <div className={styles.formActions} data-form-actions>
           <button
             type="button"
             className={styles.cancelBtn}

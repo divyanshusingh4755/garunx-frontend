@@ -607,6 +607,7 @@ const ManageCategory = () => {
           setSelectedCategory(null);
         }}
         title="Add New Category"
+        compact
       >
         <CategoryForm
           onClose={() => {

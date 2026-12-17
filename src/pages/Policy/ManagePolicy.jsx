@@ -445,6 +445,7 @@ const ManagePolicy = () => {
           setSelectedPolicy(null);
         }}
         title={selectedPolicy ? "Update Policy" : "Add New Policy"}
+        compact={!selectedPolicy}
       >
         <PolicyForm
           key={selectedPolicy?._id?.$oid || selectedPolicy?._id || "new"}

@@ -41,12 +41,12 @@ const TaxForm = ({ editData, onClose }) => {
   };
 
   return (
-    <div className={styles.formContainer}>
+    <div className={styles.formContainer} data-compact-form>
       <form onSubmit={handleSubmit}>
-        <div className={styles.formGrid}>
-          
-          <div className={styles.fieldRow}>
-            <div className={styles.field}>
+        <div className={styles.formGrid} data-form-grid>
+
+          <div className={styles.fieldRow} data-form-row="pair">
+            <div className={styles.field} data-form-field>
               <label>
                 <FileText size={14} /> TAX NAME
               </label>
@@ -66,7 +66,7 @@ const TaxForm = ({ editData, onClose }) => {
                 style={{ width: "100%", padding: "10px", border: "1px solid #e0e5f2", borderRadius: "8px", outline: "none", fontSize: "14px", color: "#2b3674" }}
               />
             </div>
-            <div className={styles.field}>
+            <div className={styles.field} data-form-field>
               <label>
                 <Hash size={14} /> TAX CODE
               </label>
@@ -84,8 +84,8 @@ const TaxForm = ({ editData, onClose }) => {
             </div>
           </div>
 
-          <div className={styles.fieldRow}>
-            <div className={styles.field}>
+          <div className={styles.fieldRow} data-form-row="pair">
+            <div className={styles.field} data-form-field>
               <label>
                 <ShieldCheck size={14} /> TREATMENT
               </label>
@@ -102,7 +102,7 @@ const TaxForm = ({ editData, onClose }) => {
                 <option value="NON_GST">NON GST</option>
               </select>
             </div>
-            <div className={styles.field}>
+            <div className={styles.field} data-form-field>
               <label>
                 <Percent size={14} /> TOTAL RATE (%)
               </label>
@@ -121,8 +121,8 @@ const TaxForm = ({ editData, onClose }) => {
             </div>
           </div>
 
-          <div className={styles.fieldRow}>
-            <div className={styles.field} style={{ width: "100%" }}>
+          <div className={styles.fieldRow} data-form-row="full">
+            <div className={styles.field} data-form-field style={{ width: "100%" }}>
               <label>
                 <AlignLeft size={14} /> DESCRIPTION
               </label>
@@ -138,7 +138,7 @@ const TaxForm = ({ editData, onClose }) => {
           </div>
         </div>
 
-        <div className={styles.formActions}>
+        <div className={styles.formActions} data-form-actions>
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>

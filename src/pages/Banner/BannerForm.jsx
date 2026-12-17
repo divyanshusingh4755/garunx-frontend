@@ -85,15 +85,15 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!formData.image) {
       return toast.error("Please upload an image");
     }
-    
+
     if (!formData.displayOrder) {
       return toast.error("Display order is required");
     }
-    
+
     if (!formData.redirectRefId) {
       return toast.error("Please select a target for the redirect");
     }
@@ -106,7 +106,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     const isDuplicate = existingData?.some(
       (item) => item.displayOrder === orderNum && item._id !== editData?._id
     );
-    
+
     if (isDuplicate) {
       return toast.error(`Display order ${orderNum} is already assigned to another banner.`);
     }
@@ -114,12 +114,12 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     const payload = {
       ...formData,
       displayOrder: orderNum,
-      redirect: { 
+      redirect: {
         type: formData.redirectType,
         refId: formData.redirectRefId
       },
     };
-    
+
     delete payload.redirectType;
     delete payload.redirectRefId;
 
@@ -133,9 +133,9 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className={styles.formContainer}>
-      <form onSubmit={handleSubmit} className={styles.formGrid}>
-        <div className={styles.field}>
+    <div className={styles.formContainer} data-compact-form>
+      <form onSubmit={handleSubmit} className={styles.formGrid} data-form-grid>
+        <div className={styles.field} data-form-field>
           <label>Banner Name *</label>
           <input
             type="text"
@@ -147,7 +147,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           />
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Description</label>
           <input
             type="text"
@@ -158,7 +158,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           />
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Button Text</label>
           <input
             type="text"
@@ -169,7 +169,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           />
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Placement *</label>
           <select
             value={formData.placement}
@@ -186,7 +186,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           </select>
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Format *</label>
           <select
             value={formData.format}
@@ -200,7 +200,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           </select>
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Redirect Type *</label>
           <select
             value={formData.redirectType}
@@ -214,7 +214,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           </select>
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Redirect Target *</label>
           <select
             value={formData.redirectRefId}
@@ -233,7 +233,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           </select>
         </div>
 
-        <div className={styles.field}>
+        <div className={styles.field} data-form-field>
           <label>Display Order *</label>
           <input
             type="number"
@@ -246,12 +246,12 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           />
         </div>
 
-        <div className={styles.field} style={{ gridColumn: "1 / -1" }}>
+        <div className={styles.field} data-form-field style={{ gridColumn: "1 / -1" }}>
           <label>Upload Image *</label>
-          
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "15px", marginTop: "5px", width: "100%", alignItems: "flex-start" }}>
+
+          <div data-banner-media style={{ display: "flex", flexWrap: "wrap", gap: "15px", marginTop: "5px", width: "100%", alignItems: "flex-start" }}>
             {formData.image ? (
-              <label 
+              <label
                 style={{ position: "relative", display: "inline-block", cursor: "pointer" }}
                 onMouseEnter={() => setHoveredIndex(0)}
                 onMouseLeave={() => setHoveredIndex(null)}
@@ -264,13 +264,13 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
                 <div style={{
                   position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: "8px", opacity: hoveredIndex === 0 ? 1 : 0, transition: "opacity 0.2s"
                 }}>
-                  {isUploading ? <span style={{color: "white", fontSize: "12px"}}>Uploading...</span> : <>
+                  {isUploading ? <span style={{ color: "white", fontSize: "12px" }}>Uploading...</span> : <>
                     <Upload color="white" size={24} />
-                    <span style={{color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500"}}>Update</span>
+                    <span style={{ color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500" }}>Update</span>
                   </>}
                 </div>
                 <input type="file" style={{ display: "none" }} accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
-                
+
                 <button
                   type="button"
                   onClick={(e) => {
@@ -300,14 +300,14 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
                 </button>
               </label>
             ) : (
-              <label style={{ 
-                flex: "1 1 100%", 
-                height: "120px", 
-                border: "2px dashed #0F88CA", 
-                borderRadius: "12px", 
-                display: "flex", 
+              <label data-banner-dropzone style={{
+                flex: "1 1 100%",
+                height: "120px",
+                border: "2px dashed #0F88CA",
+                borderRadius: "12px",
+                display: "flex",
                 flexDirection: "column",
-                alignItems: "center", 
+                alignItems: "center",
                 justifyContent: "center",
                 cursor: isUploading ? "not-allowed" : "pointer",
                 background: "#f4f7fe",
@@ -325,7 +325,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           </div>
         </div>
 
-        <div className={styles.formActions}>
+        <div className={styles.formActions} data-form-actions>
           <button
             type="button"
             className={styles.cancelBtn}

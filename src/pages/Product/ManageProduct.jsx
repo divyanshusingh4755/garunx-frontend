@@ -828,7 +828,7 @@ const ManageComponent = () => {
       )}
 
       {isModalOpen && (
-        <Modal isOpen={isModalOpen} title={selectedComponent ? "Edit Component" : "Add New Component"} onClose={() => setIsModalOpen(false)}>
+        <Modal compact={!selectedComponent} isOpen={isModalOpen} title={selectedComponent ? "Edit Component" : "Add New Component"} onClose={() => setIsModalOpen(false)}>
           <ComponentForm
             editData={selectedComponent}
             onClose={() => setIsModalOpen(false)}

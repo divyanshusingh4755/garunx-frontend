@@ -642,6 +642,7 @@ const AddState = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Add New State"
+        compact
       >
         <StateForm
           onClose={() => setIsModalOpen(false)}

@@ -108,9 +108,9 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="gx-form-container">
+    <div className="gx-form-container" data-compact-form="product">
       <form onSubmit={handleSubmit}>
-        <div className={styles.contentGrid}>
+        <div className={styles.contentGrid} data-media-grid>
           {/* Left: Info */}
           <div className="gx-form-card">
             <div className="gx-section-header">
@@ -155,7 +155,7 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
               />
             </div>
 
-            <div style={{ display: 'flex', gap: '30px', marginTop: '15px' }}>
+            <div data-form-checks style={{ display: 'flex', gap: '30px', marginTop: '15px' }}>
               <div className="gx-input-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '10px' }}>
                 <input
                   type="checkbox"
@@ -185,13 +185,13 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
 
 
           </div>
-          
+
           {/* Right: Media */}
           <div className="gx-form-card">
             <div className="gx-section-header">
               <Info size={18} /> <span>MEDIA</span>
             </div>
-            <div className={styles.imageDropzone} onClick={() => !imageUrl && document.getElementById("compImageInput").click()}>
+            <div className={styles.imageDropzone} data-form-dropzone onClick={() => !imageUrl && document.getElementById("compImageInput").click()}>
               {uploading ? (
                 <Loader2 className="gx-spin" />
               ) : imageUrl ? (

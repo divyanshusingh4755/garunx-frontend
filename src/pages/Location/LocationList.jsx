@@ -710,6 +710,7 @@ const LocationList = () => {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           title="Add New Location"
+          compact
         >
           <AddLocation
             onClose={() => {

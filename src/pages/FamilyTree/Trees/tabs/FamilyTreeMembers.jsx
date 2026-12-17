@@ -8,7 +8,7 @@ import FamilyTreeTabState from "./FamilyTreeTabState";
 import { formatDate, formatStatus, getEntityId, } from "../../Research/researchUtils";
 import commonStyles from "../../../../styles/manageLayout.module.css";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 17;
 
 const FamilyTreeMembers = ({ treeOwnerId, onViewMember, }) => {
     const [page, setPage] = useState(1);

@@ -45,7 +45,7 @@ const ManagePackage = () => {
   const [tempFilter, setTempFilter] = useState(""); // "", "true", "false"
   const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "isActive"]);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 17;
 
 
   const { data: packagesRes, isLoading, isFetching, isError, refetch } = useQuery({

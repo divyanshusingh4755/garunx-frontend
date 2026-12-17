@@ -110,7 +110,7 @@ const ManageBanner = () => {
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
         page: currentPage,
-        limit: 10,
+        limit: 17,
         placement: appliedFilters.placement || undefined,
         format: appliedFilters.format || undefined,
       };

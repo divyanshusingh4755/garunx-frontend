@@ -116,7 +116,7 @@ const ManageRoles = () => {
   const filteredData = useMemo(() => searchSortListing(roles, appliedSearch, ["name", "key", "description", "module"], sortConfig), [roles, appliedSearch, sortConfig]);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 17;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
 

@@ -11,7 +11,7 @@ import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { formatStatus, formatDate, formatAmount, getEntityId } from "./researchUtils";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 17;
 
 const RESEARCH_STATUSES = [
     { label: "All", value: "" },

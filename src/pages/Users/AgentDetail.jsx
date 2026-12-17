@@ -42,7 +42,7 @@ const AgentDetail = () => {
     queryFn: () => fetchBookings({
       [isCoordinatorPath ? "coordinatorId" : "agentId"]: id,
       page: bookingPage,
-      limit: 10,
+      limit: 17,
       sortBy: bookingSort.key,
       sortOrder: bookingSort.direction
     }),

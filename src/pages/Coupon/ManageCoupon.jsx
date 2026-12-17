@@ -90,7 +90,7 @@ const ManageCoupon = () => {
           sortOrder: sortConfig.direction,
           isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
           page,
-          limit: 10
+          limit: 17
         });
       const result = await requestPage(currentPage);
       const lastPage = Math.max(1, result?.totalPages ?? 1);

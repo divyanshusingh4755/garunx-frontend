@@ -49,7 +49,7 @@ const UserDetail = () => {
     queryFn: () => fetchBookings({
       userId: id,
       page: bookingPage,
-      limit: 10,
+      limit: 17,
       sortBy: bookingSort.key,
       sortOrder: bookingSort.direction
     }),

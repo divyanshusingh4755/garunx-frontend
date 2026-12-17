@@ -47,7 +47,7 @@ const FamilyTree = () => {
         queryFn: () =>
             fetchUsers({
                 page,
-                limit: 10,
+                limit: 17,
                 role: "COORDINATOR",
                 isComplete: true,
                 search: appliedFilters.search || undefined,

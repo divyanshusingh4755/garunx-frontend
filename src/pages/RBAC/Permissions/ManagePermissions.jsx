@@ -134,7 +134,7 @@ const ManagePermissions = () => {
   const filteredData = useMemo(() => searchSortListing(permissions, appliedFilters.searchTerm, ["name", "key", "description", "module"], sortConfig), [permissions, appliedFilters.searchTerm, sortConfig]);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 17;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
 

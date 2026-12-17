@@ -132,7 +132,7 @@ const ManageService = () => {
     queryKey: ["services", page, activeStatus, appliedFilters, sortConfig, appliedSearch],
     queryFn: () => fetchServices({
       page,
-      limit: 10,
+      limit: 17,
       isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
       categoryId: appliedFilters.category || undefined, searchTerm: appliedSearch || undefined, sortBy: sortConfig.key, sortOrder: sortConfig.direction
     }),

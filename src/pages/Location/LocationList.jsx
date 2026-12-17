@@ -155,7 +155,7 @@ const LocationList = () => {
           sortBy: sortConfig.key,
           sortOrder: sortConfig.direction,
           page: currentPage,
-          limit: 10,
+          limit: 17,
           isActive:
             activeStatus === "Active"
               ? true

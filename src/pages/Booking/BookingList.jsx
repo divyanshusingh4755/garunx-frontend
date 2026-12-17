@@ -78,7 +78,7 @@ const BookingList = () => {
           sortBy: sortConfig.key,
           sortOrder: sortConfig.direction,
           page,
-          limit: 10,
+          limit: 17,
         });
       const result = await requestPage(currentPage);
       const lastPage = Math.max(1, result?.totalPages ?? 1);

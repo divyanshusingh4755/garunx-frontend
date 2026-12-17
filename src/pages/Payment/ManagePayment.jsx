@@ -27,7 +27,7 @@ const ManagePayment = () => {
   const [quickSearch, setQuickSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [limit] = useState(10);
+  const [limit] = useState(17);
   const [showColManager, setShowColManager] = useState(false);
   const [processingModalState, setProcessingModalState] = useState({
     isOpen: false,

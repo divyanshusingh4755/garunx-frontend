@@ -38,7 +38,7 @@ const TaxManagement = () => {
   const [activeStatus, setActiveStatus] = useState("All");
   const [sortConfig, setSortConfig] = useState({ key: "name", direction: "asc" });
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 17;
 
   // Inline edit states for Detail view
   const [editingField, setEditingField] = useState(null);

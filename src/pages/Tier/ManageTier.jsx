@@ -97,7 +97,7 @@ const ManageTier = () => {
                 ? false
                 : undefined,
           page,
-          limit: 10,
+          limit: 17,
         }
       }).then(({ data }) => data);
       const response = await fetchPage(currentPage);

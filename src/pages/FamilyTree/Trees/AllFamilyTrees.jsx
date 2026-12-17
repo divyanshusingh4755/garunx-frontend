@@ -9,7 +9,7 @@ import Pagination from "../../../components/UI/Pagination/Pagination";
 import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 17;
 const TREE_TYPES = [
     {
         label: "All",

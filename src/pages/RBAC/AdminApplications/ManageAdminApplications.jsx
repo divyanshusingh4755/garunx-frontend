@@ -10,7 +10,7 @@ import { toast } from "react-hot-toast";
 import Modal from "../../../components/UI/Modal/Modal";
 import commonStyles from "../../../styles/manageLayout.module.css";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 17;
 
 const APPLICATION_STATUSES = [
     {

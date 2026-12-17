@@ -70,7 +70,7 @@ const ManageCategory = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
-  const limit = 10;
+  const limit = 17;
 
   // Diagnosis Modal states
   const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);

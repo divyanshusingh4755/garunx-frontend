@@ -31,7 +31,7 @@ const ManageItems = () => {
   const [tempFilters, setTempFilters] = useState({ status: "" });
   const [activeStatus, setActiveStatus] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 17;
 
   // Debounce search
 

@@ -9,7 +9,7 @@ import FamilyTreeTabState from "./FamilyTreeTabState";
 import { formatDate, formatStatus, formatAmount, getEntityId } from "../../Research/researchUtils";
 import commonStyles from "../../../../styles/manageLayout.module.css";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 17;
 
 const RESEARCH_STATUSES = [
     {

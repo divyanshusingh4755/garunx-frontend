@@ -15,7 +15,7 @@ import { AuthContext } from "../../../context/authContext";
 import AdminAccessModal from "./AdminAccessModal";
 import commonStyles from "../../../styles/manageLayout.module.css";
 
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 17;
 
 const STATUS_TABS = [
   { label: "All Administrators", value: "ALL" },

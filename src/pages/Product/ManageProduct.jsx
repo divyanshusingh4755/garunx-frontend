@@ -160,7 +160,7 @@ const ManageComponent = () => {
         categoryId: appliedFilters.category || undefined,
         searchTerm: appliedFilters.searchTerm || undefined,
         isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-        page, limit: 10,
+        page, limit: 17,
       }),
 
     retry: 1,

@@ -404,7 +404,16 @@
 
 /* Service-level financial breakdown */
 .commissionTable { min-width: 1050px; }
-.commissionTable th:nth-child(n+3), .commissionTable td:nth-child(n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Align physical columns, including the footer's two-column label. */
+.commissionTable th, .commissionTable td { vertical-align: middle; padding: 8px 12px; }
+.commissionTable thead th:nth-child(n+3),
+.commissionTable tbody td:nth-child(n+3),
+.commissionTable tfoot td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.commissionTable thead th:nth-child(6),
+.commissionTable tbody td:nth-child(6),
+.commissionTable tfoot td:nth-child(5) { text-align: center; }
+.commissionTable tfoot th { text-align: left; }
+.commissionTable th:nth-child(2), .commissionTable tbody td:nth-child(2) { white-space: nowrap; }
 .commissionTable td:first-child { min-width: 160px; }
 .commissionPackage { display:block; color:#64748b; font-size:11px; margin-top:4px; line-height:1.4; }
 .commissionTable tfoot { background:#f8fafc; font-weight:600; }

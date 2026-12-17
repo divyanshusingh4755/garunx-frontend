@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
 import { collectPages, matchesSearch } from "../listingBatch.mjs";
@@ -16,6 +17,8 @@ import commonStyles from "../../styles/manageLayout.module.css";
 
 const MASTER_COLUMN_CONFIGS = {
   requestedBy: { header: "Requested By", key: "ownerId", minWidth: "180px" },
+  ownerRole: { header: "User Type", key: "ownerRole", minWidth: "100px" },
+  withdrawalId: { header: "Withdrawal ID", key: "_id", minWidth: "180px" },
   amount: { header: "Amount (₹)", key: "amount", minWidth: "120px" },
   status: { header: "Status", key: "status", minWidth: "120px" },
   createdAt: { header: "Requested On", key: "createdAt", minWidth: "140px" },
@@ -51,6 +54,8 @@ const ManagePayment = () => {
 
   const [visibleKeys, setVisibleKeys] = useState([
     "requestedBy",
+    "ownerRole",
+    "withdrawalId",
     "amount",
     "status",
     "createdAt"
@@ -86,7 +91,7 @@ const ManagePayment = () => {
     if (activeTab !== "All" && Array.isArray(list)) {
       list = list.filter(item => String(item.status || "").toUpperCase() === activeTab.toUpperCase());
     }
-    return list.filter(row => matchesSearch(row, appliedSearch, ["ownerId.fullName", "ownerId.email", "ownerId.phoneNumber", "ownerId.userReference", "_id", "status"]));
+    return list.filter(row => matchesSearch(row, appliedSearch, ["ownerId.fullName", "ownerId.email", "ownerId.phoneNumber", "ownerId.userReference", "_id", "status", "ownerRole"]));
   }, [data, activeTab, appliedSearch]);
 
   const isServerPaginated = false;
@@ -148,6 +153,10 @@ const ManagePayment = () => {
         config.render = (row) => {
           const owner = typeof row.ownerId === "object" ? row.ownerId : null;
           const name = owner?.fullName || owner?.name || (typeof row.ownerId === "string" ? row.ownerId : "—");
+          const id = owner?._id || (typeof row.ownerId === "string" ? row.ownerId : null);
+          const role = row.ownerRole || owner?.role;
+          const path = role === "COORDINATOR" ? "coordinators" : role === "USER" ? "users" : null;
+          if (path && id && /^[a-f0-9]{24}$/i.test(id)) return <Link to={`/${path}/${id}`} className={listing.userLink} style={{ color: "#1089cb", textDecoration: "none" }}>{name}</Link>;
           return (
             <span className={commonStyles.cellText} style={{ color: "#1b2559", whiteSpace: "nowrap" }}>
               {name}
@@ -155,10 +164,14 @@ const ManagePayment = () => {
           );
         };
 
+      } else if (key === "ownerRole") {
+        config.render = row => (row.ownerRole || row.ownerId?.role) === "USER" ? "Customer" : (row.ownerRole || row.ownerId?.role) === "COORDINATOR" ? "Coordinator" : "Unknown";
+      } else if (key === "withdrawalId") {
+        config.render = row => row._id ? <Link to={`/payments/withdrawals/${row._id}`} className={listing.userLink} style={{ color: "#1089cb", textDecoration: "none" }}>{row._id}</Link> : "—";
       } else if (key === "amount") {
         config.render = (row) => (
           <span className={commonStyles.cellText}>
-            ₹{row.amount ?? row.withdrawalAmount ?? 0}
+            {typeof (row.amount ?? row.withdrawalAmount) === "number" ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(row.amount ?? row.withdrawalAmount) : "—"}
           </span>
         );
 
@@ -203,6 +216,7 @@ const ManagePayment = () => {
         const isPaying = paidMutation.isPending && (paidMutation.variables === rowId || paidMutation.variables?.id === rowId);
         const isRejecting = rejectMutation.isPending && (rejectMutation.variables === rowId || rejectMutation.variables?.id === rowId);
 
+        if (["PAID", "REJECTED", "CANCELLED"].includes(s)) return <Link to={`/payments/withdrawals/${rowId}`} className={listing.userLink} style={{ color: "#1089cb", textDecoration: "none" }}>View details</Link>;
         // Lifecycle status flags
         const isPending = s === "PENDING" || !s;
         const isApproved = s === "APPROVED";
@@ -216,7 +230,7 @@ const ManagePayment = () => {
         const isProcessingDisabled = isProcessing || !isApproved;
 
         // 3. Paid: enabled when APPROVED or PROCESSING (cannot pay before approval)
-        const isPaidDisabled = isPaying || (!isApproved && !isProcessingState);
+        const isPaidDisabled = isPaying || !isProcessingState;
 
         // 4. Reject: only enabled when PENDING (cannot reject once approved)
         const isRejectDisabled = isRejecting || !isPending;
@@ -376,7 +390,7 @@ const ManagePayment = () => {
   }, [visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
 
   const selection = useListingSelection(displayData, JSON.stringify([pageToShow, activeTab, appliedSearch]), isLoading || isError || isFetching);
-  const handleExport = () => { if (!selection.disabled) exportToCSV(selection.exportRows.map(row => ({ requestedBy: row.ownerId?.fullName ?? row.ownerId, amount: row.amount ?? row.withdrawalAmount, status: row.status, createdAt: row.requestedAt ?? row.createdAt })), "Withdrawals_Report", visibleKeys); };
+  const handleExport = () => { if (!selection.disabled) exportToCSV(selection.exportRows.map(row => ({ requestedBy: row.ownerId?.fullName ?? row.ownerId, ownerRole: row.ownerRole ?? row.ownerId?.role, withdrawalId: row._id, amount: row.amount ?? row.withdrawalAmount, status: row.status, createdAt: row.requestedAt ?? row.createdAt })), "Withdrawals_Report", visibleKeys); };
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>

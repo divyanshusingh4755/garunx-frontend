@@ -9,6 +9,7 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     name: editData?.name || "",
+    key: editData?.key || "",
     description: editData?.description || "",
     module: editData?.module || "",
   });
@@ -29,10 +30,10 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.module) {
-      return toast.error("Name and Module are required");
+    if (!formData.name || !formData.module || !/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(formData.key.trim())) {
+      return toast.error("Name, module and a valid permission key are required");
     }
-    mutation.mutate(formData);
+    mutation.mutate({ ...formData, key: formData.key.trim() });
   };
 
   return (
@@ -64,10 +65,15 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
                   type="text"
                   value={formData.module}
                   onChange={(e) => setFormData({ ...formData, module: e.target.value })}
-                  placeholder="e.g. USER_MANAGEMENT"
+                  placeholder="e.g. finance"
                   required
                 />
               </div>
+            </div>
+
+            <div className={styles.field} data-form-field>
+              <label><Shield size={14} /> PERMISSION KEY</label>
+              <input type="text" value={formData.key} onChange={(e) => setFormData({ ...formData, key: e.target.value })} placeholder="e.g. finance.wallet_read" required />
             </div>
 
             <div className={styles.field} data-form-field>

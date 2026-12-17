@@ -1,3 +1,4 @@
+import FinanceOverview from "./pages/Payment/FinanceOverview";
 import React from "react";
 import {
   BrowserRouter as Router,
@@ -59,6 +60,11 @@ import ManageReview from "./pages/Review/ManageReview";
 import ManageQuery from "./pages/Query/ManageQuery";
 import AllNotifications from "./pages/Notification/AllNotifications";
 import ManageNotificationTemplates from "./pages/Notification/ManageNotificationTemplates";
+import Refunds, { RefundDetail } from "./pages/Payment/Refunds";
+import BookingPayments from "./pages/Payment/BookingPayments";
+import WalletTransactions, { WalletTransactionDetail } from "./pages/Payment/WalletTransactions";
+import Wallets, { WalletDetail } from "./pages/Payment/Wallets";
+import WithdrawalDetail from "./pages/Payment/WithdrawalDetail";
 import ManagePayment from "./pages/Payment/ManagePayment";
 
 function App() {
@@ -156,7 +162,17 @@ function App() {
           <Route path="/rbac/applications" element={<ManageAdminApplications />} />
           <Route path="/rbac/roles" element={<ManageRoles />} />
           <Route path="/rbac/users" element={<ManageAdminUsers />} />
-          <Route path="/payments" element={<ManagePayment />} />
+          <Route path="/payments" element={<Navigate to="/payments/overview" replace />} />
+          <Route path="/payments/overview" element={<FinanceOverview />} />
+          <Route path="/payments/refunds" element={<Refunds />} />
+          <Route path="/payments/refunds/:id" element={<RefundDetail />} />
+          <Route path="/payments/bookings" element={<BookingPayments />} />
+          <Route path="/payments/transactions" element={<WalletTransactions />} />
+          <Route path="/payments/transactions/:id" element={<WalletTransactionDetail />} />
+          <Route path="/payments/wallets" element={<Wallets />} />
+          <Route path="/payments/wallets/:id" element={<WalletDetail />} />
+          <Route path="/payments/withdrawals" element={<ManagePayment />} />
+          <Route path="/payments/withdrawals/:id" element={<WithdrawalDetail />} />
         </Route>
 
         {/* Global Redirect */}

@@ -1,0 +1,32 @@
+import { paymentApiError } from "./paymentApiError";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Download, Eye } from "lucide-react";
+import axios from "../../api/axiosInstance";
+import Table from "../../components/UI/Table/Table";
+import Pagination from "../../components/UI/Pagination/Pagination";
+import { exportToCSV } from "../../utils/exportUtils";
+import common from "../../styles/manageLayout.module.css";
+import listing from "../../styles/listing.module.css";
+import detail from "./withdrawalDetail.module.css";
+const money = v => typeof v === "number" ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(v) : "—";
+const date = v => v ? new Date(v).toLocaleString("en-IN") : "—";
+const idOf = v => typeof v === "string" ? v : v?._id;
+const fetchData = async (url, params) => (await axios.get(url, { params, timeout: 30000 })).data;
+const ErrorBox = ({ q }) => <div className={listing.errorState}>{paymentApiError(q.error)}<button className={common.secondaryBtn} onClick={() => q.refetch()}>Retry</button></div>;
+const col = (header, key, render) => ({ header, key, render, ...(key === "selection" ? { width: "40px" } : key === "actions" ? { width: "90px" } : { minWidth: ["ownerId", "userId", "coordinator", "reference", "refundId"].includes(key) ? "150px" : "105px" }) });
+const statuses = ["PENDING", "PROCESSING", "PAID", "FAILED", "PARTIAL_REFUND", "REFUNDED"];
+const profile = (id, name, role) => idOf(id) ? <Link className={listing.userLink} to={`/${role}/${idOf(id)}`}>{name || idOf(id)}</Link> : "—";
+const net = b => typeof b.payment?.amountPaid === "number" && typeof b.payment?.refundAmount === "number" ? Math.round((b.payment.amountPaid - b.payment.refundAmount) * 100) / 100 : null;
+export default function BookingPayments() {
+    const [page, setPage] = useState(1), [status, setStatus] = useState(""), [term, setTerm] = useState(""), [search, setSearch] = useState(""), [selected, setSelected] = useState([]);
+    const q = useQuery({ retry: false, queryKey: ["admin-booking-payments", page, status, search], queryFn: () => fetchData("/booking", { page, limit: 17, paymentStatus: status || undefined, searchTerm: search || undefined }) });
+    const rows = q.data?.data || [], ids = rows.map(b => b._id), chosen = selected.filter(id => ids.includes(id));
+    const reset = () => { setPage(1); setSelected([]) };
+    const link = b => <Link className={listing.userLink} to={`/booking/${b._id}?tab=payment`}>{b.bookingReference || b._id}</Link>;
+    const columns = [col(<input type="checkbox" aria-label="Select page" checked={ids.length > 0 && chosen.length === ids.length} onChange={e => setSelected(e.target.checked ? ids : [])} />, "selection", b => <input type="checkbox" aria-label={`Select ${b._id}`} checked={chosen.includes(b._id)} onChange={e => setSelected(e.target.checked ? [...chosen, b._id] : chosen.filter(id => id !== b._id))} />), col("Booking", "bookingReference", link), col("Customer", "userId", b => profile(b.userId, b.userId?.fullName, "users")), col("Coordinator", "coordinator", b => profile(b.coordinator?.coordinatorId || b.assignment?.assignedCoordinatorId, b.coordinator?.fullName, "coordinators")), col("Payment status", "paymentStatus", b => b.payment?.status || "—"), col("Booked total", "grandTotal", b => money(b.pricing?.grandTotal)), col("Paid", "paid", b => money(b.payment?.amountPaid)), col("Refunded", "refund", b => money(b.payment?.refundAmount)), col("Net received", "net", b => money(net(b))), col("Paid on", "paidAt", b => date(b.payment?.paidAt)), col("Actions", "actions", b => <Link className={listing.userLink} to={`/booking/${b._id}?tab=payment`} aria-label="View details" title="View details"><Eye size={16} /></Link>)];
+    const safe = v => /^[\s]*[=+\-@\t\r]/.test(String(v ?? "")) ? "'" + v : v;
+    const exportRows = () => exportToCSV(rows.filter(b => !chosen.length || chosen.includes(b._id)).map(b => ({ booking: safe(b.bookingReference), customer: safe(b.userId?.fullName), coordinator: safe(b.coordinator?.fullName), status: b.payment?.status, bookedTotal: b.pricing?.grandTotal, paid: b.payment?.amountPaid, refunded: b.payment?.refundAmount, netReceived: net(b), paidAt: b.payment?.paidAt })), "booking-payments");
+    return <main className={`${common.pageContainer} ${listing.page} ${detail.listPage}`}><div className={common.header}><h1 className={common.title}>Booking Payments</h1><div className={`${common.actions} ${listing.actions}`}><form className={`${common.searchContainer} ${listing.search}`} onSubmit={e => { e.preventDefault(); setSearch(term.trim()); reset() }}><input className={common.searchInput} value={term} maxLength={100} placeholder="Quick Search..." aria-label="Quick search" title="Press Enter to search" onChange={e => { setTerm(e.target.value); if (!e.target.value.trim()) { setSearch(""); reset() } }} /></form><select className={common.searchInput} aria-label="Payment status" value={status} onChange={e => { setStatus(e.target.value); reset() }}><option value="">All payment statuses</option>{statuses.map(v => <option key={v}>{v}</option>)}</select><button className={common.secondaryBtn} disabled={q.isFetching || q.isError || !rows.length} onClick={exportRows}><Download size={14} />Export{chosen.length ? ` (${chosen.length})` : ""}</button></div></div><div className={`${common.card} ${listing.card}`}>{q.isError ? <ErrorBox q={q} /> : <div className={`${listing.tableScroll} ${listing.selectionTable}`}><Table columns={columns} data={rows} loading={q.isLoading} /></div>}<div className={listing.paginationShell}><Pagination currentPage={page} totalPages={q.data?.totalPages || 1} totalItems={q.data?.total || 0} onPageChange={p => { setPage(p); setSelected([]) }} itemName="bookings" /></div></div></main>;
+}

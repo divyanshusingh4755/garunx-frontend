@@ -39,7 +39,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     openDropdown === null
       ? isNotificationsRoute
         ? "Notifications"
-        : ""
+        : location.pathname === "/payments" || location.pathname.startsWith("/payments/") ? "Payments" : ""
       : openDropdown;
 
   const menuItems = [
@@ -141,7 +141,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
       path: "/theme-setting",
     },
     // Remaining items not in the requested list
-    { name: "Payments", icon: <CreditCard size={20} />, path: "/payments" },
+    { name: "Payments", icon: <CreditCard size={20} />, path: "#", hasDropdown: true, subItems: [{ name: "Overview", path: "/payments/overview" }, { name: "Booking Payments", path: "/payments/bookings" }, { name: "Wallets", path: "/payments/wallets" }, { name: "Wallet Transactions", path: "/payments/transactions" }, { name: "Withdrawal Requests", path: "/payments/withdrawals" }, { name: "Refunds", path: "/payments/refunds" }] },
     { name: "FAQs", icon: <HelpCircle size={20} />, path: "/faq" },
     { name: "Query Reason", icon: <HelpCircle size={20} />, path: "/query-reason" },
     {

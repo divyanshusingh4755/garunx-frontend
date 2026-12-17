@@ -396,3 +396,15 @@
 .familyCard > div:last-child > div { gap:8px; }
 .familyCard > div:last-child > div > span:last-child { text-align:right; min-width:0; }
 @media(max-width:600px){ .bookingIdBadge{font-size:18px;} .headerCard,.accordionHeader,.relatedTableHeader{padding:12px;} .accordionContent{padding:8px 12px 12px;} .tabsContainer{gap:16px;} .infoRow{gap:8px;} .mediaGrid{padding:12px;} }
+
+/* Payment distribution: reuse approved booking detail spacing. */
+.distributionNote { margin: 10px 0 4px; font-size: 13px; line-height: 1.5; color: #64748b; }
+.distributionTableWrap { overflow-x: auto; max-width: 100%; }
+.distributionTableWrap td { overflow-wrap: anywhere; }
+
+/* Service-level financial breakdown */
+.commissionTable { min-width: 1050px; }
+.commissionTable th:nth-child(n+3), .commissionTable td:nth-child(n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.commissionTable td:first-child { min-width: 160px; }
+.commissionPackage { display:block; color:#64748b; font-size:11px; margin-top:4px; line-height:1.4; }
+.commissionTable tfoot { background:#f8fafc; font-weight:600; }

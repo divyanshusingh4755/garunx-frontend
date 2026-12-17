@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "../../api/axiosInstance";
 import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
@@ -27,10 +27,165 @@ const Accordion = ({ title, children, defaultOpen = true }) => {
   );
 };
 
+// Financial values are frozen backend snapshots, not client-side estimates.
+const formatMoney = (value, currency = "INR") => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  try {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR" }).format(value);
+  } catch {
+    return `${value.toFixed(2)} ${currency || ""}`.trim();
+  }
+};
+const formatDate = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("en-IN");
+};
+const formatStatus = (value) => typeof value === "string" && value
+  ? value.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "—";
+
+const CoordinatorLink = ({ booking }) => {
+  const assigned = booking.assignment?.assignedCoordinatorId;
+  const settled = booking.coordinatorSettlement?.coordinatorId;
+  const idOf = value => typeof value === "string" ? value : value?._id;
+  const id = idOf(assigned) || idOf(settled);
+  const name = assigned?.fullName || (idOf(settled) === id ? settled?.fullName : null) || id;
+  return id && /^[a-f0-9]{24}$/i.test(id) ? <Link to={`/coordinators/${id}`} style={{ color: "#1089cb" }}>{name}</Link> : "Not assigned";
+};
+
+const finite = (value) => typeof value === "number" && Number.isFinite(value);
+const percent = (value) => finite(value) ? `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value)}%` : "—";
+const serviceRows = (entries) => (Array.isArray(entries) ? entries : []).flatMap((entry) => {
+  if (entry.entryType === "SERVICE" && entry.serviceConfiguration) {
+    return [{ service: entry.serviceConfiguration, role: "Standalone", packageName: "—" }];
+  }
+  const pack = entry.packageConfiguration;
+  if (entry.entryType !== "PACKAGE" || !pack) return [];
+  return [
+    ...(pack.selectedServices || []).map(service => ({ service, role: "Included", packageName: pack.packageSnapshot?.name })),
+    ...(pack.addonServices || []).map(service => ({ service, role: "Add-on", packageName: pack.packageSnapshot?.name })),
+  ];
+}).map(({ service, role, packageName }) => {
+  const p = service.pricing || {};
+  const base = p.tax?.taxableAmount ?? p.taxSummary?.taxableAmount;
+  return {
+    name: service.serviceSnapshot?.name || service.serviceId || "Unknown service", role, packageName,
+    original: p.priceBeforeDiscount, discount: p.discountAmount, base, rate: p.commissionPercentage,
+    commission: p.commissionAmount, payable: finite(base) && finite(p.commissionAmount) ? base - p.commissionAmount : undefined,
+    tax: p.tax?.totalTax ?? p.taxSummary?.totalTax, total: p.finalAmount
+  };
+});
+
+const PaymentDistribution = ({ booking, renderRow }) => {
+  const pricing = booking.pricing || {};
+  const payment = booking.payment || {};
+  const settlement = booking.coordinatorSettlement || {};
+  const tax = pricing.taxSummary || {};
+  const money = (value) => formatMoney(value, payment.currency);
+  const rows = serviceRows(booking.entries);
+  const effectiveRate = finite(pricing.commissionBaseAmount) && pricing.commissionBaseAmount > 0 && finite(pricing.commissionAmount)
+    ? pricing.commissionAmount / pricing.commissionBaseAmount * 100 : undefined;
+  const totals = Object.fromEntries(["original", "discount", "base", "commission", "payable", "tax", "total"].map(key => [key, rows.length && rows.every(row => finite(row[key])) ? rows.reduce((sum, row) => sum + row[key], 0) : undefined]));
+  const checks = [[totals.base, pricing.commissionBaseAmount], [totals.commission, pricing.commissionAmount], [totals.payable, pricing.coordinatorPayableAmount], [totals.tax, tax.totalTax], [totals.total, pricing.grandTotal]];
+  const complete = checks.every(pair => pair.every(finite));
+  const reconciled = complete && checks.every(([a, b]) => Math.abs(a - b) < 0.005);
+  const refunds = Array.isArray(payment.refunds) ? payment.refunds : [];
+  const netReceived = typeof payment.amountPaid === "number" && typeof payment.refundAmount === "number"
+    ? payment.amountPaid - payment.refundAmount : undefined;
+  return (
+    <div className={styles.tabContent}>
+      <Accordion title="Payment Summary">
+        <div className={styles.grid2Col}>
+          {renderRow("Booking Total", money(pricing.grandTotal))}
+          {renderRow("Payment Status", formatStatus(payment.status))}
+          {renderRow("Amount Paid", money(payment.amountPaid))}
+          {renderRow("Amount Refunded", money(payment.refundAmount))}
+          {renderRow("Net Payment After Refunds", money(netReceived))}
+          {renderRow("Payment Method", formatStatus(payment.method || payment.paymentMethod))}
+          {renderRow("Payment Gateway", payment.gateway)}
+          {renderRow("Paid At", formatDate(payment.paidAt))}
+          {renderRow("Order Reference", payment.providerOrderId)}
+          {renderRow("Payment Reference", payment.providerPaymentId)}
+        </div>
+      </Accordion>
+      <Accordion title="Pricing & Tax Breakdown">
+        <div className={styles.grid2Col}>
+          {renderRow("Base Amount", money(pricing.baseAmount))}
+          {renderRow("Add-on Amount", money(pricing.addonAmount))}
+          {renderRow("Subtotal", money(pricing.subtotal))}
+          {renderRow("Coupon Code", pricing.couponCode)}
+          {renderRow("Discount", money(pricing.discountAmount))}
+          {renderRow("Taxable Amount", money(tax.taxableAmount))}
+          {renderRow("CGST", money(tax.cgstAmount))}
+          {renderRow("SGST", money(tax.sgstAmount))}
+          {renderRow("IGST", money(tax.igstAmount))}
+          {renderRow("Total Tax", money(tax.totalTax))}
+          {renderRow("Grand Total", money(pricing.grandTotal))}
+        </div>
+      </Accordion>
+      <Accordion title="Commission & Coordinator Distribution">
+        <div className={styles.grid2Col}>
+          {renderRow("Commission Base", money(pricing.commissionBaseAmount))}
+          {renderRow("Effective Commission Rate", percent(effectiveRate))}
+          {renderRow("Stored Commission Rate (Reference)", percent(pricing.commissionPercentage))}
+          {renderRow("Admin Commission (Booked)", money(pricing.commissionAmount))}
+          {renderRow("Coordinator Payable (Booked)", money(pricing.coordinatorPayableAmount))}
+        </div>
+        <p className={styles.distributionNote}>Booked amounts are pricing snapshots, not confirmation of funds transferred.</p>
+      </Accordion>
+      <Accordion title="Service-wise Commission Breakdown">
+        {rows.length ? <>
+          <div className={styles.distributionTableWrap}>
+            <table className={`${styles.relatedTable} ${styles.commissionTable}`}>
+              <thead><tr><th scope="col">Service</th><th scope="col">Role</th><th scope="col">Original Price</th><th scope="col">Discount</th><th scope="col">Taxable Amount</th><th scope="col">Rate</th><th scope="col">Admin Commission</th><th scope="col">Coordinator Earning</th><th scope="col">GST</th><th scope="col">Total</th></tr></thead>
+              <tbody>{rows.map((row, index) => <tr key={index}>
+                <td>{row.name}{row.packageName && row.packageName !== "—" && <small className={styles.commissionPackage}>{row.packageName}</small>}</td><td>{row.role}</td>
+                <td>{money(row.original)}</td><td>{money(row.discount)}</td><td>{money(row.base)}</td><td>{percent(row.rate)}</td><td>{money(row.commission)}</td><td>{money(row.payable)}</td><td>{money(row.tax)}</td><td>{money(row.total)}</td>
+              </tr>)}</tbody>
+              <tfoot><tr><th scope="row" colSpan={2}>Service totals</th><td>{money(totals.original)}</td><td>{money(totals.discount)}</td><td>{money(totals.base)}</td><td>{percent(effectiveRate)}</td><td>{money(totals.commission)}</td><td>{money(totals.payable)}</td><td>{money(totals.tax)}</td><td>{money(totals.total)}</td></tr></tfoot>
+            </table>
+          </div>
+          <p className={styles.distributionNote} role="status">{!complete ? "Reconciliation unavailable: some pricing snapshots are missing." : reconciled ? "Service totals match the booking pricing snapshot." : "Service totals differ from the booking snapshot. Review pricing before settlement."}</p>
+          <p className={styles.distributionNote}>Service earnings are calculated from stored taxable amounts less stored commission. These are booked amounts, not actual wallet credits or bank payouts.</p>
+        </> : <div className={styles.emptyState}>No service pricing snapshots available.</div>}
+      </Accordion>
+      <Accordion title="Coordinator Wallet Settlement">
+        <div className={styles.grid2Col}>
+          {renderRow("Coordinator", <CoordinatorLink booking={booking} />)}
+          {renderRow("Settlement Status", formatStatus(settlement.status))}
+          {renderRow("Settlement Payable", money(settlement.payableAmount))}
+          {renderRow("Wallet Transaction ID", settlement.walletTransactionId ? <Link style={{ color: "#1089cb", textDecoration: "none" }} to={`/payments/transactions/${settlement.walletTransactionId}`}>{settlement.walletTransactionId}</Link> : "—")}
+          {renderRow("Credited At", formatDate(settlement.creditedAt))}
+          {renderRow("Reversed Amount", money(settlement.reversedAmount))}
+          {renderRow("Reversed At", formatDate(settlement.reversedAt))}
+        </div>
+        <p className={styles.distributionNote}>Wallet credit is not a bank payout. Withdrawals are managed separately.</p>
+      </Accordion>
+      <Accordion title="Refund History">
+        {refunds.length ? (
+          <div className={styles.distributionTableWrap}>
+            <table className={styles.relatedTable}>
+              <thead><tr><th>Refund ID</th><th>Amount</th><th>Destination</th><th>Refunded At</th><th>Wallet Transaction ID</th><th>Reason</th></tr></thead>
+              <tbody>{refunds.map((refund, index) => (
+                <tr key={refund.refundId || index}>
+                  <td>{refund.refundId || "—"}</td><td>{money(refund.amount)}</td>
+                  <td>{formatStatus(refund.destination)}</td><td>{formatDate(refund.refundedAt)}</td>
+                  <td>{refund.walletTransactionId ? <Link style={{ color: "#1089cb", textDecoration: "none" }} to={`/payments/transactions/${refund.walletTransactionId}`}>{refund.walletTransactionId}</Link> : "—"}</td><td>{refund.reason || "—"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : <div className={styles.emptyState}>No refund records available for this booking.</div>}
+      </Accordion>
+    </div>
+  );
+};
+
 const BookingDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("Details");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get("tab") === "payment" ? "Payment Distribution" : "Details");
 
   const fetchBookingDetail = async (bookingId) => {
     try {
@@ -221,7 +376,7 @@ const BookingDetail = () => {
                 </span>
               )}
               {renderRow("Booking Status", booking.status || "-")}
-              {renderRow("Coordinator Name", booking.coordinatorDetails?.name || booking.coordinator?.name || "-")}
+              {renderRow("Coordinator Name", <CoordinatorLink booking={booking} />)}
               {renderRow("Booking Date Time", booking.scheduledAt ? new Date(booking.scheduledAt).toLocaleString() : "-")}
               {renderRow("Employee Name", booking.employee?.name || booking.agent?.name || "-")}
             </div>
@@ -240,7 +395,7 @@ const BookingDetail = () => {
           {/* Payment Detail Accordion */}
           <Accordion title="Payment Detail">
             <div className={styles.grid2Col}>
-              {renderRow("Amount Paid", `₹${booking.payment?.amountPaid || booking.pricing?.grandTotal || 0}`)}
+              {renderRow("Amount Paid", formatMoney(booking.payment?.amountPaid, booking.payment?.currency))}
               {renderRow("Transaction ID", booking.payment?.providerPaymentId || "-")}
               {renderRow("Payment Status", booking.payment?.status || "-")}
             </div>
@@ -517,12 +672,8 @@ const BookingDetail = () => {
         </div>
       )}
 
-      {activeTab !== "Details" && activeTab !== "Media & Gallery" && activeTab !== "Family Tree" && activeTab !== "Related Records" && (
-        <div className={styles.accordion}>
-          <div className={styles.accordionContent} >
-            <div className={styles.emptyState}>Payment Distribution is currently under development.</div>
-          </div>
-        </div>
+      {activeTab === "Payment Distribution" && (
+        <PaymentDistribution booking={booking} renderRow={renderRow} />
       )}
 
     </div>

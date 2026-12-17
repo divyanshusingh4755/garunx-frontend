@@ -50,6 +50,7 @@ axiosInstance.interceptors.response.use(
           {
             refreshToken: refreshTokenFromCookie,
           },
+          { timeout: 15000 },
         );
 
         if (res.data.success || res.status === 200) {

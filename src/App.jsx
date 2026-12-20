@@ -6,7 +6,7 @@ import {
   Route,
   Navigate,
 } from "react-router-dom";
-import { Toaster } from "react-hot-toast"; // 👈 Import karna mat bhulna
+import { Toaster } from "react-hot-toast";
 
 // Hooks
 import { useAuth } from "./hooks/useAuth";
@@ -76,7 +76,6 @@ function App() {
 
   return (
     <Router>
-      {/* ✅ Toaster ko Routes ke BAHAR rakha hai taaki ye globally kaam kare */}
       <Toaster
         position="top-right"
         reverseOrder={false}

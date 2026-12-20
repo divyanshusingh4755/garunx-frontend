@@ -6,9 +6,7 @@ import { AuthContext } from "./authContext";
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(Cookies.get("token") || null);
-  const [refreshToken, setRefreshToken] = useState(
-    Cookies.get("refreshToken") || null,
-  );
+  const [refreshToken, setRefreshToken] = useState(Cookies.get("refreshToken") || null);
   const [role, setRole] = useState(Cookies.get("userRole") || null);
 
   const cookieOptions = {

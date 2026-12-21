@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import detailUI from "../../styles/adminDetail.module.css";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
@@ -41,6 +42,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManageQueryReason = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
   const [selectedFAQ, setSelectedFAQ] = useState(null);
@@ -132,6 +134,7 @@ const ManageQueryReason = () => {
   };
 
   const handleInlineUpdate = (key) => {
+    if (!(canAccess("faq.update"))) return;
     if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
 
     if (key === "displayOrder") {
@@ -244,12 +247,12 @@ const ManageQueryReason = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn}
+            className={commonStyles.deleteBtn} hidden={!(canAccess("faq.status"))} disabled={!(canAccess("faq.status"))}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this FAQ?`)) {
-                statusMutation.mutate({ id, currentStatus: row.isActive });
+                if (canAccess("faq.status")) statusMutation.mutate({ id, currentStatus: row.isActive });
               }
             }}
           >
@@ -265,7 +268,7 @@ const ManageQueryReason = () => {
     });
 
     return cols;
-  }, [visibleKeys, statusMutation]);
+  }, [visibleKeys, statusMutation, canAccess]);
 
   const selection = useListingSelection(pageRows, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isError);
   const handleExport = () => selection.runExport("/faq/export", "faqIds", "Query_Reasons_Report", { format: "queryReasons" });
@@ -351,6 +354,7 @@ const ManageQueryReason = () => {
                             className={detailUI.editIconSmall}
                             style={{ flexShrink: 0 }}
                             onClick={() => {
+                              if (!(canAccess("faq.update"))) return;
                               setEditingField(field.key);
                               setEditValue(field.value ?? "");
                             }}
@@ -479,15 +483,16 @@ const ManageQueryReason = () => {
             )}
           </div>
 
-          <button
+          {(canAccess("faq.create")) && (<button
             className={commonStyles.primaryBtn}
             onClick={() => {
+              if (!(canAccess("faq.create"))) return;
               setSelectedFAQ(null);
               setIsModalOpen(true);
             }}
           >
             <Plus size={16} /> Add Reason
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -535,7 +540,7 @@ const ManageQueryReason = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && (selectedFAQ ? (canAccess("faq.update")) : (canAccess("faq.create")))}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedFAQ(null);

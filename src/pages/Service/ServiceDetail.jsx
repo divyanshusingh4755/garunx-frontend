@@ -1,3 +1,5 @@
+import { usePermission } from "../../hooks/usePermission";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -103,13 +105,14 @@ const resolveTierId = (t, allTiersList) => {
       (at.tierName || "").toLowerCase() === normalizedId ||
       (at.tierReference || "").toLowerCase() === normalizedId ||
       (at.tierReference || "").toLowerCase() ===
-        normalizedId.replace(/\s+/g, "_"),
+      normalizedId.replace(/\s+/g, "_"),
   );
 
   return findId(found) || id;
 };
 
 const ServiceDetail = () => {
+  const { canAccess } = usePermission();
   const { id } = useParams();
   const queryClient = useQueryClient();
   const routerLocation = useLocation();
@@ -144,7 +147,7 @@ const ServiceDetail = () => {
   const [isModalLocDropdownOpen, setIsModalLocDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
   const modalDropdownRef = useRef(null);
-  
+
   const [isTierDropdownOpen, setIsTierDropdownOpen] = useState(false);
   const tierDropdownRef = useRef(null);
   const [tierSearch, setTierSearch] = useState("");
@@ -204,7 +207,7 @@ const ServiceDetail = () => {
           if (!data.tiers || data.tiers.length === 0) reasons.push("No Tiers");
           if (!data.locations || data.locations.length === 0) reasons.push("No Locations");
           if (!data.components || Object.keys(data.components || {}).length === 0) reasons.push("No Components mapped");
-          
+
           if (reasons.length === 0) {
             updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true).then(() => {
               queryClient.invalidateQueries(["serviceDetail", id]);
@@ -389,7 +392,7 @@ const ServiceDetail = () => {
 
   // --- 🚀 MUTATIONS ---
   const updateMutation = useMutation({
-    mutationFn: (payload) => updateService(id, payload),
+    mutationFn: (payload) => { if (!canAccess("service.update")) throw new Error("Access denied"); return updateService(id, payload); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       setEditingField(null);
@@ -398,8 +401,7 @@ const ServiceDetail = () => {
   });
 
   const createSubMutation = useMutation({
-    mutationFn: (payload) =>
-      createSubservice({ ...payload, serviceId: id, isActive: true }),
+    mutationFn: (payload) => { if (!canAccess("sub_service_component.create")) throw new Error("Access denied"); return createSubservice({ ...payload, serviceId: id, isActive: true }); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       queryClient.invalidateQueries(["subservices", id]);
@@ -410,7 +412,7 @@ const ServiceDetail = () => {
   });
 
   const updateSubGlobalMutation = useMutation({
-    mutationFn: ({ subId, payload }) => updateSubserviceGlobal(subId, { ...payload, serviceId: id }),
+    mutationFn: ({ subId, payload }) => { if (!canAccess("sub_service_component.update")) throw new Error("Access denied"); return updateSubserviceGlobal(subId, { ...payload, serviceId: id }); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       queryClient.invalidateQueries(["subservices", id]);
@@ -422,7 +424,7 @@ const ServiceDetail = () => {
   });
 
   const deleteSubGlobalMutation = useMutation({
-    mutationFn: ({ subId, newStatus }) => deleteSubserviceGlobal(subId, newStatus),
+    mutationFn: ({ subId, newStatus }) => { if (!canAccess("sub_service_component.status")) throw new Error("Access denied"); return deleteSubserviceGlobal(subId, newStatus); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       queryClient.invalidateQueries(["subservices", id]);
@@ -430,7 +432,7 @@ const ServiceDetail = () => {
   });
 
   const addLocationsMutation = useMutation({
-    mutationFn: (locationIds) => addServiceLocations(id, locationIds),
+    mutationFn: (locationIds) => { if (!canAccess("service.manage_locations")) throw new Error("Access denied"); return addServiceLocations(id, locationIds); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       setIsLocationModalOpen(false);
@@ -439,14 +441,14 @@ const ServiceDetail = () => {
   });
 
   const removeLocationMutation = useMutation({
-    mutationFn: (locId) => removeServiceLocation(id, locId),
+    mutationFn: (locId) => { if (!canAccess("service.manage_locations")) throw new Error("Access denied"); return removeServiceLocation(id, locId); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
     },
   });
 
   const addTiersMutation = useMutation({
-    mutationFn: (tierIds) => addServiceTiers(id, tierIds),
+    mutationFn: (tierIds) => { if (!canAccess("service.manage_tiers")) throw new Error("Access denied"); return addServiceTiers(id, tierIds); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       setIsTierModalOpen(false);
@@ -455,7 +457,7 @@ const ServiceDetail = () => {
   });
 
   const removeTierMutation = useMutation({
-    mutationFn: (tierId) => removeServiceTier(id, tierId),
+    mutationFn: (tierId) => { if (!canAccess("service.manage_tiers")) throw new Error("Access denied"); return removeServiceTier(id, tierId); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
     },
@@ -463,6 +465,7 @@ const ServiceDetail = () => {
 
   const bulkComponentMutation = useMutation({
     mutationFn: (payload) => {
+      if (!canAccess("service_component.upsert")) throw new Error("Access denied");
       // Directly pass the payload to match the backend expectation
       console.log("📡 API CALL with:", payload);
       return bulkCreateServiceComponents(payload, payload.isDelete);
@@ -476,7 +479,7 @@ const ServiceDetail = () => {
   });
 
   const pricingMutation = useMutation({
-    mutationFn: (payload) => bulkUpdateServicePricing(payload, payload.isDelete),
+    mutationFn: (payload) => { if (!canAccess("service_pricing.update")) throw new Error("Access denied"); return bulkUpdateServicePricing(payload, payload.isDelete); },
     onSuccess: () => {
       queryClient.invalidateQueries(["serviceDetail", id]);
       queryClient.invalidateQueries(["serviceFullPricing", id]);
@@ -513,6 +516,7 @@ const ServiceDetail = () => {
   };
 
   const handleMainImageUpload = async (e, type) => {
+    if (!canAccess("service.update")) { toast.error("Access denied"); return; }
     const file = e.target.files[0];
     if (!file) return;
     try {
@@ -569,11 +573,11 @@ const ServiceDetail = () => {
       allMappedComponents.forEach((sc) => {
         const scId = findId(sc.componentId) || findId(sc);
         const actualTierId = findId(sc.tierId);
-        
+
         const existingPrice = getPriceFromService(scId, actualTierId, locId);
         const existingTaxProfileId = getTaxProfileFromService(scId, actualTierId, locId);
         const existingTaxPriceMode = getTaxModeFromService(scId, actualTierId, locId);
-        
+
         const compositeKey = `${actualTierId}_${scId}`;
         newBulk[compositeKey] = existingPrice != null ? existingPrice : "";
         newBulkTaxProfiles[compositeKey] = existingTaxProfileId || defaultTaxProfileId;
@@ -609,11 +613,11 @@ const ServiceDetail = () => {
       if (!locCompMap[locId]) locCompMap[locId] = {};
       Object.entries(pricesMap).forEach(([compositeKey, priceVal]) => {
         const [tId, cId] = compositeKey.split('_');
-        
+
         // Skip if this price entry doesn't belong to the tier we are currently building payload for
         if (String(tId) !== String(findId(targetTierId))) return;
-        if (!validComponentIds.has(cId)) return; 
-        
+        if (!validComponentIds.has(cId)) return;
+
         if (priceVal !== "" && priceVal != null) {
           locCompMap[locId][cId] = {
             price: Number(priceVal),
@@ -632,8 +636,8 @@ const ServiceDetail = () => {
           .filter(
             ([, data]) => data.price != null && !isNaN(data.price) && data.price !== "",
           )
-          .map(([cId, data]) => ({ 
-            componentId: cId, 
+          .map(([cId, data]) => ({
+            componentId: cId,
             price: Number(data.price),
             taxProfileId: data.taxProfileId || defaultTaxProfileId,
             taxPriceMode: data.taxPriceMode || "EXCLUSIVE"
@@ -650,26 +654,28 @@ const ServiceDetail = () => {
   };
 
   const handleOpenSingleEdit = (tId, cId, locId, existingPrice) => {
+    if (!canAccess("service_pricing.update")) { toast.error("Access denied"); return; }
     setSingleTierId(tId);
     setSingleCompId(cId);
     setSingleLocId(locId);
     setSinglePrice(existingPrice != null ? existingPrice : "");
-    
+
     const existingTaxProfileId = getTaxProfileFromService(cId, tId, locId);
     const existingTaxPriceMode = getTaxModeFromService(cId, tId, locId);
     setSingleTaxProfileId(existingTaxProfileId || defaultTaxProfileId);
     setSingleTaxPriceMode(existingTaxPriceMode || "EXCLUSIVE");
-    
+
     setIsSingleModalOpen(true);
   };
 
   const handleSaveSinglePricing = () => {
+    if (!canAccess("service_pricing.update")) { toast.error("Access denied"); return; }
     if (singlePrice === "" || isNaN(Number(singlePrice))) return toast.error("Enter a valid price.");
-    
+
     const payload = buildPayloadForCell(
-      singleTierId, 
-      singleLocId, 
-      singleCompId, 
+      singleTierId,
+      singleLocId,
+      singleCompId,
       Number(singlePrice),
       singleTaxProfileId || null,
       singleTaxPriceMode
@@ -679,7 +685,7 @@ const ServiceDetail = () => {
 
   const buildPayloadForCell = (tierId, locIdToChange, compIdToChange, newValue, taxProfileId, taxPriceMode) => {
     let tId = findId(tierId);
-    
+
     // We reuse locCompMap logic from bulk payload builder to preserve other components
     const existingTierComps = fullServiceData.components?.[tId]?.components || [];
     const locCompMap = {};
@@ -713,8 +719,8 @@ const ServiceDetail = () => {
       .map(([locId, compMap]) => {
         const components = Object.entries(compMap)
           .filter(([, data]) => data.price != null && !isNaN(data.price) && data.price !== "")
-          .map(([cId, data]) => ({ 
-            componentId: cId, 
+          .map(([cId, data]) => ({
+            componentId: cId,
             price: Number(data.price),
             taxProfileId: data.taxProfileId || defaultTaxProfileId,
             taxPriceMode: data.taxPriceMode || "EXCLUSIVE"
@@ -738,36 +744,36 @@ const ServiceDetail = () => {
 
     allMappedComponents.forEach((comp) => {
       const cTierId = String(comp.tierId);
-      
+
       if (!targetTiers.map(String).includes(cTierId)) return;
-      
+
       const compId = findId(comp.componentId) || findId(comp.component) || findId(comp);
-      
+
       targetLocs.forEach((lId) => {
         let price = null;
         let taxProfileId = null;
         let taxPriceMode = null;
-        
+
         let tierObj = { components: [] };
         if (Array.isArray(fullServiceData.components)) {
           tierObj = fullServiceData.components.find(t => String(findId(t.tierId)) === String(cTierId)) || { components: [] };
         } else if (fullServiceData.components) {
           tierObj = fullServiceData.components[cTierId] || { components: [] };
         }
-        
+
         const fullComp = (tierObj.components || []).find(c => String(findId(c.componentId)) === String(compId));
-        
+
         if (fullComp) {
           const locPricing = (fullComp.pricing || []).find(p => String(findId(p.locationId)) === String(lId));
           if (locPricing) {
-             price = locPricing.price;
-             taxProfileId = findId(locPricing.tax?.taxProfileId || locPricing.taxProfileId);
-             taxPriceMode = locPricing.tax?.priceMode || locPricing.taxPriceMode;
+            price = locPricing.price;
+            taxProfileId = findId(locPricing.tax?.taxProfileId || locPricing.taxProfileId);
+            taxPriceMode = locPricing.tax?.priceMode || locPricing.taxPriceMode;
           }
         }
-        
+
         const isPriceConfigured = price != null;
-        
+
         let pricingStr = "—";
         if (isPriceConfigured) {
           pricingStr = `₹${price}`;
@@ -849,7 +855,7 @@ const ServiceDetail = () => {
                 // Use fetchServiceFullPricing to get the complete tree (service, tiers, locations, components)
                 const data = await fetchServiceFullPricing(id);
                 const serviceObj = data?.service || {};
-                
+
                 if (serviceObj.isActive === true) {
                   toast.success(
                     `✅ Service is ACTIVE`,
@@ -863,9 +869,10 @@ const ServiceDetail = () => {
                   if (!data.tiers || data.tiers.length === 0) reasons.push("No Tiers");
                   if (!data.locations || data.locations.length === 0) reasons.push("No Locations");
                   if (!data.components || Object.keys(data.components || {}).length === 0) reasons.push("No Components mapped");
-                  
+
                   if (reasons.length === 0) {
                     try {
+                      if (!canAccess("service.status")) { toast.error("Activation requires service.status"); return; }
                       await updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true);
                       queryClient.invalidateQueries(["serviceDetail", id]);
                       toast.success(`Service has been AUTO-ACTIVATED successfully!`);
@@ -922,7 +929,7 @@ const ServiceDetail = () => {
                         <div className={styles.descriptionValue}>
                           {serviceData.name}
                         </div>
-                        <button
+                        <PermissionGuard capability="service.update"><button
                           className={styles.editBtnGhost}
                           onClick={() => {
                             setEditingField("name");
@@ -930,7 +937,7 @@ const ServiceDetail = () => {
                           }}
                         >
                           <Pencil size={14} />
-                        </button>
+                        </button></PermissionGuard>
                       </>
                     )}
                   </div>
@@ -977,7 +984,7 @@ const ServiceDetail = () => {
                             serviceData.category ||
                             "Uncategorized"}
                         </div>
-                        <button
+                        <PermissionGuard capability="service.update"><button
                           className={styles.editBtnGhost}
                           onClick={() => {
                             setEditingField("categoryId");
@@ -985,7 +992,7 @@ const ServiceDetail = () => {
                           }}
                         >
                           <Pencil size={14} />
-                        </button>
+                        </button></PermissionGuard>
                       </>
                     )}
                   </div>
@@ -1023,7 +1030,7 @@ const ServiceDetail = () => {
                         <div className={styles.descriptionValue}>
                           {serviceData.commissionPercentage != null ? `${serviceData.commissionPercentage}%` : "0%"}
                         </div>
-                        <button
+                        <PermissionGuard capability="service.update"><button
                           className={styles.editBtnGhost}
                           onClick={() => {
                             setEditingField("commissionPercentage");
@@ -1031,7 +1038,7 @@ const ServiceDetail = () => {
                           }}
                         >
                           <Pencil size={14} />
-                        </button>
+                        </button></PermissionGuard>
                       </>
                     )}
                   </div>
@@ -1072,7 +1079,7 @@ const ServiceDetail = () => {
                       <div className={styles.descriptionValue}>
                         {serviceData.shortDescription || "N/A"}
                       </div>
-                      <button
+                      <PermissionGuard capability="service.update"><button
                         className={styles.editBtnGhost}
                         onClick={() => {
                           setEditingField("shortDescription");
@@ -1080,7 +1087,7 @@ const ServiceDetail = () => {
                         }}
                       >
                         <Pencil size={14} />
-                      </button>
+                      </button></PermissionGuard>
                     </>
                   )}
                 </div>
@@ -1125,7 +1132,7 @@ const ServiceDetail = () => {
                           __html: serviceData.fullDescription || "N/A",
                         }}
                       />
-                      <button
+                      <PermissionGuard capability="service.update"><button
                         className={styles.editBtnGhost}
                         onClick={() => {
                           setEditingField("fullDescription");
@@ -1133,7 +1140,7 @@ const ServiceDetail = () => {
                         }}
                       >
                         <Pencil size={14} />
-                      </button>
+                      </button></PermissionGuard>
                     </>
                   )}
                 </div>
@@ -1191,7 +1198,7 @@ const ServiceDetail = () => {
             <div className={styles.tableWrapper}>
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Locations</h3>
-                <button
+                <button disabled={!canAccess("service.manage_locations")}
                   className={styles.addNewBtn}
                   onClick={() => {
                     const currentLocIds = (serviceData.locations || []).map(l => findId(l) || l.locationId);
@@ -1225,7 +1232,7 @@ const ServiceDetail = () => {
                     key: "actions",
                     render: (loc) => (
                       <div style={{ display: "flex", gap: "10px" }}>
-                        <button
+                        <button disabled={!canAccess("service.manage_locations")}
                           className={styles.deleteBtnTable}
                           title="Remove Location"
                           onClick={() => {
@@ -1250,7 +1257,7 @@ const ServiceDetail = () => {
             <div className={styles.tableWrapper}>
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Service Tiers</h3>
-                <button
+                <button disabled={!canAccess("service.manage_tiers")}
                   className={styles.addNewBtn}
                   onClick={() => {
                     const currentTierIds = (serviceData.tiers || []).map(t => findId(t) || t.tierId);
@@ -1292,7 +1299,7 @@ const ServiceDetail = () => {
                     key: "actions",
                     render: (t) => (
                       <div style={{ display: "flex", gap: "10px" }}>
-                        <button
+                        <button disabled={!canAccess("service.manage_tiers")}
                           className={styles.deleteBtnTable}
                           title="Remove Tier"
                           onClick={() => {
@@ -1317,7 +1324,7 @@ const ServiceDetail = () => {
             <div className={styles.tableWrapper}>
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Sub-services</h3>
-                <button
+                <button disabled={!canAccess("sub_service_component.create")}
                   className={styles.addNewBtn}
                   onClick={() => setIsSubserviceModalOpen(true)}
                 >
@@ -1420,7 +1427,7 @@ const ServiceDetail = () => {
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Service Components</h3>
 
-                <button
+                <button disabled={!canAccess("service_component.upsert")}
                   className={styles.addNewBtn}
                   onClick={() => {
                     setTempComponents([]);
@@ -1478,7 +1485,7 @@ const ServiceDetail = () => {
                     key: "actions",
                     render: (c) => (
                       <div style={{ display: "flex", gap: "8px" }}>
-                        <button
+                        <button disabled={!canAccess("service_component.upsert")}
                           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
                           title="Edit Mapping"
                           onClick={async () => {
@@ -1520,7 +1527,7 @@ const ServiceDetail = () => {
                         >
                           <Pencil size={16} color="#1089cb" />
                         </button>
-                        <button
+                        <button disabled={!canAccess("service_component.upsert")}
                           className={styles.deleteBtnTable}
                           title="Remove Mapping"
                           onClick={async () => {
@@ -1535,7 +1542,7 @@ const ServiceDetail = () => {
                               });
 
 
-                              
+
                               const payload = {
                                 serviceId: id,
                                 tierId: tId,
@@ -1551,7 +1558,7 @@ const ServiceDetail = () => {
                                   return compPayload;
                                 })
                               };
-                              
+
                               bulkComponentMutation.mutate(payload);
                             } catch {
                               toast.error("Failed to remove component");
@@ -1574,7 +1581,7 @@ const ServiceDetail = () => {
             <div className={styles.tableWrapper}>
               <div className={styles.subSectionHeader}>
                 <h3 className={styles.subSectionTitle}>Component Pricing</h3>
-                <button
+                <button disabled={!canAccess("service_pricing.update")}
                   className={styles.addNewBtn}
                   onClick={() => setIsPricingModalOpen(true)}
                 >
@@ -1672,7 +1679,7 @@ const ServiceDetail = () => {
                       }}
                     >
                       {selectedPricingLocIds.length ===
-                      (serviceData.locations || []).length
+                        (serviceData.locations || []).length
                         ? "Deselect All"
                         : "Select All"}
                     </button>
@@ -1897,7 +1904,7 @@ const ServiceDetail = () => {
                         );
                       },
                     },
-                     {
+                    {
                       header: "Tax Info",
                       key: "taxInfo",
                       render: (row) => {
@@ -1919,8 +1926,8 @@ const ServiceDetail = () => {
                         <div style={{ display: 'flex', gap: '12px' }}>
                           {row.rawPrice != null && (
                             <>
-                              <button 
-                                onClick={() => handleOpenSingleEdit(row.tierId, row.componentId, row.locationId, row.rawPrice)} 
+                              <button disabled={!canAccess("service_pricing.update")}
+                                onClick={() => handleOpenSingleEdit(row.tierId, row.componentId, row.locationId, row.rawPrice)}
                                 style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#3182ce', padding: '4px' }}
                                 title="Edit Price"
                               >
@@ -1944,7 +1951,7 @@ const ServiceDetail = () => {
           )}
 
           {/* Bulk Pricing Modal Popup */}
-          {isPricingModalOpen && (
+          {canAccess("service_pricing.update") && isPricingModalOpen && (
             <Modal
               isOpen={true}
               onClose={() => {
@@ -2015,7 +2022,7 @@ const ServiceDetail = () => {
                       }}
                     >
                       {selectedPricingLocIds.length ===
-                      (serviceData.locations || []).length
+                        (serviceData.locations || []).length
                         ? "Deselect All"
                         : "Select All"}
                     </button>
@@ -2190,7 +2197,7 @@ const ServiceDetail = () => {
                           const compDef = allComponents.find((c) => findId(c) === scId);
                           const isBundled = Boolean(compDef?.isBundled);
                           const bundleItems = (fetchedBundleItems[scId] || []).filter(item => item.isActive !== false);
-                          
+
                           // Determine Tier Name for badge
                           const tierName = !selectedPricingTierId ? (allTiersList.find(t => findId(t) === findId(sc.tierId))?.name || "Tier") : null;
 
@@ -2199,7 +2206,7 @@ const ServiceDetail = () => {
                             fetchComponentItems(scId).then((res) => {
                               const items = res?.data || res || [];
                               setFetchedBundleItems((prev) => ({ ...prev, [scId]: items }));
-                            }).catch(() => {});
+                            }).catch(() => { });
                           }
 
                           return (
@@ -2309,8 +2316,8 @@ const ServiceDetail = () => {
                         className={styles.addNewBtn}
                         disabled={isSavingBulkPrices}
                         onClick={async () => {
-                          const targetTiers = selectedPricingTierId 
-                            ? [selectedPricingTierId] 
+                          const targetTiers = selectedPricingTierId
+                            ? [selectedPricingTierId]
                             : [...new Set(allMappedComponents.map(c => findId(c.tierId)))];
 
                           const payloads = [];
@@ -2320,22 +2327,23 @@ const ServiceDetail = () => {
                               payloads.push(payload);
                             }
                           }
-                          
+
                           if (payloads.length === 0) {
                             toast.error("At least one component must have a price. You cannot leave prices empty.");
                             return;
                           }
-                          
+
                           setIsSavingBulkPrices(true);
                           const tid = toast.loading("Updating service pricing...");
-                          
+
                           try {
                             // Call API directly for all tiers sequentially to avoid concurrent modification VersionError
                             for (const p of payloads) {
+                              if (!canAccess("service_pricing.update")) throw new Error("Access denied");
                               await bulkUpdateServicePricing(p, false, false);
                             }
                             toast.success("Service pricing updated successfully!", { id: tid });
-                            
+
                             queryClient.invalidateQueries(["serviceDetail", id]);
                             queryClient.invalidateQueries(["serviceFullPricing", id]);
                             setIsPricingModalOpen(false);
@@ -2362,7 +2370,7 @@ const ServiceDetail = () => {
 
           {/* Single Pricing Edit Modal */}
           <Modal
-            isOpen={isSingleModalOpen}
+            isOpen={canAccess("service_pricing.update") && isSingleModalOpen}
             onClose={() => setIsSingleModalOpen(false)}
             title="Edit Pricing"
             size="sm"
@@ -2438,7 +2446,7 @@ const ServiceDetail = () => {
             </div>
           </Modal>
 
-          {isLocationModalOpen && (
+          {canAccess("service.manage_locations") && isLocationModalOpen && (
             <Modal
               isOpen={true}
               onClose={() => {
@@ -2665,7 +2673,7 @@ const ServiceDetail = () => {
                   >
                     Cancel
                   </button>
-                  <button
+                  <PermissionGuard capability="service.create"><button
                     className={styles.addNewBtn}
                     style={{
                       padding: "10px 30px",
@@ -2691,14 +2699,14 @@ const ServiceDetail = () => {
                     ) : (
                       `Add Location`
                     )}
-                  </button>
+                  </button></PermissionGuard>
                 </div>
               </div>
             </Modal>
           )}
 
           {/* Tier Modal */}
-          {isTierModalOpen && (
+          {canAccess("service.manage_tiers") && isTierModalOpen && (
             <Modal
               isOpen={true}
               onClose={() => setIsTierModalOpen(false)}
@@ -2952,7 +2960,7 @@ const ServiceDetail = () => {
           )}
 
           {/* Subservice Modal */}
-          {isSubserviceModalOpen && (
+          {canAccess(selectedSubId ? "sub_service_component.update" : "sub_service_component.create") && isSubserviceModalOpen && (
             <Modal
               isOpen={true}
               onClose={() => {
@@ -3022,7 +3030,7 @@ const ServiceDetail = () => {
           )}
 
           {/* Service Component Modal */}
-          {isServiceComponentModalOpen && (
+          {canAccess("service_component.upsert") && isServiceComponentModalOpen && (
             <Modal
               isOpen={true}
               onClose={() => setIsServiceComponentModalOpen(false)}
@@ -3213,10 +3221,10 @@ const ServiceDetail = () => {
                                 return true;
                               })
                               .map((c) => (
-                              <option key={findId(c)} value={findId(c)}>
-                                {c.name}
-                              </option>
-                            ))}
+                                <option key={findId(c)} value={findId(c)}>
+                                  {c.name}
+                                </option>
+                              ))}
                           </select>
                         </div>
                         <div style={{ width: "220px" }}>
@@ -3314,8 +3322,8 @@ const ServiceDetail = () => {
                                         newComps[idx].selectedBundleItems =
                                           isItemSelected
                                             ? current.filter(
-                                                (id) => id !== itemId,
-                                              )
+                                              (id) => id !== itemId,
+                                            )
                                             : [...current, itemId];
                                         setTempComponents(newComps);
                                       }}
@@ -3342,16 +3350,16 @@ const ServiceDetail = () => {
                                     </div>
                                   );
                                 },
-                              )}
+                                )}
                               {!(
                                 fetchedBundleItems[comp.componentId]?.length > 0
                               ) && (
-                                <p
-                                  style={{ fontSize: "11px", color: "#a3aed0" }}
-                                >
-                                  Fetching bundle items...
-                                </p>
-                              )}
+                                  <p
+                                    style={{ fontSize: "11px", color: "#a3aed0" }}
+                                  >
+                                    Fetching bundle items...
+                                  </p>
+                                )}
                             </div>
                           </div>
                         )}
@@ -3411,7 +3419,7 @@ const ServiceDetail = () => {
                         // We only use selectedBundleItems to avoid re-adding deselected items!
                         const itemsToProcess =
                           c.selectedBundleItems &&
-                          c.selectedBundleItems.length > 0
+                            c.selectedBundleItems.length > 0
                             ? c.selectedBundleItems
                             : c.items || [];
 

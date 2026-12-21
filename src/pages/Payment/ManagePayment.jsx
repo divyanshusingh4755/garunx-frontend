@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import { Link } from "react-router-dom";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
@@ -25,6 +26,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManagePayment = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("All");
   const [quickSearch, setQuickSearch] = useState("");
@@ -238,8 +240,8 @@ const ManagePayment = () => {
         return (
           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "nowrap", whiteSpace: "nowrap" }}>
             {/* 1. Approve Button */}
-            <button
-              onClick={() => approveMutation.mutate(rowId)}
+            {canAccess("wallet.withdrawal.approve") && (<button
+              onClick={() => { if (canAccess("wallet.withdrawal.approve")) approveMutation.mutate(rowId); }}
               disabled={isApproveDisabled}
               title={
                 isPending
@@ -265,10 +267,10 @@ const ManagePayment = () => {
             >
               <CheckCircle size={13} />
               {isApproving ? "Approving..." : "Approve"}
-            </button>
+            </button>)}
 
             {/* 2. Processing Button */}
-            <button
+            {canAccess("wallet.withdrawal.process") && (<button
               onClick={() =>
                 setProcessingModalState({
                   isOpen: true,
@@ -303,10 +305,10 @@ const ManagePayment = () => {
             >
               <Clock size={13} />
               {isProcessing ? "Processing..." : "Processing"}
-            </button>
+            </button>)}
 
             {/* 3. Paid Button */}
-            <button
+            {canAccess("wallet.withdrawal.complete") && (<button
               onClick={() =>
                 setPaidModalState({
                   isOpen: true,
@@ -343,10 +345,10 @@ const ManagePayment = () => {
             >
               <Banknote size={13} />
               {isPaying ? "Paying..." : "Paid"}
-            </button>
+            </button>)}
 
             {/* 4. Reject Button */}
-            <button
+            {canAccess("wallet.withdrawal.reject") && (<button
               onClick={() =>
                 setRejectModalState({
                   isOpen: true,
@@ -380,14 +382,14 @@ const ManagePayment = () => {
             >
               <XCircle size={13} />
               {isRejecting ? "Rejecting..." : "Reject"}
-            </button>
+            </button>)}
           </div>
         );
       }
     });
 
     return cols;
-  }, [visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
+  }, [canAccess, visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
 
   const selection = useListingSelection(displayData, JSON.stringify([pageToShow, activeTab, appliedSearch]), isLoading || isError || isFetching);
   const handleExport = () => { if (!selection.disabled) exportToCSV(selection.exportRows.map(row => ({ requestedBy: row.ownerId?.fullName ?? row.ownerId, ownerRole: row.ownerRole ?? row.ownerId?.role, withdrawalId: row._id, amount: row.amount ?? row.withdrawalAmount, status: row.status, createdAt: row.requestedAt ?? row.createdAt })), "Withdrawals_Report", visibleKeys); };
@@ -499,7 +501,7 @@ const ManagePayment = () => {
         )}
       </div>
       <Modal
-        isOpen={processingModalState.isOpen}
+        isOpen={canAccess("wallet.withdrawal.process") && processingModalState.isOpen}
         onClose={() => setProcessingModalState((prev) => ({ ...prev, isOpen: false }))}
         title="Mark as Processing"
         maxWidth="480px"
@@ -507,6 +509,7 @@ const ManagePayment = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!canAccess("wallet.withdrawal.process")) return;
             processingMutation.mutate({
               id: processingModalState.withdrawalId,
               adminNotes: processingModalState.adminNotes || "Transfer initiated",
@@ -548,7 +551,7 @@ const ManagePayment = () => {
       </Modal>
 
       <Modal
-        isOpen={paidModalState.isOpen}
+        isOpen={canAccess("wallet.withdrawal.complete") && paidModalState.isOpen}
         onClose={() => setPaidModalState((prev) => ({ ...prev, isOpen: false }))}
         title="Mark Withdrawal as Paid"
         maxWidth="480px"
@@ -556,6 +559,7 @@ const ManagePayment = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!canAccess("wallet.withdrawal.complete")) return;
             paidMutation.mutate({
               id: paidModalState.withdrawalId,
               paymentMethod: paidModalState.paymentMethod,
@@ -631,7 +635,7 @@ const ManagePayment = () => {
       </Modal>
 
       <Modal
-        isOpen={rejectModalState.isOpen}
+        isOpen={canAccess("wallet.withdrawal.reject") && rejectModalState.isOpen}
         onClose={() => setRejectModalState((prev) => ({ ...prev, isOpen: false }))}
         title="Reject Withdrawal Request"
         maxWidth="480px"
@@ -639,6 +643,7 @@ const ManagePayment = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!canAccess("wallet.withdrawal.reject")) return;
             rejectMutation.mutate({
               id: rejectModalState.withdrawalId,
               reason: rejectModalState.reason,

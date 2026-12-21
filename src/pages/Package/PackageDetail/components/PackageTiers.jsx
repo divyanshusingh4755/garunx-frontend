@@ -1,3 +1,4 @@
+import { usePermission } from "../../../../hooks/usePermission";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "lucide-react";
@@ -6,6 +7,7 @@ import Table from "../../../../components/UI/Table/Table";
 import { fetchTiers } from "../../../../services/tierServices";
 import { addPackageTiers, deletePackageTier } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
+import { toast } from "react-hot-toast";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -15,6 +17,7 @@ const findId = (obj) => {
 };
 
 const PackageTiers = ({ pkg }) => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTierIds, setSelectedTierIds] = useState([]);
@@ -47,6 +50,7 @@ const PackageTiers = ({ pkg }) => {
 
   const saveTiersMutation = useMutation({
     mutationFn: async ({ tierIds, isDelete }) => {
+      if (!canAccess("package.manage_tiers")) throw new Error("Access denied");
       const tierObjects = tierIds.map((id) => {
         const t = allTiersList.find((at) => findId(at) === id) || {};
         return {
@@ -68,6 +72,7 @@ const PackageTiers = ({ pkg }) => {
 
   const deleteTierMutation = useMutation({
     mutationFn: async (tierId) => {
+      if (!canAccess("package.manage_tiers")) throw new Error("Access denied");
       const pkgId = pkg._id || pkg.id;
       return deletePackageTier(pkgId, tierId);
     },
@@ -77,6 +82,7 @@ const PackageTiers = ({ pkg }) => {
   });
 
   const handleOpenModal = () => {
+    if (!canAccess("package.manage_tiers")) { toast.error("Access denied"); return; }
     // Pre-fill with currently mapped tiers
     const currentIds = mappedTiers
       .map((t) => t.tierId || findId(t))
@@ -94,6 +100,7 @@ const PackageTiers = ({ pkg }) => {
   };
 
   const handleDeleteTier = (tier) => {
+    if (!canAccess("package.manage_tiers")) { toast.error("Access denied"); return; }
     if (!window.confirm("Are you sure you want to remove this tier from the package?")) return;
     const tierId = findId(tier);
     deleteTierMutation.mutate(tierId);
@@ -113,7 +120,7 @@ const PackageTiers = ({ pkg }) => {
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Package Tiers</h3>
-        <button className={styles.addNewBtn} onClick={handleOpenModal}>
+        <button disabled={!canAccess("package.manage_tiers")} className={styles.addNewBtn} onClick={handleOpenModal}>
           <PlusCircle size={16} /> Manage Tiers
         </button>
       </div>
@@ -159,7 +166,7 @@ const PackageTiers = ({ pkg }) => {
             key: "actions",
             render: (tier) => (
               <div style={{ display: "flex", gap: "8px" }}>
-                <button
+                <button disabled={!canAccess("package.manage_tiers")}
                   className={styles.deleteBtnTable}
                   title="Remove Tier"
                   onClick={() => handleDeleteTier(tier)}
@@ -173,7 +180,7 @@ const PackageTiers = ({ pkg }) => {
         data={mappedTiers}
       />
 
-      {isModalOpen && (
+      {canAccess("package.manage_tiers") && isModalOpen && (
         <Modal
           isOpen={true}
           onClose={() => {

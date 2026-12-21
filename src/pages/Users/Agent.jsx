@@ -1,3 +1,5 @@
+import { usePermission } from "../../hooks/usePermission";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState } from "react";
 import { Trash2, UserCheck, Filter, Download, Settings2, X } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +41,7 @@ const lookupPhone = async (phone) => (await axiosInstance.get(
 )).data;
 
 const Agents = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
@@ -67,6 +70,7 @@ const Agents = () => {
 
   const mutation = useMutation({
     mutationFn: async ({ id, currentStatus }) => {
+      if (!canAccess("user.status")) throw new Error("Access denied");
       const response = await axiosInstance.patch(`/auth/deactivate-user/${id}`, {
         status: !currentStatus,
       });
@@ -110,7 +114,7 @@ const Agents = () => {
 
   const handleStatus = (row) => {
     const id = userId(row);
-    if (busy || !id || typeof row.isActive !== "boolean") return;
+    if (!canAccess("user.status") || busy || !id || typeof row.isActive !== "boolean") return;
     const action = row.isActive ? "Deactivate" : "Activate";
     const message = `${action} ${row.fullName || "this coordinator"}?${row.isActive ? " Existing login sessions will be revoked." : ""}`;
     if (!window.confirm(message)) return;
@@ -166,13 +170,13 @@ const Agents = () => {
       header: "Actions",
       render: row => (
         <div className={commonStyles.actionBtns}>
-          <button type="button" className={commonStyles.deleteBtn}
+          <PermissionGuard capability="user.status"><button type="button" className={commonStyles.deleteBtn}
             title={row.isActive ? "Deactivate coordinator" : "Activate coordinator"}
             aria-label={row.isActive ? "Deactivate coordinator" : "Activate coordinator"}
             disabled={busy || !userId(row) || typeof row.isActive !== "boolean"}
             onClick={() => handleStatus(row)}>
             {row.isActive ? <Trash2 size={16} color="#ee5d50" /> : <UserCheck size={16} color="#015F9D" />}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
     },
@@ -238,12 +242,12 @@ const Agents = () => {
               </form>
             </>}
           </div>
-          <button type="button" className={commonStyles.secondaryBtn}
+          <PermissionGuard capability="user.export"><button type="button" className={commonStyles.secondaryBtn}
             disabled={busy || !exportIds.length}
             title={selected.length ? "Export selected coordinators" : "Export current page"}
             onClick={handleExport}>
             <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
-          </button>
+          </button></PermissionGuard>
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
             <button type="button" className={commonStyles.secondaryBtn} aria-expanded={showColManager}
               onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>

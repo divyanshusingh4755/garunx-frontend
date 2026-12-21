@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useMemo, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -65,13 +66,15 @@ const FAMILY_TREE_TABS = [
 ];
 
 const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
+    const { canAccess } = usePermission();
+    const visibleTabs = FAMILY_TREE_TABS.filter(tab => tab.value === "owner" ? canAccess("user.read") : tab.value === "research" ? canAccess("family_research.read") : true);
     const navigate = useNavigate();
     const { treeOwnerId: routeOwnerId } = useParams();
     const treeOwnerId = ownerId || routeOwnerId;
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedMemberId = searchParams.get("memberId");
     const requestedTab = searchParams.get("tab");
-    const activeTab = FAMILY_TREE_TABS.some((tab) => tab.value === requestedTab) ? requestedTab : "tree";
+    const activeTab = visibleTabs.some((tab) => tab.value === requestedTab) ? requestedTab : "tree";
     const {
         data: apiResponse,
         isLoading,
@@ -82,7 +85,7 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
     } = useQuery({
         queryKey: ["familyTreeDetail", treeOwnerId],
         queryFn: () => fetchFamilyTree(treeOwnerId),
-        enabled: Boolean(treeOwnerId),
+        enabled: Boolean(treeOwnerId) && canAccess("family_tree.read_any"),
         retry: false,
     });
 
@@ -136,6 +139,8 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
 
     const selectedData = selectedMember?.data;
     const treeOwnerName = familyTree?.selfMember?.fullName || "Family Tree";
+
+    if (!canAccess("family_tree.read_any")) return <p>Access denied.</p>;
 
     // LOADING AND ERROR STATES
     if (isLoading) {
@@ -214,7 +219,7 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
                 role="tablist"
                 aria-label="Family tree details"
             >
-                {FAMILY_TREE_TABS.map((tab) => (
+                {visibleTabs.map((tab) => (
                     <span
                         key={tab.value}
                         role="tab"

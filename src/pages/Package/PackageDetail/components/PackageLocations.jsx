@@ -1,3 +1,4 @@
+import { usePermission } from "../../../../hooks/usePermission";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "lucide-react";
@@ -6,6 +7,7 @@ import Table from "../../../../components/UI/Table/Table";
 import { fetchLocations } from "../../../../services/locationServices";
 import { addPackageLocations, deletePackageLocation } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
+import { toast } from "react-hot-toast";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -15,6 +17,7 @@ const findId = (obj) => {
 };
 
 const PackageLocations = ({ pkg }) => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [locationSearch, setLocationSearch] = useState("");
@@ -47,6 +50,7 @@ const PackageLocations = ({ pkg }) => {
 
   const saveLocationsMutation = useMutation({
     mutationFn: async ({ locIds, isDelete }) => {
+      if (!canAccess("package.manage_locations")) throw new Error("Access denied");
       const locationObjects = locIds.map((id) => {
         const loc = allLocationsList.find((l) => findId(l) === id) || {};
         return {
@@ -69,6 +73,7 @@ const PackageLocations = ({ pkg }) => {
 
   const deleteLocationMutation = useMutation({
     mutationFn: async (locId) => {
+      if (!canAccess("package.manage_locations")) throw new Error("Access denied");
       const pkgId = pkg._id || pkg.id;
       return deletePackageLocation(pkgId, locId);
     },
@@ -78,6 +83,7 @@ const PackageLocations = ({ pkg }) => {
   });
 
   const handleOpenModal = () => {
+    if (!canAccess("package.manage_locations")) { toast.error("Access denied"); return; }
     // Pre-fill with currently mapped locations
     const currentIds = mappedLocations.map(
       (l) => l.locationId || findId(l)
@@ -95,6 +101,7 @@ const PackageLocations = ({ pkg }) => {
   };
 
   const handleDeleteLocation = (loc) => {
+    if (!canAccess("package.manage_locations")) { toast.error("Access denied"); return; }
     if (!window.confirm("Are you sure you want to remove this location from the package?")) return;
     const locId = findId(loc);
     deleteLocationMutation.mutate(locId);
@@ -114,7 +121,7 @@ const PackageLocations = ({ pkg }) => {
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Locations</h3>
-        <button className={styles.addNewBtn} onClick={handleOpenModal}>
+        <button disabled={!canAccess("package.manage_locations")} className={styles.addNewBtn} onClick={handleOpenModal}>
           <PlusCircle size={16} /> Manage Locations
         </button>
       </div>
@@ -152,7 +159,7 @@ const PackageLocations = ({ pkg }) => {
             key: "actions",
             render: (loc) => (
               <div style={{ display: "flex", gap: "8px" }}>
-                <button
+                <button disabled={!canAccess("package.manage_locations")}
                   className={styles.deleteBtnTable}
                   title="Remove Location"
                   onClick={() => handleDeleteLocation(loc)}
@@ -166,7 +173,7 @@ const PackageLocations = ({ pkg }) => {
         data={mappedLocations}
       />
 
-      {isModalOpen && (
+      {canAccess("package.manage_locations") && isModalOpen && (
         <Modal
           isOpen={true}
           onClose={() => {

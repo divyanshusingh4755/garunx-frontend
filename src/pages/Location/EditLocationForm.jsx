@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState, useMemo, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -240,11 +241,11 @@ const LocationDetail = () => {
                           />
                         )}
                         <div className={styles.editActions}>
-                          <button type="button" className={styles.saveIcon} aria-label={`Save ${field.label}`}
+                          <PermissionGuard capability="location.update"><button type="button" className={styles.saveIcon} aria-label={`Save ${field.label}`}
                             disabled={mutation.isPending || uploading || (changingState && (!editCityId || citiesLoading || citiesError)) || ((field.key === "state" || field.key === "city") && !editValue)}
                             onClick={() => handleUpdate(field.key)}>
                             <Check size={16} />
-                          </button>
+                          </button></PermissionGuard>
                           <button type="button" className={styles.cancelIcon} aria-label={`Cancel ${field.label}`}
                             disabled={mutation.isPending} onClick={() => setEditingField(null)}>
                             <X size={16} />
@@ -265,7 +266,7 @@ const LocationDetail = () => {
                             {field.value || "N/A"}
                           </span>
                         )}
-                        <button type="button" className={styles.editIconSmall} aria-label={`Edit ${field.label}`}
+                        <PermissionGuard capability="location.update"><button type="button" className={styles.editIconSmall} aria-label={`Edit ${field.label}`}
                           disabled={mutation.isPending || uploading}
                           onClick={() => {
                             setEditCityId(data?.cityId || "");
@@ -278,7 +279,7 @@ const LocationDetail = () => {
                                   : field.value || ""
                             );
                           }}
-                        ><Pencil size={14} /></button>
+                        ><Pencil size={14} /></button></PermissionGuard>
                       </div>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useState, useRef } from "react";
 import { Eye, Wallet, RefreshCw, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -32,6 +33,7 @@ const getRequestId = (request) => getEntityId(request.requestId) || getEntityId(
 const isRefundEligible = (request) => request.status === "CANCELLED" && request.payment?.status === "REFUND_PENDING" && request.refund?.status === "PENDING";
 
 const ResearchRefunds = () => {
+    const { canAccess } = usePermission();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const submissionLock = useRef(false);
@@ -130,6 +132,7 @@ const ResearchRefunds = () => {
 
     // --- Process Refund Handler ---
     const handleProcessRefund = (request) => {
+        if (!canAccess("family_research.refund")) return;
         if (submissionLock.current || refundMutation.isPending || isFetching) {
             return;
         }
@@ -266,7 +269,7 @@ const ResearchRefunds = () => {
                         </button>
 
                         {/* Process Pending Refund */}
-                        {isRefundEligible(row) && (
+                        {canAccess("family_research.refund") && isRefundEligible(row) && (
                             <button
                                 type="button"
                                 className={commonStyles.primaryBtn}

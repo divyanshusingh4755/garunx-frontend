@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
 import { collectPages, sortRows } from "../listingBatch.mjs";
@@ -36,6 +37,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManageReview = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
   const [selectedReview, setSelectedReview] = useState(null);
@@ -276,7 +278,7 @@ const ManageReview = () => {
           <div className={commonStyles.actionBtns}>
             <button
               className={commonStyles.editBtn}
-              title={isFlagged ? "Unflag Review" : "Flag Review"}
+              hidden={!canAccess("review.moderate")} disabled={!canAccess("review.moderate")} title={isFlagged ? "Unflag Review" : "Flag Review"}
               style={{ background: isFlagged ? '#f0fdf4' : '#fef2f2', color: isFlagged ? '#16a34a' : '#ef4444' }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -293,7 +295,7 @@ const ManageReview = () => {
     });
 
     return cols;
-  }, [visibleKeys]);
+  }, [visibleKeys, canAccess]);
 
   const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]), isLoading || isReviewsError);
   const handleExport = () => selection.runExport("/review/export", "reviewIds", "Reviews_Report");
@@ -547,7 +549,7 @@ const ManageReview = () => {
       </div>
 
       <Modal
-        isOpen={modModalOpen}
+        isOpen={modModalOpen && canAccess("review.moderate")}
         onClose={() => setModModalOpen(false)}
         title={modAction === "FLAG" ? "Flag Review" : "Unflag Review"}
       >
@@ -577,7 +579,7 @@ const ManageReview = () => {
             <button
               style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', background: modAction === "FLAG" ? '#ef4444' : '#1089cb', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
               disabled={moderateMutation.isPending || !modReason.trim()}
-              onClick={() => moderateMutation.mutate({ id: modReviewId, payload: { action: modAction, reason: modReason } })}
+              onClick={() => canAccess("review.moderate") && moderateMutation.mutate({ id: modReviewId, payload: { action: modAction, reason: modReason } })}
             >
               {moderateMutation.isPending ? "Submitting..." : "Submit"}
             </button>

@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import listing from "../../styles/listing.module.css";
 import axiosInstance from "../../api/axiosInstance";
 import React, { useState, useMemo, useEffect } from "react";
@@ -301,7 +302,7 @@ const ManageCategory = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="category.status"><button
             className={commonStyles.deleteBtn}
             onClick={async () => {
               if (row.isActive) {
@@ -332,7 +333,7 @@ const ManageCategory = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
     });
@@ -409,7 +410,7 @@ const ManageCategory = () => {
                             />
                           )}
                           <div className={locationStyles.editActions}>
-                            <button type="button" aria-label={`Save ${field.label}`} className={locationStyles.saveIcon} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button>
+                            <PermissionGuard capability="category.update"><button type="button" aria-label={`Save ${field.label}`} className={locationStyles.saveIcon} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button></PermissionGuard>
                             <button type="button" aria-label={`Cancel ${field.label}`} className={locationStyles.cancelIcon} disabled={updateMutation.isPending} onClick={() => setEditingField(null)}><X size={16} /></button>
                           </div>
                         </div>
@@ -427,7 +428,7 @@ const ManageCategory = () => {
                             </span>
                           )}
                           {field.canEdit !== false && (
-                            <button type="button" aria-label={`Edit ${field.label}`} className={locationStyles.editIconSmall} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => { setEditingField(field.key); setEditValue(selectedCategory[field.key] ?? ""); }}><Pencil size={14} /></button>
+                            <PermissionGuard capability="category.update"><button type="button" aria-label={`Edit ${field.label}`} className={locationStyles.editIconSmall} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => { setEditingField(field.key); setEditValue(selectedCategory[field.key] ?? ""); }}><Pencil size={14} /></button></PermissionGuard>
                           )}
                         </div>
                       )}
@@ -519,9 +520,9 @@ const ManageCategory = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capability="category.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -556,7 +557,7 @@ const ManageCategory = () => {
             )}
           </div>
 
-          <button
+          <PermissionGuard capability="category.create"><button
             className={commonStyles.secondaryBtn}
             onClick={() => {
               setSelectedCategory(null);
@@ -564,7 +565,7 @@ const ManageCategory = () => {
             }}
           >
             <Plus size={16} /> Add Category
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -600,7 +601,7 @@ const ManageCategory = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability="category.create"><Modal
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
@@ -616,11 +617,11 @@ const ManageCategory = () => {
           }}
           onSuccess={() => queryClient.invalidateQueries({ queryKey: ["categories"] })}
         />
-      </Modal>
+      </Modal></PermissionGuard>
 
       {/* Diagnosis Modal */}
       {diagnosisModalOpen && categoryToDeactivate && (
-        <Modal
+        <PermissionGuard capability="category.create"><Modal
           isOpen={diagnosisModalOpen}
           onClose={() => setDiagnosisModalOpen(false)}
           title="Deactivation Impact Analysis"
@@ -777,7 +778,7 @@ const ManageCategory = () => {
               </button>
             </div>
           </div>
-        </Modal>
+        </Modal></PermissionGuard>
       )}
     </div>
   );

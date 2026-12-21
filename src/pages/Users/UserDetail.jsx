@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import React, { useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -14,11 +15,14 @@ import bookingStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
 
 const UserDetail = () => {
+  const { canAccess } = usePermission();
+  const canTree = canAccess("family_tree.read_any");
+  const canBookings = canAccess("booking.read");
   const { id } = useParams(); // Ye hi hamari userId hai
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("userTab");
-  const activeTab = ["FamilyTree", "Bookings"].includes(requestedTab)
+  const activeTab = ((requestedTab === "FamilyTree" && canTree) || (requestedTab === "Bookings" && canBookings))
     ? requestedTab : "Details";
 
   const setActiveTab = (tab) => {
@@ -166,18 +170,18 @@ const UserDetail = () => {
         >
           Details
         </button>
-        <button
+        {canTree && <button
           className={activeTab === "FamilyTree" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("FamilyTree")}
         >
           Family Tree
-        </button>
-        <button
+        </button>}
+        {canBookings && <button
           className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
           onClick={() => setActiveTab("Bookings")}
         >
           All My Bookings
-        </button>
+        </button>}
       </div>
 
       <div className={styles.mainContent}>

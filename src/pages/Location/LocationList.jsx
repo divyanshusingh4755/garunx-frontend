@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import listing from "../../styles/listing.module.css";
 import axiosInstance from "../../api/axiosInstance";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
@@ -331,7 +332,7 @@ const LocationList = () => {
       header: "Actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button
+          <PermissionGuard capability="location.status"><button
             className={commonStyles.deleteBtn}
             title={row.status !== false ? "Deactivate" : "Activate"}
             onClick={(e) => {
@@ -348,7 +349,7 @@ const LocationList = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
     });
@@ -445,9 +446,9 @@ const LocationList = () => {
           </div>
 
           {/* 3. Export Button */}
-          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capability="location.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           {/* 4. Column Manager with Outside Click */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -498,12 +499,12 @@ const LocationList = () => {
           </div>
 
           {/* 5. Add New Location Button */}
-          <button
+          <PermissionGuard capability="location.create"><button
             className={commonStyles.primaryBtn}
             onClick={() => setIsModalOpen(true)}
           >
             <Plus size={16} /> Add Location
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -706,7 +707,7 @@ const LocationList = () => {
 
       {/* Add Location Modal */}
       {isModalOpen && (
-        <Modal
+        <PermissionGuard capability="location.create"><Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           title="Add New Location"
@@ -719,7 +720,7 @@ const LocationList = () => {
             }}
             isPopup={true}
           />
-        </Modal>
+        </Modal></PermissionGuard>
       )}
     </div>
   );

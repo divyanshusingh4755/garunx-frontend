@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useState } from "react";
 import { UserPlus, CheckCircle2, Loader2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ const readSavedMember = (key) => {
 const getErrorMessage = (error, fallback) => error?.response?.data?.message || error?.message || fallback;
 
 const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
+    const { canAccess } = usePermission();
     const queryClient = useQueryClient();
     const treeOwnerId = getEntityId(request.treeOwnerId);
     const relatedToMemberId = getEntityId(request.relatedToMemberId);
@@ -51,8 +53,8 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
         notes: "",
     });
 
-    const canComplete = request.status === "IN_PROGRESS" && request.payment?.status === "PAID" && Boolean(request.payment?.providerPaymentId) && Boolean(request.payment?.paidAt) && request.refund == null;
-    const canCreate = canComplete && isMongoId(treeOwnerId) && isMongoId(relatedToMemberId) && request.relatedToMemberId?.isDeleted === false && Boolean(gender);
+    const canComplete = canAccess("family_research.update") && request.status === "IN_PROGRESS" && request.payment?.status === "PAID" && Boolean(request.payment?.providerPaymentId) && Boolean(request.payment?.paidAt) && request.refund == null;
+    const canCreate = canComplete && canAccess("family_tree.create_any") && isMongoId(treeOwnerId) && isMongoId(relatedToMemberId) && request.relatedToMemberId?.isDeleted === false && Boolean(gender);
     const resultMemberId = getEntityId(createdMember) || existingMemberId.trim();
 
     // --- Form Handler ---
@@ -532,6 +534,7 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
                             className="gx-btn-secondary"
                             disabled={isBusy}
                             onClick={() => {
+                                if (!canAccess("family_research.update")) return;
                                 const confirmed = window.confirm("Have you verified that the researched member was not created?");
                                 if (!confirmed) return;
 

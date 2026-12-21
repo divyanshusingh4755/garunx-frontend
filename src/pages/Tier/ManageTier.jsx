@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import listing from "../../styles/listing.module.css";
 import axiosInstance from "../../api/axiosInstance";
 import { useNavigate } from "react-router-dom";
@@ -191,7 +192,7 @@ const ManageTier = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="tier.status"><button
             className={commonStyles.deleteBtn}
             onClick={async () => {
               const id = row._id?.$oid || row._id;
@@ -225,7 +226,7 @@ const ManageTier = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -289,9 +290,9 @@ const ManageTier = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capability="tier.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           <div className={commonStyles.columnManagerContainer}>
             <button
@@ -339,7 +340,7 @@ const ManageTier = () => {
             )}
           </div>
 
-          <button
+          <PermissionGuard capability="tier.create"><button
             className={commonStyles.primaryBtn}
             onClick={() => {
               setSelectedTier(null);
@@ -347,7 +348,7 @@ const ManageTier = () => {
             }}
           >
             <Plus size={16} /> Add Tier
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -395,7 +396,7 @@ const ManageTier = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability={selectedTier ? "tier.update" : "tier.create"}><Modal
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
@@ -411,11 +412,11 @@ const ManageTier = () => {
           }}
           onSuccess={() => queryClient.invalidateQueries({ queryKey: ["tiers"] })}
         />
-      </Modal>
+      </Modal></PermissionGuard>
 
       {/* Diagnosis Modal */}
       {diagnosisModalOpen && tierToDeactivate && (
-        <Modal
+        <PermissionGuard capability={selectedTier ? "tier.update" : "tier.create"}><Modal
           isOpen={diagnosisModalOpen}
           onClose={() => setDiagnosisModalOpen(false)}
           title="Deactivation Impact Analysis"
@@ -573,7 +574,7 @@ const ManageTier = () => {
               </button>
             </div>
           </div>
-        </Modal>
+        </Modal></PermissionGuard>
       )}
     </div>
   );

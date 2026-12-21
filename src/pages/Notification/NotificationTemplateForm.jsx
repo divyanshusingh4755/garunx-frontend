@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import styles from "./notificationTemplate.module.css";
 import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,6 +7,8 @@ import { Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
+  const { canAccess } = usePermission();
+  const canManage = canAccess("notifications.manage_templates");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     code: "",
@@ -22,7 +25,7 @@ const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
   const { data: fetchedData, isLoading: isFetching, isError, refetch } = useQuery({
     queryKey: ["notificationTemplate", templateId],
     queryFn: () => fetchNotificationTemplateById(templateId),
-    enabled: !!templateId,
+    enabled: canManage && !!templateId,
   });
 
   useEffect(() => {
@@ -52,6 +55,7 @@ const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!canManage) return toast.error("Access denied");
     if (!formData.code || !formData.type || !formData.title || !formData.message) {
       return toast.error("Please fill required fields (Code, Type, Title, Message)");
     }
@@ -204,7 +208,7 @@ const NotificationTemplateForm = ({ templateId, onClose, onSuccess }) => {
         <button type="button" onClick={onClose} className="gx-btn-neutral">
           Cancel
         </button>
-        <button type="submit" disabled={isSubmitting} className="gx-btn-primary">
+        <button type="submit" disabled={isSubmitting || !canManage} className="gx-btn-primary">
           {isSubmitting ? <Loader2 className="gx-spin" size={16} /> : (templateId ? "Update Template" : "Save Template")}
         </button>
       </div>

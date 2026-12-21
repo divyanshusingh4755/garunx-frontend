@@ -1,3 +1,4 @@
+import PermissionGuard from "../../../components/RBAC/PermissionGuard";
 import detailStyles from "../cityStateDetail.module.css";
 import listing from "../../../styles/listing.module.css";
 import axiosInstance from "../../../api/axiosInstance";
@@ -359,7 +360,7 @@ const AddCity = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="city.status"><button
             className={commonStyles.deleteBtn}
             title={row.status !== false ? "Deactivate" : "Activate"}
             onClick={(e) => {
@@ -376,7 +377,7 @@ const AddCity = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -449,12 +450,12 @@ const AddCity = () => {
                           autoFocus
                         />
                       )}
-                      <Check
+                      <PermissionGuard capability="city.update"><Check
                         size={18}
                         className={detailStyles.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
 
-                      />
+                      /></PermissionGuard>
                       <X
                         size={18}
                         className={detailStyles.cancelIcon}
@@ -475,14 +476,14 @@ const AddCity = () => {
                           {field.value || "N/A"}
                         </span>
                       )}
-                      <Pencil
+                      <PermissionGuard capability="city.update"><Pencil
                         size={18}
                         className={detailStyles.editIcon}
                         onClick={() => {
                           setEditingField(field.key);
                           setEditValue(field.key === "state" ? selectedCity.stateIdVal || "" : field.value || "");
                         }}
-                      />
+                      /></PermissionGuard>
                     </>
                   )}
                 </div>
@@ -626,9 +627,9 @@ const AddCity = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capability="city.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -671,12 +672,12 @@ const AddCity = () => {
             )}
           </div>
 
-          <button
+          <PermissionGuard capability="city.create"><button
             className={commonStyles.primaryBtn}
             onClick={() => setIsModalOpen(true)}
           >
             <Plus size={16} /> Add City
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -722,7 +723,7 @@ const AddCity = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability="city.create"><Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Add New City"
@@ -732,11 +733,11 @@ const AddCity = () => {
           onClose={() => setIsModalOpen(false)}
           onSuccess={() => queryClient.invalidateQueries({ queryKey: ["cities"] })}
         />
-      </Modal>
+      </Modal></PermissionGuard>
 
       {/* Diagnosis Modal */}
       {diagnosisModalOpen && cityToDeactivate && (
-        <Modal
+        <PermissionGuard capability="city.create"><Modal
           isOpen={diagnosisModalOpen}
           onClose={() => setDiagnosisModalOpen(false)}
           title="Deactivation Impact Analysis"
@@ -898,7 +899,7 @@ const AddCity = () => {
               </button>
             </div>
           </div>
-        </Modal>
+        </Modal></PermissionGuard>
       )}
     </div>
   );

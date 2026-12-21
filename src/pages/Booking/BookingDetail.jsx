@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import React, { useState } from "react";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -182,6 +183,8 @@ const PaymentDistribution = ({ booking, renderRow }) => {
 };
 
 const BookingDetail = () => {
+  const { canAccess } = usePermission();
+  const canReadFamilyTree = canAccess("family_tree.read_any");
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -229,7 +232,7 @@ const BookingDetail = () => {
   };
   const { data: ownerBooking, isLoading: isOwnerLoading, isError: isOwnerError, refetch: refetchOwner } = useQuery({
     queryKey: ["bookingFamilyOwner", id, booking?.bookingReference],
-    enabled: Boolean(booking?.bookingReference && !asId(booking?.bookingFor === "OTHER" ? booking?.beneficiaryUserId : booking?.userId)),
+    enabled: canReadFamilyTree && Boolean(booking?.bookingReference && !asId(booking?.bookingFor === "OTHER" ? booking?.beneficiaryUserId : booking?.userId)),
     queryFn: async () => {
       const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_ALL_BOOKINGS, {
         params: { bookingReference: booking.bookingReference, limit: 10, page: 1 },
@@ -261,7 +264,7 @@ const BookingDetail = () => {
   );
 
   // Tabs structure
-  const tabs = ["Details", "Media & Gallery", "Family Tree", "Payment Distribution"];
+  const tabs = ["Details", "Media & Gallery", "Family Tree", "Payment Distribution"].filter(tab => tab !== "Family Tree" || canReadFamilyTree);
 
   const MILESTONE_DEFINITIONS = [
     { code: "CREATED", label: "Booking Created", icon: <Check size={16} /> },
@@ -353,7 +356,7 @@ const BookingDetail = () => {
       </div>
 
       {/* Tab Content */}
-      {activeTab === "Details" && (
+      {(activeTab === "Details" || (activeTab === "Family Tree" && !canReadFamilyTree)) && (
         <div className={styles.tabContent}>
 
           {/* Information Accordion */}
@@ -656,7 +659,7 @@ const BookingDetail = () => {
         </div>
       )}
 
-      {activeTab === "Family Tree" && (
+      {canReadFamilyTree && activeTab === "Family Tree" && (
         <div className={styles.tabContent}>
           {isOwnerLoading ? (
             <Loader text="Loading booking customer..." />

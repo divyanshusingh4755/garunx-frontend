@@ -1,3 +1,6 @@
+import MenuManagement from "./MenuManagement";
+import PolicyMappings from "./PolicyMappings";
+import { usePermission } from "../../../hooks/usePermission";
 import detailUI from "../../../styles/adminDetail.module.css";
 import { collectListing, searchSortListing } from "../../listingCollection";
 import useListingSelection from "../../../components/UI/Table/useListingSelection";
@@ -43,8 +46,11 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManagePermissions = () => {
+  const { canAccess, isSuperAdmin } = usePermission();
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
+  const [showMenus, setShowMenus] = useState(false);
+  const [showMappings, setShowMappings] = useState(false);
   const [selectedPermission, setSelectedPermission] = useState(null);
 
   // UI States
@@ -181,6 +187,7 @@ const ManagePermissions = () => {
   };
 
   const handleInlineUpdate = (key) => {
+    if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
     if (!editValue.trim()) return toast.error("Value cannot be empty");
 
     const payload = {
@@ -253,12 +260,12 @@ const ManagePermissions = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn}
+            className={commonStyles.deleteBtn} hidden={!(canAccess("rbac.manage") && isSuperAdmin)} disabled={!(canAccess("rbac.manage") && isSuperAdmin)}
             title={row.isActive !== false ? "Deactivate" : "Activate"}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              statusMutation.mutate({ id: row._id?.$oid || row._id, currentStatus: row.isActive !== false });
+              if (canAccess("rbac.manage") && isSuperAdmin) statusMutation.mutate({ id: row._id?.$oid || row._id, currentStatus: row.isActive !== false });
             }}
           >
             {row.isActive !== false ? (
@@ -273,7 +280,10 @@ const ManagePermissions = () => {
     });
 
     return cols;
-  }, [visibleKeys, statusMutation]);
+  }, [visibleKeys, statusMutation, canAccess, isSuperAdmin]);
+
+  if (showMenus && isSuperAdmin && canAccess("rbac.manage")) return <MenuManagement onBack={() => setShowMenus(false)} />;
+  if (showMappings && isSuperAdmin && canAccess("rbac.manage")) return <PolicyMappings onBack={() => setShowMappings(false)} />;
 
   if (view === "detail" && selectedPermission) {
     return (
@@ -347,6 +357,7 @@ const ManagePermissions = () => {
                         size={18}
                         className={detailUI.editIcon}
                         onClick={() => {
+                          if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
                           setEditingField(field.key);
                           setEditValue(field.value ?? "");
                         }}
@@ -367,6 +378,8 @@ const ManagePermissions = () => {
       {/* Header */}
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Permissions</h1>
+        {isSuperAdmin && canAccess("rbac.manage") && <button className={commonStyles.primaryBtn} onClick={() => setShowMappings(true)}>Permission Mapping</button>}
+        {isSuperAdmin && canAccess("rbac.manage") && <button className={commonStyles.primaryBtn} onClick={() => setShowMenus(true)}>Menu Management</button>}
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Box */}
           <div className={`${commonStyles.searchContainer} ${listing.search}`}>
@@ -487,15 +500,16 @@ const ManagePermissions = () => {
             )}
           </div>
 
-          <button
+          {(canAccess("rbac.manage") && isSuperAdmin) && (<button
             onClick={() => {
+              if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
               setSelectedPermission(null);
               setIsModalOpen(true);
             }}
             className={commonStyles.primaryBtn}
           >
             <Plus size={18} /> Add Permission
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -550,7 +564,7 @@ const ManagePermissions = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && (selectedPermission ? (canAccess("rbac.manage") && isSuperAdmin) : (canAccess("rbac.manage") && isSuperAdmin))}
         onClose={() => setIsModalOpen(false)}
         title="Add New Permission"
         compact

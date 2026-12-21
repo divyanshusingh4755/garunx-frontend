@@ -1,3 +1,4 @@
+import { usePermission } from "../../../../hooks/usePermission";
 import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Search, Loader2, X, Plus, Pencil, Check, Trash2 } from "lucide-react";
@@ -47,13 +48,14 @@ const resolveTierId = (t, allTiersList) => {
       (at.tierName || "").toLowerCase() === normalizedId ||
       (at.tierReference || "").toLowerCase() === normalizedId ||
       (at.tierReference || "").toLowerCase() ===
-        normalizedId.replace(/\s+/g, "_"),
+      normalizedId.replace(/\s+/g, "_"),
   );
 
   return findId(found) || id;
 };
 
 const RelatedPackagePricing = ({ pkg }) => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const pkgId = findId(pkg);
 
@@ -156,7 +158,7 @@ const RelatedPackagePricing = ({ pkg }) => {
       });
     });
     return combos;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(tiersToResolve), JSON.stringify(locsToResolve)]);
 
   // Store resolved pricing map: `${tId}_${lId}` => services array
@@ -183,14 +185,14 @@ const RelatedPackagePricing = ({ pkg }) => {
   // Extract mapped services dynamically from package full details mappings object
   const allMappedServices = useMemo(() => {
     if (!fullPackageData) return [];
-    
+
     const sourceObj = fullPackageData.services || fullPackageData.mappings;
     if (!sourceObj) return [];
-    
+
     return Object.entries(sourceObj).flatMap(([tId, mapObj]) => {
       const tierObj = pkg.tiers?.find(t => resolveTierId(t, allTiersList) === tId);
       const tierName = tierObj?.name || tierObj?.tierName || "Tier";
-      
+
       const services = Array.isArray(mapObj?.services) ? mapObj.services : [];
       return services.filter(s => s.isRelated).map(s => ({
         ...s,
@@ -203,7 +205,7 @@ const RelatedPackagePricing = ({ pkg }) => {
   // Helper: extract existing location price for a service mapping from fullPackageData
   const getPricingFromDoc = useCallback((serviceId, tierId, locId) => {
     if (!fullPackageData) return null;
-    
+
     // 1. Check in the new "services" structure
     if (fullPackageData.services) {
       const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
@@ -229,7 +231,7 @@ const RelatedPackagePricing = ({ pkg }) => {
     if (!tierDoc) {
       return null;
     }
-    
+
     if (tierDoc.pricing && Array.isArray(tierDoc.pricing)) {
       const locPricing = tierDoc.pricing.find(lp => findId(lp.locationId) === findId(locId));
       if (locPricing && locPricing.services && Array.isArray(locPricing.services)) {
@@ -237,14 +239,14 @@ const RelatedPackagePricing = ({ pkg }) => {
         if (sPricing) return sPricing;
       }
     }
-    
+
     if (findId(tierDoc.locationId) === findId(locId) && findId(tierDoc.serviceId) === findId(serviceId)) {
       return {
         fixedPrice: tierDoc.fixedPrice,
         discountPercent: tierDoc.discountPercent
       };
     }
-    
+
     return null;
   }, [fullPackageData]);
 
@@ -285,7 +287,7 @@ const RelatedPackagePricing = ({ pkg }) => {
 
   // --- 🧬 MUTATIONS ---
   const pricingMutation = useMutation({
-    mutationFn: bulkSavePackagePricing,
+    mutationFn: (payload) => { if (!canAccess("package_tier_pricing.update")) throw new Error("Access denied"); return bulkSavePackagePricing(payload); },
     onSuccess: () => {
       queryClient.invalidateQueries(["packageFullDetails", pkgId]);
       setIsPricingModalOpen(false);
@@ -303,6 +305,7 @@ const RelatedPackagePricing = ({ pkg }) => {
 
   // --- ⚙️ EVENT HANDLERS ---
   const handleOpenModal = () => {
+    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
     setActiveTierId(selectedPricingTierId || "");
     setActiveLocIds(selectedPricingLocIds.length > 0 ? [...selectedPricingLocIds] : []);
     setIsPricingModalOpen(true);
@@ -311,7 +314,7 @@ const RelatedPackagePricing = ({ pkg }) => {
   const buildPayloadForTier = (tId) => {
     const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(tId));
     let existingTierDoc = null;
-    
+
     // Resolve existing tier pricing doc from fullPackageData pricing structures robustly
     if (fullPackageData) {
       if (Array.isArray(fullPackageData.pricing)) {
@@ -339,14 +342,14 @@ const RelatedPackagePricing = ({ pkg }) => {
             s.pricing.forEach(p => {
               const lId = findId(p.locationId);
               if (!locMap[lId]) locMap[lId] = {};
-              
+
               const item = { serviceId: sId };
               if (p._id) item._id = findId(p._id);
               if (p.fixedPrice !== undefined && p.fixedPrice !== null) item.fixedPrice = p.fixedPrice;
               if (p.discountPercent !== undefined && p.discountPercent !== null) item.discountPercent = p.discountPercent;
               item.taxProfileId = findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
               item.taxPriceMode = p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE";
-              
+
               locMap[lId][sId] = item;
             });
           }
@@ -373,27 +376,27 @@ const RelatedPackagePricing = ({ pkg }) => {
 
     // 2. Override with modal inputs for activeLocIds
     const newServicesArray = [];
-    
+
     activeLocIds.forEach(locId => {
       if (!locMap[locId]) locMap[locId] = {};
-      
+
       tierServices.forEach((s) => {
         const sId = findId(s.serviceId) || findId(s);
         const compositeKey = `${findId(tId)}_${sId}`;
         const val = Number(prices[compositeKey]);
         const type = priceTypes[compositeKey] || "FIXED";
-        
+
         if (prices[compositeKey] !== "" && prices[compositeKey] !== undefined && !isNaN(val)) {
           const existingItem = locMap[locId][sId] || {};
           const item = { serviceId: sId };
           if (existingItem._id) item._id = existingItem._id;
-          
+
           if (type === "FIXED") item.fixedPrice = val;
           else item.discountPercent = val;
 
           item.taxProfileId = bulkTaxProfiles[compositeKey] || existingItem.taxProfileId || defaultTaxProfileId;
           item.taxPriceMode = bulkTaxModes[compositeKey] || existingItem.taxPriceMode || "EXCLUSIVE";
-          
+
           locMap[locId][sId] = item;
           newServicesArray.push(item);
         } else {
@@ -423,10 +426,11 @@ const RelatedPackagePricing = ({ pkg }) => {
   };
 
   const handleSavePricing = async () => {
+    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
     if (activeLocIds.length === 0) return toast.error("Please select at least one Location.");
 
-    const targetTiers = activeTierId 
-      ? [activeTierId] 
+    const targetTiers = activeTierId
+      ? [activeTierId]
       : [...new Set(allMappedServices.map(s => findId(s.tierId)))];
 
     const payloads = [];
@@ -441,7 +445,7 @@ const RelatedPackagePricing = ({ pkg }) => {
 
       // Check if there are any actual services with prices
       const hasPrices = payload.pricing.some(locPricing => locPricing.services.length > 0);
-      
+
       if (hasPrices) {
         payloads.push(payload);
       }
@@ -453,7 +457,7 @@ const RelatedPackagePricing = ({ pkg }) => {
 
     setIsSavingBulkPrices(true);
     const tid = toast.loading("Updating package pricing...");
-    
+
     try {
       // Call API sequentially to avoid VersionError / concurrent modification on the same parent package
       for (const p of payloads) {
@@ -461,7 +465,7 @@ const RelatedPackagePricing = ({ pkg }) => {
         await bulkSavePackagePricing(p, false, false);
       }
       toast.success("Package pricing updated successfully!", { id: tid });
-      
+
       queryClient.invalidateQueries(["packageFullDetails", pkgId]);
       setIsPricingModalOpen(false);
       setPrices({});
@@ -480,7 +484,7 @@ const RelatedPackagePricing = ({ pkg }) => {
   // --- 📊 PRICING DATA COMPILER FOR DISPLAY ---
   const displayPricingData = useMemo(() => {
     const rows = [];
-    
+
     // Determine which tiers to show
     let tierServices = [];
     if (selectedPricingTierId) {
@@ -540,6 +544,7 @@ const RelatedPackagePricing = ({ pkg }) => {
   }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, getPricingFromDoc, pkg.locations, resolvedPricingMap]);
 
   const handleOpenSingleEdit = (tId, sId, locId, existingPricing) => {
+    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
     setSingleTierId(tId);
     setSingleServiceId(sId);
     setSingleLocId(locId);
@@ -567,9 +572,10 @@ const RelatedPackagePricing = ({ pkg }) => {
   };
 
   const handleSaveSinglePricing = () => {
+    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
     if (!singlePrice || isNaN(Number(singlePrice))) return toast.error("Enter a valid price.");
     if (singlePriceType === "DISCOUNT" && Number(singlePrice) > 100) return toast.error("Discount cannot exceed 100%.");
-    
+
     // Build payload to update only the specific service in the specific location for the selected tier
     const payload = buildPayloadForCell(singleTierId, singleLocId, singleServiceId, {
       [singlePriceType === "FIXED" ? "fixedPrice" : "discountPercent"]: Number(singlePrice),
@@ -583,7 +589,7 @@ const RelatedPackagePricing = ({ pkg }) => {
   // Helper to construct the payload when editing/deleting a single cell
   const buildPayloadForCell = (tierId, locIdToChange, serviceIdToChange, newValue) => {
     let existingTierDoc = null;
-    
+
     // Resolve existing tier pricing doc from fullPackageData pricing structures robustly
     if (fullPackageData) {
       if (Array.isArray(fullPackageData.pricing)) {
@@ -643,7 +649,7 @@ const RelatedPackagePricing = ({ pkg }) => {
           const existingItem = serviceIndex > -1 ? servicesForLoc[serviceIndex] : {};
           const newItem = { serviceId: serviceIdToChange, ...newValue };
           if (existingItem._id) newItem._id = existingItem._id;
-          
+
           if (serviceIndex > -1) {
             servicesForLoc[serviceIndex] = newItem;
           } else {
@@ -667,7 +673,7 @@ const RelatedPackagePricing = ({ pkg }) => {
     if (existingTierDoc && existingTierDoc._id) {
       payload._id = findId(existingTierDoc._id);
     }
-    
+
     return payload;
   };
 
@@ -675,7 +681,7 @@ const RelatedPackagePricing = ({ pkg }) => {
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Related Service Pricing</h3>
-        <button className={styles.addNewBtn} onClick={handleOpenModal}>
+        <button disabled={!canAccess("package_tier_pricing.update")} className={styles.addNewBtn} onClick={handleOpenModal}>
           <PlusCircle size={16} /> Add / Update Pricing
         </button>
       </div>
@@ -863,7 +869,7 @@ const RelatedPackagePricing = ({ pkg }) => {
 
       {/* Single Pricing Edit Modal */}
       <Modal
-        isOpen={isSingleModalOpen}
+        isOpen={canAccess("package_tier_pricing.update") && isSingleModalOpen}
         onClose={() => setIsSingleModalOpen(false)}
         title="Edit Pricing"
         size="md"
@@ -1024,8 +1030,8 @@ const RelatedPackagePricing = ({ pkg }) => {
                 <div style={{ display: 'flex', gap: '12px' }}>
                   {row.rawPricing && (
                     <>
-                      <button 
-                        onClick={() => handleOpenSingleEdit(row.tierId, row.serviceId, row.locationId, row.rawPricing)} 
+                      <button disabled={!canAccess("package_tier_pricing.update")}
+                        onClick={() => handleOpenSingleEdit(row.tierId, row.serviceId, row.locationId, row.rawPricing)}
                         style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#3182ce', padding: '4px' }}
                         title="Edit Price"
                       >
@@ -1047,10 +1053,10 @@ const RelatedPackagePricing = ({ pkg }) => {
       )}
 
       {/* Pricing Input Modal Popup */}
-      {isPricingModalOpen && (
+      {canAccess("package_tier_pricing.update") && isPricingModalOpen && (
         <Modal isOpen={true} onClose={() => setIsPricingModalOpen(false)} title="Add / Update Services Pricing">
           <div className={styles.modalContent} style={{ padding: "24px", minWidth: "520px", maxHeight: "80vh", overflowY: "auto" }}>
-            
+
             {/* Modal Tier Selection */}
             <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "6px", fontSize: "12px", color: "#718096" }}>
               SELECT TIER
@@ -1224,10 +1230,10 @@ const RelatedPackagePricing = ({ pkg }) => {
                       const actualTierId = findId(s.tierId);
                       const compositeKey = `${actualTierId}_${sId}`;
                       const activeType = priceTypes[compositeKey] || "FIXED";
-                      
+
                       // Determine Tier Name for badge
                       const tierName = !activeTierId ? (allTiersList.find(t => findId(t) === actualTierId)?.name || "Tier") : null;
-                      
+
                       return (
                         <div
                           key={sId}
@@ -1249,7 +1255,7 @@ const RelatedPackagePricing = ({ pkg }) => {
                                 </span>
                               )}
                             </div>
-                            
+
                             <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
                               <select
                                 className={styles.priceInput}

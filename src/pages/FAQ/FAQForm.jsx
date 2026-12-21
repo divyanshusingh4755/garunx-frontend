@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Tag, HelpCircle, FileText, Hash } from "lucide-react";
@@ -6,6 +7,7 @@ import styles from "../Coupon/coupon.module.css";
 import { toast } from "react-hot-toast";
 
 const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
@@ -43,24 +45,25 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!(canAccess(editData?._id ? "faq.update" : "faq.create"))) return;
     if (!formData.question.trim()) return toast.error("Question is required");
     if (!formData.answer.trim()) return toast.error("Answer is required");
     if (!formData.displayOrder) return toast.error("Display order is required");
-    
+
     const orderNum = Number(formData.displayOrder);
     if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
-    
+
     const currentFaqType = formData.faqType || "User";
     const isDuplicate = existingData?.some(
       (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && item._id !== editData?._id
     );
     if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another ${currentFaqType} FAQ.`);
-    
+
     const payload = {
       ...formData,
       displayOrder: orderNum,
     };
-    
+
     mutation.mutate(payload);
   };
 

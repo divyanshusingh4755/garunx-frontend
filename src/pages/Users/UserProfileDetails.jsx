@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle, XCircle, Landmark, FileCheck } from "lucide-react";
@@ -18,6 +19,8 @@ function Document({ url, label }) {
   return <div className={agentStyles.docCard}><p>{label}</p>{href ? <><a href={href} target="_blank" rel="noopener noreferrer" className={agentStyles.imageBox} style={{ display: "block" }}><img src={href} alt={label} /></a><a href={href} target="_blank" rel="noopener noreferrer">View document</a></> : <p>Not uploaded</p>}</div>;
 }
 export default function UserProfileDetails({ id, user, extraRows = [] }) {
+  const { canAccess } = usePermission();
+  const canVerify = canAccess("user.verify_documents");
   const client = useQueryClient();
   const [rejectType, setRejectType] = useState(null);
   const [reason, setReason] = useState("");
@@ -27,6 +30,7 @@ export default function UserProfileDetails({ id, user, extraRows = [] }) {
   const identity = user.documentVerification || {};
   const mutation = useMutation({
     mutationFn: async (payload) => {
+      if (!canVerify) throw new Error("Access denied");
       const result = await (payload.type === "bank" ? verifyBankDocument(payload) : verifyUserDocuments(payload));
       if (result?.success !== true) throw new Error(result?.message || "Verification failed");
       return result;
@@ -40,7 +44,7 @@ export default function UserProfileDetails({ id, user, extraRows = [] }) {
     onError: err => setError(err.response?.data?.message || err.message || "Verification failed"),
   });
   const submit = (type, status) => {
-    if (mutation.isPending) return;
+    if (!canVerify || mutation.isPending) return;
     const rules = verificationRules(user, type, updated[type]?.status);
     if (status === "APPROVED" ? !rules.approve : !rules.reject) return;
     const trimmed = reason.trim();
@@ -50,6 +54,7 @@ export default function UserProfileDetails({ id, user, extraRows = [] }) {
     mutation.mutate({ userId: id, type, status, ...(status === "REJECTED" ? { rejectionReason: trimmed } : {}) });
   };
   const actions = (type) => {
+    if (!canVerify) return null;
     const rules = verificationRules(user, type, updated[type]?.status);
     const label = type === "bank" ? "Bank" : "KYC";
     return <><div className={agentStyles.adminActionBtns}><button type="button" className={agentStyles.approveBtn} disabled={!rules.approve || mutation.isPending} onClick={() => submit(type, "APPROVED")}><CheckCircle size={14} /> Approve {label}</button><button type="button" className={agentStyles.rejectBtn} disabled={!rules.reject || mutation.isPending} onClick={() => { setRejectType(type); setReason(""); setError(""); }}><XCircle size={14} /> Reject {label}</button></div>{rules.message && <p className={styles.verificationHint}>{rules.message}</p>}</>;
@@ -77,6 +82,6 @@ export default function UserProfileDetails({ id, user, extraRows = [] }) {
       </div>
     </section>
     {error && !rejectType && <p role="alert" className={styles.verificationError}>{error}</p>}
-    {rejectType && <div className={styles.verificationOverlay}><form className={styles.verificationDialog} role="dialog" aria-modal="true" aria-label="Reject verification" onSubmit={e => { e.preventDefault(); submit(rejectType, "REJECTED"); }}><h3>Reject {rejectType === "bank" ? "Bank Details" : "KYC"}</h3><label htmlFor="user-rejection-reason">Reason for rejection</label><textarea id="user-rejection-reason" autoFocus required minLength={3} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} disabled={mutation.isPending} />{error && <p role="alert" className={styles.verificationError}>{error}</p>}<div className={agentStyles.adminActionBtns}><button type="button" className={agentStyles.approveBtn} disabled={mutation.isPending} onClick={() => { setRejectType(null); setError(""); }}>Cancel</button><button type="submit" className={agentStyles.rejectBtn} disabled={mutation.isPending || reason.trim().length < 3}>{mutation.isPending ? "Submitting..." : "Confirm Rejection"}</button></div></form></div>}
+    {canVerify && rejectType && <div className={styles.verificationOverlay}><form className={styles.verificationDialog} role="dialog" aria-modal="true" aria-label="Reject verification" onSubmit={e => { e.preventDefault(); submit(rejectType, "REJECTED"); }}><h3>Reject {rejectType === "bank" ? "Bank Details" : "KYC"}</h3><label htmlFor="user-rejection-reason">Reason for rejection</label><textarea id="user-rejection-reason" autoFocus required minLength={3} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} disabled={mutation.isPending} />{error && <p role="alert" className={styles.verificationError}>{error}</p>}<div className={agentStyles.adminActionBtns}><button type="button" className={agentStyles.approveBtn} disabled={mutation.isPending} onClick={() => { setRejectType(null); setError(""); }}>Cancel</button><button type="submit" className={agentStyles.rejectBtn} disabled={mutation.isPending || reason.trim().length < 3}>{mutation.isPending ? "Submitting..." : "Confirm Rejection"}</button></div></form></div>}
   </>;
 }

@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import detailUI from "../../../styles/adminDetail.module.css";
 import { collectListing, searchSortListing } from "../../listingCollection";
 import useListingSelection from "../../../components/UI/Table/useListingSelection";
@@ -37,6 +38,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManageRoles = () => {
+  const { canAccess, isSuperAdmin } = usePermission();
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
   const [selectedRoleState, setSelectedRole] = useState(null);
@@ -149,6 +151,7 @@ const ManageRoles = () => {
   };
 
   const handleInlineUpdate = (key) => {
+    if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
     if (!editValue.trim()) return toast.error("Value cannot be empty");
 
     const payload = {
@@ -300,6 +303,7 @@ const ManageRoles = () => {
                         size={18}
                         className={detailUI.editIcon}
                         onClick={() => {
+                          if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
                           setEditingField(field.key);
                           setEditValue(field.value ?? "");
                         }}
@@ -339,7 +343,7 @@ const ManageRoles = () => {
         </div>
 
         <Modal
-          isOpen={isModalOpen}
+          isOpen={isModalOpen && (selectedRole ? (canAccess("rbac.manage") && isSuperAdmin) : (canAccess("rbac.manage") && isSuperAdmin))}
           onClose={() => setIsModalOpen(false)}
           title={selectedRole ? "Edit Role" : "Add New Role"}
           width="600px"
@@ -421,15 +425,16 @@ const ManageRoles = () => {
             )}
           </div>
 
-          <button
+          {(canAccess("rbac.manage") && isSuperAdmin) && (<button
             onClick={() => {
+              if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
               setSelectedRole(null);
               setIsModalOpen(true);
             }}
             className={commonStyles.primaryBtn}
           >
             <Plus size={18} /> Add Role
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -471,7 +476,7 @@ const ManageRoles = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && (selectedRole ? (canAccess("rbac.manage") && isSuperAdmin) : (canAccess("rbac.manage") && isSuperAdmin))}
         onClose={() => setIsModalOpen(false)}
         title={selectedRole ? "Edit Role" : "Add New Role"}
         compact={!selectedRole}

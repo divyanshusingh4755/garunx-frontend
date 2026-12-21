@@ -1,3 +1,4 @@
+import PermissionGuard from "../../../components/RBAC/PermissionGuard";
 import detailStyles from "../cityStateDetail.module.css";
 import listing from "../../../styles/listing.module.css";
 import axiosInstance from "../../../api/axiosInstance";
@@ -295,7 +296,7 @@ const AddState = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="state.status"><button
             className={commonStyles.deleteBtn}
             title={row.status !== false && row.isActive !== false ? "Deactivate" : "Activate"}
             onClick={() => {
@@ -313,7 +314,7 @@ const AddState = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -381,12 +382,12 @@ const AddState = () => {
                           autoFocus
                         />
                       )}
-                      <Check
+                      <PermissionGuard capability="state.update"><Check
                         size={18}
                         className={detailStyles.saveIcon}
                         onClick={() => handleInlineUpdate(field.key)}
 
-                      />
+                      /></PermissionGuard>
                       <X
                         size={18}
                         className={detailStyles.cancelIcon}
@@ -407,14 +408,14 @@ const AddState = () => {
                           {field.value || "N/A"}
                         </span>
                       )}
-                      <Pencil
+                      <PermissionGuard capability="state.update"><Pencil
                         size={18}
                         className={detailStyles.editIcon}
                         onClick={() => {
                           setEditingField(field.key);
                           setEditValue(field.value || "");
                         }}
-                      />
+                      /></PermissionGuard>
                     </>
                   )}
                 </div>
@@ -542,9 +543,9 @@ const AddState = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capability="state.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -587,12 +588,12 @@ const AddState = () => {
             )}
           </div>
 
-          <button
+          <PermissionGuard capability="state.create"><button
             className={commonStyles.primaryBtn}
             onClick={() => setIsModalOpen(true)}
           >
             <Plus size={16} /> Add State
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -638,7 +639,7 @@ const AddState = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability="state.create"><Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Add New State"
@@ -648,7 +649,7 @@ const AddState = () => {
           onClose={() => setIsModalOpen(false)}
           onSuccess={() => queryClient.invalidateQueries({ queryKey: ["states"] })}
         />
-      </Modal>
+      </Modal></PermissionGuard>
     </div>
   );
 };

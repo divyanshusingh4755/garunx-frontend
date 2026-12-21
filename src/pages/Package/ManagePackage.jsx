@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -205,7 +206,7 @@ const ManagePackage = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="package.status"><button
             className={commonStyles.deleteBtn} disabled={statusMutation.isPending}
             onClick={() => {
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this package?`)) {
@@ -219,7 +220,7 @@ const ManagePackage = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       )
     });
@@ -333,9 +334,9 @@ const ManagePackage = () => {
           </div>
 
           {/* Add New Button */}
-          <button className={commonStyles.primaryBtn} onClick={() => navigate("/packages/add")}>
+          <PermissionGuard capability="package.create"><button className={commonStyles.primaryBtn} onClick={() => navigate("/packages/add")}>
             <Plus size={16} /> Add Package
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 

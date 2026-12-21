@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import React, { useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +21,10 @@ import bookingStyles from "../Location/locationList.module.css";
 import usersStyles from "../Users/users.module.css";
 
 const AgentDetail = () => {
+  const { canAccess } = usePermission();
+  const canReadBookings = canAccess("booking.read");
+  const canManageApproval = canAccess("coordinator.approve");
+  const canManageStatus = canAccess("user.status");
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,7 +51,7 @@ const AgentDetail = () => {
       sortBy: bookingSort.key,
       sortOrder: bookingSort.direction
     }),
-    enabled: !!id && activeTab === "Bookings",
+    enabled: !!id && canReadBookings && activeTab === "Bookings",
   });
 
   const {
@@ -154,12 +159,13 @@ const AgentDetail = () => {
   ];
 
   const statusMutation = useMutation({
-    mutationFn: () => deactivateUser(id, userData.isActive),
+    mutationFn: () => { if (!canManageStatus) throw new Error("Access denied"); return deactivateUser(id, userData.isActive); },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["user", id] }),
     onError: e => setActionError(e.message),
   });
   const approvalMutation = useMutation({
     mutationFn: async payload => {
+      if (!canManageApproval) throw new Error("Access denied");
       const result = await verifyCoordinator(id, payload);
       if (result?.success !== true) throw new Error(result?.message || "Approval failed");
       return result;
@@ -175,23 +181,23 @@ const AgentDetail = () => {
   const profile = userData.coordinatorProfile || {};
   const busy = approvalMutation.isPending || statusMutation.isPending;
   const eligible = userData.role === "COORDINATOR" && !!userData.coordinatorProfile && userData.isActive === true;
-  const canApprove = eligible && userData.isOtpVerified && userData.isComplete && userData.isDocumentVerified && profile.approvalStatus !== "APPROVED";
-  const canReject = eligible && profile.approvalStatus !== "APPROVED" && profile.approvalStatus !== "REJECTED";
+  const canApprove = canManageApproval && eligible && userData.isOtpVerified && userData.isComplete && userData.isDocumentVerified && profile.approvalStatus !== "APPROVED";
+  const canReject = canManageApproval && eligible && profile.approvalStatus !== "APPROVED" && profile.approvalStatus !== "REJECTED";
   const serviceLocations = userData.serviceableLocations?.length ? userData.serviceableLocations : profile.serviceableLocations || [];
   const locationNames = serviceLocations.map(loc => { const v = loc.locationId || loc; return typeof v === "object" ? v.name || v.city || v.state || getLocationName(v._id || v.id) : getLocationName(v); }).join(", ");
   return (<div className={styles.container}>
     <div className={styles.header}><div style={{ display: "flex", gap: 15, alignItems: "center", marginBottom: 20 }}><button className={commonStyles.backBtn} onClick={() => navigate(-1)}>Back</button><h1 className={styles.pageTitle} style={{ margin: 0 }}>Coordinator Detail</h1></div></div>
-    <div className={styles.tabs}>{["Details", "Bookings"].map(tab => <button key={tab} className={activeTab === tab ? styles.tabActive : styles.tab} onClick={() => setActiveTab(tab)}>{tab === "Bookings" ? "All My Bookings" : tab}</button>)}</div>
+    <div className={styles.tabs}>{(canReadBookings ? ["Details", "Bookings"] : ["Details"]).map(tab => <button key={tab} className={activeTab === tab ? styles.tabActive : styles.tab} onClick={() => setActiveTab(tab)}>{tab === "Bookings" ? "All My Bookings" : tab}</button>)}</div>
     <div className={styles.mainContent}>
-      {activeTab === "Details" ? <>
+      {(activeTab === "Details" || !canReadBookings) ? <>
         <UserProfileDetails key={id} id={id} user={userData} extraRows={[["Serviceable Location", locationNames], ["Coordinator Approval", profile.approvalStatus], ["Approval Rejection Reason", profile.approvalRejectionReason], ["Availability", profile.availabilityStatus]]} />
         <section className={agentStyles.sectionCard}><div className={agentStyles.sectionHeader}><h3>Coordinator Approval & Account Status</h3></div><div className={agentStyles.sectionBody}>
           <div className={agentStyles.adminActionBtns}>
-            <button className={agentStyles.approveBtn} disabled={busy || !canApprove} onClick={() => { setActionError(""); if (window.confirm("Approve coordinator?")) approvalMutation.mutate({ status: "APPROVED" }); }}><CheckCircle size={14} /> Approve Coordinator</button>
-            <button className={agentStyles.rejectBtn} disabled={busy || !canReject} onClick={() => { setActionError(""); setRejectionReason(""); setShowRejectModal(true); }}><XCircle size={14} /> Reject Coordinator</button>
-            <button className={userData.isActive ? agentStyles.rejectBtn : agentStyles.approveBtn} disabled={busy || typeof userData.isActive !== "boolean"} onClick={() => { setActionError(""); if (window.confirm("Change account status?")) statusMutation.mutate(); }}>{userData.isActive ? "Deactivate" : "Activate"}</button>
+            {canManageApproval && <button className={agentStyles.approveBtn} disabled={busy || !canApprove} onClick={() => { setActionError(""); if (window.confirm("Approve coordinator?")) approvalMutation.mutate({ status: "APPROVED" }); }}><CheckCircle size={14} /> Approve Coordinator</button>}
+            {canManageApproval && <button className={agentStyles.rejectBtn} disabled={busy || !canReject} onClick={() => { setActionError(""); setRejectionReason(""); setShowRejectModal(true); }}><XCircle size={14} /> Reject Coordinator</button>}
+            {canManageStatus && <button className={userData.isActive ? agentStyles.rejectBtn : agentStyles.approveBtn} disabled={busy || typeof userData.isActive !== "boolean"} onClick={() => { setActionError(""); if (window.confirm("Change account status?")) statusMutation.mutate(); }}>{userData.isActive ? "Deactivate" : "Activate"}</button>}
           </div>
-          {!canApprove && profile.approvalStatus !== "APPROVED" && <p className={styles.verificationHint}>Approval requires an active, OTP-verified, completed profile and verified identity documents.</p>}
+          {canManageApproval && !canApprove && profile.approvalStatus !== "APPROVED" && <p className={styles.verificationHint}>Approval requires an active, OTP-verified, completed profile and verified identity documents.</p>}
           {actionError && !showRejectModal && <p role="alert" className={styles.verificationError}>{actionError}</p>}
         </div></section>
       </> : activeTab === "Bookings" ? (
@@ -223,7 +229,7 @@ const AgentDetail = () => {
       ) : null}
     </div>
 
-    {showRejectModal && <div className={styles.verificationOverlay}><form className={styles.verificationDialog} role="dialog" aria-modal="true" aria-label="Reject coordinator" onSubmit={e => { e.preventDefault(); if (!busy && canReject && rejectionReason.trim().length >= 3 && rejectionReason.trim().length <= 500) approvalMutation.mutate({ status: "REJECTED", rejectionReason: rejectionReason.trim() }); }}><h3>Reject Coordinator</h3><label htmlFor="coordinator-reason">Reason for rejection</label><textarea id="coordinator-reason" required minLength={3} maxLength={500} value={rejectionReason} onChange={e => setRejectionReason(e.target.value)} disabled={busy} />{actionError && <p role="alert" className={styles.verificationError}>{actionError}</p>}<div className={agentStyles.adminActionBtns}><button type="button" className={agentStyles.approveBtn} disabled={busy} onClick={() => setShowRejectModal(false)}>Cancel</button><button type="submit" className={agentStyles.rejectBtn} disabled={busy || !canReject || rejectionReason.trim().length < 3}>Confirm Rejection</button></div></form></div>}
+    {canManageApproval && showRejectModal && <div className={styles.verificationOverlay}><form className={styles.verificationDialog} role="dialog" aria-modal="true" aria-label="Reject coordinator" onSubmit={e => { e.preventDefault(); if (!busy && canReject && rejectionReason.trim().length >= 3 && rejectionReason.trim().length <= 500) approvalMutation.mutate({ status: "REJECTED", rejectionReason: rejectionReason.trim() }); }}><h3>Reject Coordinator</h3><label htmlFor="coordinator-reason">Reason for rejection</label><textarea id="coordinator-reason" required minLength={3} maxLength={500} value={rejectionReason} onChange={e => setRejectionReason(e.target.value)} disabled={busy} />{actionError && <p role="alert" className={styles.verificationError}>{actionError}</p>}<div className={agentStyles.adminActionBtns}><button type="button" className={agentStyles.approveBtn} disabled={busy} onClick={() => setShowRejectModal(false)}>Cancel</button><button type="submit" className={agentStyles.rejectBtn} disabled={busy || !canReject || rejectionReason.trim().length < 3}>Confirm Rejection</button></div></form></div>}
   </div>);
 };
 export default AgentDetail;

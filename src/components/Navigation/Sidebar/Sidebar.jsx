@@ -26,131 +26,24 @@ import {
   Shield,
 } from "lucide-react";
 import logo from "../../../assets/images/gx-logo.png";
+import { usePermission } from "../../../hooks/usePermission";
+import { filterNavigation } from "../../../config/navigationAccess";
+import { useMenus, buildMenus, defaults } from "../../../config/dynamicMenus";
 import styles from "./sidebar.module.css";
 
 const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
   const { logout } = useContext(AuthContext);
   const location = useLocation();
-  const isNotificationsRoute =
-    location.pathname === "/notifications" ||
-    location.pathname.startsWith("/notifications/");
+  const access = usePermission();
   const [openDropdown, setOpenDropdown] = useState(null);
-  const activeDropdown =
-    openDropdown === null
-      ? isNotificationsRoute
-        ? "Notifications"
-        : location.pathname === "/payments" || location.pathname.startsWith("/payments/") ? "Payments" : ""
-      : openDropdown;
 
-  const menuItems = [
-    {
-      name: "Dashboard",
-      icon: <LayoutDashboard size={20} />,
-      path: "/dashboard",
-    },
-    { name: "Users", icon: <UsersIcon size={20} />, path: "/users" },
-    {
-      name: "Coordinators",
-      icon: <UserCheck size={20} />,
-      path: "/coordinators",
-    },
-    {
-      name: "Family Tree",
-      icon: <TreeDeciduous size={20} />,
-      path: "#",
-      hasDropdown: true,
-      subItems: [
-        { name: "All Family Trees", path: "/family-tree/trees" },
-        { name: "Research Requests", path: "/family-tree/research-requests" },
-        { name: "Research Refunds", path: "/family-tree/research-refunds" },
-        { name: "Research Pricing", path: "/family-tree/research-pricing" },
-      ],
-    },
-    {
-      name: "Locations",
-      icon: <MapPin size={20} />,
-      path: "#",
-      hasDropdown: true,
-      subItems: [
-        { name: "Locations", path: "/locations" },
-        { name: "Cities", path: "/cities" },
-        { name: "States", path: "/states" },
-      ],
-    },
-    {
-      name: "Tiers",
-      icon: <ShieldCheck size={20} />,
-      path: "/tiers",
-    },
-    {
-      name: "Categories",
-      icon: <Tag size={20} />,
-      path: "/categories",
-    },
-    {
-      name: "Items",
-      icon: <Layers size={20} />,
-      path: "/items",
-    },
-    {
-      name: "Products",
-      icon: <Package size={20} />,
-      path: "/products",
-    },
-    {
-      name: "Services",
-      icon: <Layers size={20} />,
-      path: "/services",
-    },
-    {
-      name: "Packages",
-      icon: <Package size={20} />,
-      path: "/packages",
-    },
-    { name: "Bookings", icon: <BookOpen size={20} />, path: "/bookings" },
-
-    {
-      name: "Banner Management",
-      icon: <Image size={20} />,
-      path: "/banner",
-    },
-    {
-      name: "Policies Management",
-      icon: <ShieldCheck size={20} />,
-      path: "/policy",
-    },
-    {
-      name: "RBAC Settings",
-      icon: <Shield size={20} />,
-      path: "#",
-      hasDropdown: true,
-      subItems: [
-        { name: "Roles", path: "/rbac/roles" },
-        { name: "Permissions", path: "/rbac/permissions" },
-        { name: "Admin Users", path: "/rbac/users" },
-        { name: "Admin Applications", path: "/rbac/applications" },
-      ],
-    },
-    { name: "Coupons & Offers", icon: <Tag size={20} />, path: "/coupons" },
-    { name: "Tax Management", icon: <Settings size={20} />, path: "/tax-management" },
-    { name: "Reviews", icon: <Star size={20} />, path: "/manage-reviews" },
-    { name: "Queries", icon: <HelpCircle size={20} />, path: "/queries" },
-    // {
-    //   name: "Theme Setting",
-    //   icon: <Palette size={20} />,
-    //   path: "/theme-setting",
-    // },
-    // Remaining items not in the requested list
-    { name: "Payments", icon: <CreditCard size={20} />, path: "#", hasDropdown: true, subItems: [{ name: "Overview", path: "/payments/overview" }, { name: "Booking Payments", path: "/payments/bookings" }, { name: "Wallets", path: "/payments/wallets" }, { name: "Wallet Transactions", path: "/payments/transactions" }, { name: "Withdrawal Requests", path: "/payments/withdrawals" }, { name: "Refunds", path: "/payments/refunds" }] },
-    { name: "FAQs", icon: <HelpCircle size={20} />, path: "/faq" },
-    { name: "Query Reason", icon: <HelpCircle size={20} />, path: "/query-reason" },
-    {
-      name: "Notifications", icon: <Bell size={20} />, path: "#", hasDropdown: true, subItems: [
-        { name: "All Notifications", path: "/notifications" },
-        { name: "Notification Templates", path: "/notifications/templates" },
-      ]
-    },
-  ];
+  const menus = useMenus(access);
+  const iconMap = { Bell: <Bell size={20} />, BookOpen: <BookOpen size={20} />, CreditCard: <CreditCard size={20} />, HelpCircle: <HelpCircle size={20} />, Image: <Image size={20} />, Layers: <Layers size={20} />, LayoutDashboard: <LayoutDashboard size={20} />, MapPin: <MapPin size={20} />, Package: <Package size={20} />, Settings: <Settings size={20} />, Shield: <Shield size={20} />, ShieldCheck: <ShieldCheck size={20} />, Star: <Star size={20} />, Tag: <Tag size={20} />, TreeDeciduous: <TreeDeciduous size={20} />, UserCheck: <UserCheck size={20} />, UsersIcon: <UsersIcon size={20} /> };
+  const menuItems = buildMenus(menus.isSuccess ? menus.data : defaults, access, iconMap);
+  const visibleItems = filterNavigation(menuItems, access);
+  const matchesPath = path => location.pathname === path || location.pathname.startsWith(`${path}/`);
+  const routeGroup = visibleItems.find(item => item.hasDropdown && item.subItems.some(sub => matchesPath(sub.path)))?.id || "";
+  const activeDropdown = openDropdown === null ? routeGroup : openDropdown;
 
   return (
     <>
@@ -172,19 +65,22 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
         </div>
 
         <nav className={styles.nav}>
-          {menuItems.map((item, index) => (
-            <div key={index} className={styles.menuGroup}>
+          {!access.isReady && <div className={styles.accessStatus} role="status">
+            {access.error ? <>Unable to load access. <button type="button" onClick={() => access.refreshAccess()}>Retry</button></> : "Loading access…"}
+          </div>}
+          {visibleItems.map((item) => (
+            <div key={item.id} className={styles.menuGroup}>
               <div className={styles.navItemContainer}>
                 <NavLink
                   to={item.path}
                   className={({ isActive }) => {
-                    const isDropdownActive = item.hasDropdown && item.subItems.some(sub => location.pathname.startsWith(sub.path));
+                    const isDropdownActive = item.hasDropdown && item.subItems.some(sub => matchesPath(sub.path));
                     return `${styles.navItem} ${(isActive && !item.hasDropdown) || isDropdownActive ? styles.active : ""}`;
                   }}
                   onClick={(e) => {
                     if (item.hasDropdown) {
                       e.preventDefault();
-                      setOpenDropdown(activeDropdown === item.name ? "" : item.name);
+                      setOpenDropdown(activeDropdown === item.id ? "" : item.id);
                     }
                   }}
                 >
@@ -197,20 +93,20 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
                 {item.hasDropdown && !isCollapsed && (
                   <ChevronDown
                     size={16}
-                    className={`${styles.chevron} ${activeDropdown === item.name ? styles.rotate : ""}`}
+                    className={`${styles.chevron} ${activeDropdown === item.id ? styles.rotate : ""}`}
                     onClick={(e) => {
                       e.preventDefault();
-                      setOpenDropdown(activeDropdown === item.name ? "" : item.name);
+                      setOpenDropdown(activeDropdown === item.id ? "" : item.id);
                     }}
                   />
                 )}
               </div>
 
-              {item.hasDropdown && activeDropdown === item.name && !isCollapsed && (
+              {item.hasDropdown && activeDropdown === item.id && !isCollapsed && (
                 <div className={styles.subMenu}>
-                  {item.subItems.map((sub, i) => (
+                  {item.subItems.map((sub) => (
                     <NavLink
-                      key={i}
+                      key={sub.path}
                       to={sub.path}
                       end={sub.path === "/notifications"}
                       className={({ isActive }) =>

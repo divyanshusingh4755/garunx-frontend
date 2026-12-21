@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { createPolicy, updatePolicy } from "../../services/policyServices";
@@ -6,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import RichTextEditor from "../../components/UI/RichTextEditor";
 
 const PolicyForm = ({ editData, onClose, onSuccess }) => {
+  const { canAccess } = usePermission();
   const [formData, setFormData] = useState(() => ({
     type: editData?.type || "TERMS",
     userType: editData?.userType || "User",
@@ -31,6 +33,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!(canAccess(editData?._id ? "policy.update" : "policy.create"))) return;
     if (editData) {
       updateMutation.mutate({ title: formData.title, content: formData.content });
     } else {

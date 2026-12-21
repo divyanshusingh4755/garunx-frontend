@@ -1,3 +1,4 @@
+import PermissionGuard from "../../../../components/RBAC/PermissionGuard";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { updatePackage } from "../../../../services/packageServices";
@@ -298,7 +299,7 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
             )
             }
             <div className={styles.editActions}>
-              <button className={styles.saveBtn} onClick={onSave}><Check size={16} /></button>
+              <PermissionGuard capability="package.update"><button className={styles.saveBtn} onClick={onSave}><Check size={16} /></button></PermissionGuard>
               <button className={styles.cancelBtn} onClick={onCancel}><X size={16} /></button>
             </div>
           </div>
@@ -310,9 +311,9 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
               <span className={styles.fieldDisplayValue}>{value || "Not Set"}</span>
             )}
             {canEdit && (
-              <button className={styles.inlineEditBtn} onClick={onStart}>
+              <PermissionGuard capability="package.update"><button className={styles.inlineEditBtn} onClick={onStart}>
                 <Pencil size={14} />
-              </button>
+              </button></PermissionGuard>
             )}
           </div>
         )}

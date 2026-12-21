@@ -1,286 +1,729 @@
-import React, { useState, useMemo } from "react";
-import { MapPin, Upload, Loader2, Info, CheckCircle2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
+import listing from "../../styles/listing.module.css";
+import axiosInstance from "../../api/axiosInstance";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  uploadLocationImage,
-  createLocation,
-  fetchAllStates,
-  fetchAllCities,
+  updateLocationStatusAPI
 } from "../../services/locationServices";
-import styles from "./addLocation.module.css";
-import { toast } from "react-hot-toast";
+import usersStyles from "../Users/users.module.css";
+import {
+  Plus,
+  Search,
+  Download,
+  Filter,
+  X,
+  Settings2,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  UserCheck,
+  AlertTriangle,
+  CheckCircle,
+  Loader2,
+} from "lucide-react";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import Table from "../../components/UI/Table/Table";
+import Modal from "../../components/UI/Modal/Modal";
+import Loader from "../../components/UI/Loader/Loader";
+import AddLocation from "./Location";
+import Pagination from "../../components/UI/Pagination/Pagination";
+import styles from "./locationList.module.css";
+import commonStyles from "../../styles/manageLayout.module.css";
 
-const AddLocation = ({ onClose, isPopup }) => {
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
+const getRowId = (r) => {
+  if (!r) return null;
+  const rawId = r.id || r._id;
+  return typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+};
 
-  const [formData, setFormData] = useState({
-    name: "",
-    country: "India",
-    stateId: "",
-    cityId: "",
-    fullAddress: "",
-    pincode: "",
-    description: "",
+const MASTER_COLUMN_CONFIGS = {
+  name: {
+    header: "Name",
+    key: "name",
+    sortable: true,
+    width: "200px",
+    minWidth: "150px",
+    render: (row) => (
+      <div
+        style={{
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          maxWidth: "200px"
+        }}
+        title={row.name}
+      >
+        {row.name}
+      </div>
+    )
+  },
+  _id: { header: "ID", key: "_id", width: "100px" },
+  fullAddress: {
+    header: "Address",
+    key: "fullAddress",
+    width: "300px",
+    minWidth: "200px",
+    render: (row) => (
+      <div
+        style={{
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          maxWidth: "300px"
+        }}
+        title={row.fullAddress}
+      >
+        {row.fullAddress}
+      </div>
+    )
+  },
+  pincode: { header: "Pincode", key: "pincode", width: "100px" },
+  city: {
+    header: "City",
+    key: "city",
+    width: "200px",
+    render: (row) => (
+      <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "200px" }} title={row.city}>
+        {row.city}
+      </div>
+    )
+  },
+  state: {
+    header: "State",
+    key: "state",
+    width: "200px",
+    render: (row) => (
+      <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "200px" }} title={row.state}>
+        {row.state}
+      </div>
+    )
+  },
+  status: { header: "Status", key: "status", width: "120px" },
+};
+
+const LocationList = () => {
+  const queryClient = useQueryClient();
+
+  // UI States
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showColManager, setShowColManager] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [activeStatus, setActiveStatus] = useState("All");
+
+  // Diagnosis Modal states
+  const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
+  const [locationToDeactivate, setLocationToDeactivate] = useState(null);
+  const [diagnosisData, setDiagnosisData] = useState(null);
+  const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
+
+  // Table Config
+  const [visibleKeys, setVisibleKeys] = useState([
+    "name",
+    "fullAddress",
+    "pincode",
+    "city",
+    "state",
+    "status",
+  ]);
+  const [sortConfig, setSortConfig] = useState({
+    key: "name",
+    direction: "asc",
   });
 
-  // --- 📡 FETCH STATES ---
-  const { data: statesRes = [], isLoading: statesLoading } = useQuery({
-    queryKey: ["allStates"],
-    queryFn: () => fetchAllStates(),
+  // API Filter States
+  const [quickSearch, setQuickSearch] = useState("");
+  const [tempFilters, setTempFilters] = useState({
+    cityFilter: "",
+    pincodeFilter: "",
+  });
+  const [appliedFilters, setAppliedFilters] = useState({
+    searchTerm: "",
+    cityFilter: "",
+    pincodeFilter: "",
   });
 
-  // --- 📡 FETCH CITIES ---
-  const { data: citiesRes = [], isLoading: citiesLoading } = useQuery({
-    queryKey: ["allCities"],
-    queryFn: () => fetchAllCities(),
+  // --- Step 2: useQuery Update Karein ---
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["locations", appliedFilters, sortConfig, currentPage, activeStatus],
+    queryFn: () =>
+      axiosInstance.get("/location/admin", {
+        params: {
+          searchTerm: appliedFilters.searchTerm || undefined,
+          cityIdFilter: appliedFilters.cityFilter || undefined,
+          pincodeFilter: appliedFilters.pincodeFilter || undefined,
+          sortBy: sortConfig.key,
+          sortOrder: sortConfig.direction,
+          page: currentPage,
+          limit: 17,
+          isActive:
+            activeStatus === "Active"
+              ? true
+              : activeStatus === "Inactive"
+                ? false
+                : undefined,
+        }
+      }).then(({ data }) => ({ ...data, data: data.data.map(row => ({ ...row, cityId: row.city?.id, stateId: row.state?.id, city: row.city?.name, state: row.state?.name })) })),
   });
 
-  // Filter cities based on selected state
-  const filteredCities = useMemo(() => {
-    const list = citiesRes?.data || citiesRes || [];
+  const totalPages = data?.totalPages || 1; // API se total pages nikaalein
+  useEffect(() => { if (!isLoading && currentPage > totalPages) setCurrentPage(totalPages); }, [isLoading, currentPage, totalPages]);
+
+  const locations = useMemo(() => {
+    const list = data?.data || data || [];
     if (!Array.isArray(list)) return [];
-    // citiesRes items now have stateIdVal from normalization in fetchAllCities
-    return list.filter((c) => !formData.stateId || c.stateIdVal === formData.stateId);
-  }, [citiesRes, formData.stateId]);
-
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image file!");
-      return;
+    if (activeStatus === "Active") {
+      return list.filter((l) => l.status !== false && l.isActive !== false);
     }
-
-    setUploading(true);
-    try {
-      const res = await uploadLocationImage(file);
-      const finalUrl =
-        res?.data?.url ||
-        res?.url ||
-        (typeof res?.data === "string" ? res.data : "");
-      if (finalUrl) setImageUrl(finalUrl);
-    } catch (err) {
-      console.error("Upload failed:", err);
-    } finally {
-      setUploading(false);
+    if (activeStatus === "Inactive") {
+      return list.filter((l) => l.status === false || l.isActive === false);
     }
+    return list;
+  }, [data, activeStatus]);
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, payload }) => updateLocationStatusAPI(id, payload, false),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["locations"] });
+      setDiagnosisModalOpen(false);
+    },
+  });
+
+  const { mutate: mutateStatus } = statusMutation;
+
+  const handleToggleStatus = useCallback(async (row) => {
+    const rawId = row.id || row._id;
+    const locId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+    const isRowActive = row.status !== false && row.isActive !== false;
+
+    if (isRowActive) {
+      // Deactivating -> Needs diagnosis first
+      try {
+        setLocationToDeactivate(row);
+        setIsCheckingDiagnosis(true);
+        const res = await updateLocationStatusAPI(locId, { status: false, isActive: false, confirmed: false }, true);
+        setDiagnosisData(res.data || res);
+        setDiagnosisModalOpen(true);
+      } catch (err) {
+        console.error("Diagnosis failed", err);
+      } finally {
+        setIsCheckingDiagnosis(false);
+      }
+    } else {
+      // Activating -> direct confirmation
+      if (window.confirm("Are you sure you want to activate this location?")) {
+        mutateStatus({ id: locId, payload: { status: true, isActive: true, confirmed: true } });
+      }
+    }
+  }, [mutateStatus]);
+
+
+
+  const handleApplyFilters = () => {
+    setAppliedFilters((prev) => ({
+      ...prev,
+      cityFilter: tempFilters.cityFilter,
+      pincodeFilter: tempFilters.pincodeFilter,
+    }));
+    setCurrentPage(1);
+    setShowFilters(false);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!imageUrl) {
-      toast.error("Please upload a location image first!");
-      return;
-    }
-
-    const finalPayload = {
-      ...formData,
-      name: formData.name.trim() || "",
-      pincode: formData.pincode,
-      image: imageUrl,
-    };
-
-    setLoading(true);
-    try {
-      await createLocation(finalPayload);
-      setFormData({
-        name: "",
-        country: "India",
-        stateId: "",
-        cityId: "",
-        fullAddress: "",
-        pincode: "",
-        description: "",
-      });
-      setImageUrl("");
-      if (onClose) onClose(); // Auto-close modal and refresh data
-    } catch (err) {
-      console.error("Save failed:", err);
-    } finally {
-      setLoading(false);
-    }
+  const handleResetFilters = () => {
+    setTempFilters({ cityFilter: "", pincodeFilter: "" });
+    setAppliedFilters((prev) => ({
+      ...prev,
+      searchTerm: "",
+      cityFilter: "",
+      pincodeFilter: "",
+    }));
+    setQuickSearch("");
+    setCurrentPage(1);
+    setShowFilters(false);
   };
+
+  // Handlers
+  const updateSort = useCallback((key) => {
+    setCurrentPage(1);
+    setSortConfig((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+  }, []);
+
+  const selection = useListingSelection(locations, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isError);
+  const handleExport = () => selection.runExport("/location/export-locations", "locationIds", "Locations_Report");
+
+  // Memoized Dynamic Columns
+  const dynamicColumns = useMemo(() => {
+    // 1. Pehle Select Checkbox column (Hamesha rahega)
+    const cols = [];
+
+    // 2. Visible Keys ke basis par columns add karein
+    Object.keys(MASTER_COLUMN_CONFIGS).forEach((key) => {
+      if (!visibleKeys.includes(key)) return; // Skip if not visible
+
+      // Master config se uthao ya fallback banao
+      const config = MASTER_COLUMN_CONFIGS[key]
+        ? { ...MASTER_COLUMN_CONFIGS[key] }
+        : { header: key.toUpperCase(), key: key };
+
+      // Custom Renders check karein
+      if (key === "name") {
+        config.render = (row) => {
+          return (
+            <span
+              className={styles.locationNameLink}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // Extremely aggressive ID extraction
+                const rawId = row.id || row._id;
+                const finalId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+
+                if (finalId && finalId !== "[object Object]") {
+                  window.location.href = `/locations/${finalId}`;
+                } else {
+                  alert(`ID Error! row.id: ${row.id}, row._id: ${JSON.stringify(row._id)}`);
+                }
+              }}
+            >
+              {row.name || "N/A"}
+            </span>
+          );
+        };
+      } else if (key === "_id") {
+        config.render = (row) => (
+          <span className={commonStyles.cellText}>
+            {(row.id || row._id?.$oid || row._id || "").toString().slice(-5).toUpperCase()}
+          </span>
+        );
+      } else if (key === "createdAt") {
+        config.render = (row) => (
+          <span>
+            {row.createdAt
+              ? new Date(row.createdAt).toLocaleDateString("en-GB")
+              : "N/A"}
+          </span>
+        );
+      } else if (key === "status") {
+        config.render = (row) => {
+          const isRowActive = row.status !== false && row.isActive !== false;
+          return (
+            <span
+              className={
+                isRowActive
+                  ? usersStyles.statusActive
+                  : usersStyles.statusInactive
+              }
+            >
+              {isRowActive ? "Active" : "Inactive"}
+            </span>
+          );
+        };
+      }
+
+      cols.push(config);
+    });
+
+    // 3. Last mein Actions column (Hamesha rahega)
+    cols.push({
+      header: "Actions",
+      render: (row) => (
+        <div className={commonStyles.actionBtns}>
+          <PermissionGuard capability="location.status"><button
+            className={commonStyles.deleteBtn}
+            title={row.status !== false ? "Deactivate" : "Activate"}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleToggleStatus(row);
+            }}
+            disabled={isCheckingDiagnosis && locationToDeactivate && getRowId(locationToDeactivate) === getRowId(row)}
+          >
+            {isCheckingDiagnosis && locationToDeactivate && getRowId(locationToDeactivate) === getRowId(row) ? (
+              <Loader2 size={16} className="gx-spin" color="#ee5d50" />
+            ) : row.status !== false && row.isActive !== false ? (
+              <Trash2 size={16} />
+            ) : (
+              <UserCheck size={16} color="#1089CB" />
+            )}
+          </button></PermissionGuard>
+        </div>
+      ),
+    });
+
+    return cols;
+  }, [visibleKeys, handleToggleStatus, isCheckingDiagnosis, locationToDeactivate]);
 
   return (
-    <div className={isPopup ? styles.popup : styles.container}>
-      <div className={isPopup ? "" : styles.contentGrid}>
-        <div className={styles.formCard}>
-          <div className={styles.sectionTitle}>
-            <MapPin size={18} color="#0076BE" /> <span>General Information</span>
-          </div>
-          <form onSubmit={handleSubmit}>
-            <div className={styles.inputGrid}>
-              <div className={styles.inputGroup}>
-                <label>LOCATION NAME *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Noida HQ"
-                  required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                />
-              </div>
+    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
+      {isLoading && <Loader fullPage={true} text="Loading Locations..." />}
 
-              <div className={styles.inputGroup}>
-                <label>PINCODE *</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.pincode}
-                  placeholder="6-digit pincode"
-                  onChange={(e) =>
-                    setFormData({ ...formData, pincode: e.target.value })
-                  }
-                />
-              </div>
+      <div className={commonStyles.header}>
+        <h1 className={commonStyles.title}>Location</h1>
 
-              {/* --- STATE DROPDOWN --- */}
-              <div className={styles.inputGroup}>
-                <label>
-                  STATE *
-                  {statesLoading && (
-                    <Loader2 size={12} className="gx-spin" style={{ marginLeft: '5px' }} />
-                  )}
-                </label>
-                <select
-                  required
-                  className={styles.selectInput}
-                  value={formData.stateId}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      stateId: e.target.value,
-                      cityId: "",
-                    })
-                  }
-                >
-                  <option value="">Select State</option>
-                  {statesRes?.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.state || s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* --- CITY DROPDOWN --- */}
-              <div className={styles.inputGroup}>
-                <label>
-                  CITY *
-                  {citiesLoading && (
-                    <Loader2 size={12} className="gx-spin" style={{ marginLeft: '5px' }} />
-                  )}
-                </label>
-                <select
-                  required
-                  className={styles.selectInput}
-                  disabled={!formData.stateId}
-                  value={formData.cityId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, cityId: e.target.value })
-                  }
-                >
-                  <option value="">
-                    {formData.stateId ? "Select City" : "Choose State First"}
-                  </option>
-                  {filteredCities.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.city || c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className={styles.inputGrid}>
-              <div className={styles.inputGroup}>
-                <label>FULL ADDRESS *</label>
-                <textarea
-                  required
-                  className={styles.addressInput} style={isPopup ? undefined : { height: "120px" }}
-                  placeholder="Enter complete building/street address..."
-                  value={formData.fullAddress}
-                  onChange={(e) =>
-                    setFormData({ ...formData, fullAddress: e.target.value })
-                  }
-                ></textarea>
-              </div>
-
-              <div className={styles.inputGroup}>
-                <label>LOCATION IMAGE</label>
-                <label
-                  className={`${styles.imageDropzone} ${imageUrl ? styles.hasPreview : ""}`}
-                  style={isPopup ? undefined : { height: "120px", borderRadius: "12px", border: "1px dashed #e0e5f2" }}
-                >
-                  {uploading ? (
-                    <div className={styles.uploadStatus}>
-                      <Loader2 className="gx-spin" size={24} />
-                    </div>
-                  ) : imageUrl ? (
-                    <div className={styles.previewContainer}>
-                      <img
-                        src={imageUrl}
-                        alt="Preview"
-                        className={styles.previewImage}
-                        style={{ borderRadius: "10px" }}
-                      />
-                      <div className={styles.reuploadOverlay}>
-                        <Upload size={16} />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className={styles.placeholder} style={{ gap: "4px" }}>
-                      <Upload size={18} />
-                      <strong style={{ fontSize: "12px" }}>Select Image</strong>
-                    </div>
-                  )}
-                  <input
-                    type="file"
-                    hidden
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    disabled={uploading}
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className={styles.inputGroup}>
-              <label>DESCRIPTION</label>
-              <textarea
-                rows="2"
-                placeholder="Briefly describe this location..."
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
+        <div className={`${commonStyles.actions} ${listing.actions}`}>
+          {/* Search Bar grouped with buttons */}
+          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
+            {/* <Search size={18} color="#707eae" /> */}
+            <input
+              type="text"
+              placeholder="Quick Search..."
+              className={commonStyles.searchInput}
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
+                  setCurrentPage(1);
                 }
-              ></textarea>
-            </div>
+              }}
+            />
+          </div>
 
-            <div className={styles.formFooter}>
-              <button
-                type="submit"
-                className={styles.submitBtn}
-                disabled={loading || uploading}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="gx-spin" size={18} /> Saving...
-                  </>
-                ) : (
-                  "Create Location"
+          {/* Filter Button Component */}
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <Filter size={14} /> Filter
+              {(appliedFilters.status ||
+                appliedFilters.searchTerm) && (
+                  <span className={styles.activeFilterDot}></span>
                 )}
-              </button>
-            </div>
-          </form>
+            </button>
+
+            {showFilters && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowFilters(false)}
+                />
+                <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Advanced Filters</span>
+                    <X
+                      size={14}
+                      onClick={() => setShowFilters(false)}
+                      className={commonStyles.cursorPointer}
+                    />
+                  </div>
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label>Pincode</label>
+                      <input
+                        placeholder="Filter by pincode"
+                        value={tempFilters.pincodeFilter}
+                        onChange={(e) =>
+                          setTempFilters({
+                            ...tempFilters,
+                            pincodeFilter: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className={commonStyles.popupFooter}>
+                    <button
+                      className={commonStyles.resetBtn}
+                      onClick={handleResetFilters}
+                    >
+                      Reset
+                    </button>
+                    <button
+                      className={commonStyles.applyBtn}
+                      onClick={handleApplyFilters}
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 3. Export Button */}
+          <PermissionGuard capability="location.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+            <Download size={14} /> {selection.label}
+          </button></PermissionGuard>
+
+          {/* 4. Column Manager with Outside Click */}
+          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => setShowColManager(!showColManager)}
+            >
+              <Settings2 size={14} /> Settings
+            </button>
+
+            {showColManager && (
+              <>
+                {/* Invisible Overlay for Outside Click */}
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((prev) =>
+                              prev.includes(key)
+                                ? prev.filter((k) => k !== key)
+                                : [...prev, key],
+                            )
+                          }
+                        />
+                        {MASTER_COLUMN_CONFIGS[key].header}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 5. Add New Location Button */}
+          <PermissionGuard capability="location.create"><button
+            className={commonStyles.primaryBtn}
+            onClick={() => setIsModalOpen(true)}
+          >
+            <Plus size={16} /> Add Location
+          </button></PermissionGuard>
         </div>
       </div>
+
+      <div className={commonStyles.tabs}>
+        {["All", "Active", "Inactive"].map((s) => (
+          <button
+            key={s}
+            className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
+            onClick={() => {
+              setActiveStatus(s);
+              setCurrentPage(1);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+
+      <div className={`${commonStyles.card} ${listing.card}`}>
+        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
+          <Table
+            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
+            data={locations}
+            sortConfig={sortConfig}
+            onSort={updateSort}
+          />
+        </div>
+        {totalPages >= 1 && (
+          <div className={listing.paginationShell}><Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={data?.total ?? locations.length}
+            onPageChange={setCurrentPage}
+            itemName="locations"
+          /></div>
+        )}
+      </div>
+      {diagnosisModalOpen && locationToDeactivate && (
+        <Modal
+          isOpen={true}
+          onClose={() => setDiagnosisModalOpen(false)}
+          title="Deactivate Location Confirmation"
+        >
+          <div style={{ padding: "24px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", background: "#fef2f2", padding: "16px", borderRadius: "10px", border: "1px solid #fecaca" }}>
+              <div style={{ background: "#fee2e2", padding: "8px", borderRadius: "50%" }}>
+                <AlertTriangle size={24} color="#ef4444" />
+              </div>
+              <div>
+                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                  Warning: Action Required
+                </h3>
+                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                  Deactivating this location will affect other dependent records. Please review the impact below.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                Dependency Impact Analysis
+              </h4>
+
+              {diagnosisData ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                  {Object.entries(diagnosisData)
+                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                    .map(([key, val]) => {
+                      const lowerKey = key.toLowerCase();
+                      if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
+
+                      let hasContent = false;
+                      if (Array.isArray(val)) {
+                        hasContent = val.length > 0;
+                      } else if (typeof val === 'object' && val !== null) {
+                        const objEntries = Object.entries(val).filter(([subKey]) => {
+                          const lk = subKey.toLowerCase();
+                          return !lk.includes("count") && !lk.includes("pricing");
+                        });
+                        hasContent = objEntries.some(([, subVal]) => {
+                          if (Array.isArray(subVal)) return subVal.length > 0;
+                          return !!subVal;
+                        });
+                      }
+                      if (!hasContent) return null;
+
+                      return (
+                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                            {!Array.isArray(val) && typeof val !== 'object' && (
+                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                            )}
+                          </div>
+
+                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                              {Array.isArray(val) ? (
+                                val.length > 0 ? (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {val.map((item, i) => (
+                                      <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                )
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                  {Object.entries(val).map(([subKey, subVal]) => {
+                                    const lk = subKey.toLowerCase();
+                                    if (lk.includes("count") || lk.includes("pricing")) return null;
+
+                                    if (Array.isArray(subVal)) {
+                                      if (subVal.length === 0) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                            {subVal.map((item, i) => (
+                                              <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
+                                            ))}
+                                          </ul>
+                                        </li>
+                                      );
+                                    } else {
+                                      if (!subVal) return null;
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "8px" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                          <span style={{ marginLeft: "8px" }}>{typeof subVal === 'object' ? subVal.name || subVal.title || subVal.firstName || subVal._id : subVal}</span>
+                                        </li>
+                                      );
+                                    }
+                                  }).filter(Boolean)}
+                                  {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                                </ul>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
+                    <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                      <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
+                      <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                  <Loader2 className={usersStyles.spin} size={24} style={{ margin: "0 auto 10px", color: "#1089CB" }} />
+                  <p>Loading impact data...</p>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+              <button
+                className={usersStyles.secondaryBtn}
+                onClick={() => setDiagnosisModalOpen(false)}
+                style={{ padding: "8px 24px" }}
+              >
+                Cancel
+              </button>
+              <button
+                className={usersStyles.addNewBtn}
+                style={{
+                  background: "#dc2626",
+                  color: "white",
+                  padding: "8px 24px",
+                  borderRadius: "6px",
+                  fontWeight: "500",
+                  transition: "background 0.2s",
+                  border: "none",
+                  outline: "none"
+                }}
+                onMouseOver={(e) => e.target.style.background = "#b91c1c"}
+                onMouseOut={(e) => e.target.style.background = "#dc2626"}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const rawId = locationToDeactivate?.id || locationToDeactivate?._id;
+                  const finalId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+                  statusMutation.mutate({
+                    id: finalId,
+                    payload: { status: false, isActive: false, confirmed: true }
+                  });
+                }}
+                disabled={statusMutation.isPending}
+              >
+                {statusMutation.isPending ? <Loader2 size={16} className={usersStyles.spin} /> : "Deactivate"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Add Location Modal */}
+      {isModalOpen && (
+        <PermissionGuard capability="location.create"><Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          title="Add New Location"
+          compact
+        >
+          <AddLocation
+            onClose={() => {
+              setIsModalOpen(false);
+              refetch();
+            }}
+            isPopup={true}
+          />
+        </Modal></PermissionGuard>
+      )}
     </div>
   );
 };
 
-export default AddLocation;
+export default LocationList;

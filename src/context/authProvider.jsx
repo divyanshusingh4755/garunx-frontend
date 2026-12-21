@@ -5,6 +5,7 @@ import { AuthContext } from "./authContext";
 // export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
+  const [sessionKey, setSessionKey] = useState(0);
   const [token, setToken] = useState(Cookies.get("token") || null);
   const [refreshToken, setRefreshToken] = useState(Cookies.get("refreshToken") || null);
   const [role, setRole] = useState(Cookies.get("userRole") || null);
@@ -23,6 +24,7 @@ export const AuthProvider = ({ children }) => {
       Cookies.set("refreshToken", data.refreshToken, cookieOptions);
       Cookies.set("userRole", data.user?.role || "ADMIN", cookieOptions);
 
+      setSessionKey(key => key + 1);
       setToken(data.accessToken);
       setRefreshToken(data.refreshToken);
       setRole(data.user?.role || "ADMIN");
@@ -42,6 +44,7 @@ export const AuthProvider = ({ children }) => {
     Cookies.remove("token", { path: "/" });
     Cookies.remove("refreshToken", { path: "/" });
     Cookies.remove("userRole", { path: "/" });
+    setSessionKey(key => key + 1);
     setToken(null);
     setRefreshToken(null);
     setRole(null);
@@ -50,7 +53,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ token, role, refreshToken, login, logout, updateTokens }}
+      value={{ token, role, refreshToken, sessionKey, login, logout, updateTokens }}
     >
       {children}
     </AuthContext.Provider>

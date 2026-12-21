@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Shield, Lock } from "lucide-react";
@@ -37,6 +38,7 @@ const getPermissions = (roles) => {
 };
 
 const AdminAccessModal = ({ admin, actorId, onClose }) => {
+    const { canAccess, isSuperAdmin: isSuperAdminAccess } = usePermission();
     const queryClient = useQueryClient();
     const userId = getId(admin);
     const [activeTab, setActiveTab] = useState("roles");
@@ -93,11 +95,9 @@ const AdminAccessModal = ({ admin, actorId, onClose }) => {
     const adminRecord = adminQuery.data?.data || adminQuery.data;
     const assignedRoleIds = useMemo(() => (adminRecord?.rbacRoles || []).map(getId).filter(Boolean), [adminRecord]);
     const activeRoles = accessQuery.data?.data?.rbacRoles || [];
-    const actorRoles = actorQuery.data?.data?.rbacRoles || [];
     const permissions = getPermissions(activeRoles);
-    const actorPermissions = getPermissions(actorRoles);
     const isSuperAdmin = isSystemSuperAdmin(activeRoles);
-    const actorCanManage = isSystemSuperAdmin(actorRoles) || actorPermissions.some((permission) => permission.key === "rbac.manage");
+    const actorCanManage = isSuperAdminAccess && canAccess("rbac.manage");
     const isSelf = Boolean(actorId) && String(actorId).toLowerCase() === String(userId).toLowerCase();
     const assignedRoles = assignedRoleIds.map((id) => roleDirectory.find((role) => getId(role) === id) || { _id: id, name: id, unknown: true });
     const hasSystemRole = assignedRoles.some((role) => role.isSystem === true);

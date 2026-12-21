@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, AlignLeft, Shield, Key } from "lucide-react";
@@ -6,6 +7,7 @@ import styles from "./roles.module.css";
 import { toast } from "react-hot-toast";
 
 const RoleForm = ({ editData, onClose, onSuccess }) => {
+  const { canAccess, isSuperAdmin } = usePermission();
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     name: editData?.name || "",
@@ -59,6 +61,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
     if (!formData.name || !formData.key) {
       return toast.error("Name and Key are required");
     }

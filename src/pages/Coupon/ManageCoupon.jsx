@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
 import React, { useState, useMemo } from "react";
@@ -317,7 +318,7 @@ const ManageCoupon = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="coupon.status"><button
             className={commonStyles.deleteBtn}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
@@ -332,7 +333,7 @@ const ManageCoupon = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -398,11 +399,11 @@ const ManageCoupon = () => {
                             autoFocus
                             onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
                           />
-                          <Check
+                          <PermissionGuard capability="coupon.update"><Check
                             size={16}
                             className={locationStyles.saveIcon}
                             onClick={() => handleInlineUpdate(field.key)}
-                          />
+                          /></PermissionGuard>
                           <X
                             size={16}
                             className={locationStyles.cancelIcon}
@@ -418,7 +419,7 @@ const ManageCoupon = () => {
                             {field.value || "---"}
                           </span>
                           {field.key !== "couponCode" && (
-                            <Pencil
+                            <PermissionGuard capability="coupon.update"><Pencil
                               size={14}
                               className={locationStyles.editIconSmall}
                               onClick={() => {
@@ -429,7 +430,7 @@ const ManageCoupon = () => {
                                   setEditValue(selectedCoupon[field.key]);
                                 }
                               }}
-                            />
+                            /></PermissionGuard>
                           )}
                         </div>
                       )}
@@ -459,11 +460,11 @@ const ManageCoupon = () => {
                             <option value="SERVICE">Service</option>
                             <option value="PACKAGE">Package</option>
                           </select>
-                          <Check
+                          <PermissionGuard capability="coupon.update"><Check
                             size={16}
                             className={locationStyles.saveIcon}
                             onClick={() => handleInlineUpdate("applicableOn")}
-                          />
+                          /></PermissionGuard>
                           <X
                             size={16}
                             className={locationStyles.cancelIcon}
@@ -519,7 +520,7 @@ const ManageCoupon = () => {
                     ) : (
                       <div className={locationStyles.valueWithIcon}>
                         <span className={locationStyles.fieldValue}>{selectedCoupon.applicableOn}</span>
-                        <Pencil
+                        <PermissionGuard capability="coupon.update"><Pencil
                           size={14}
                           className={locationStyles.editIconSmall}
                           onClick={() => {
@@ -532,7 +533,7 @@ const ManageCoupon = () => {
                                 selectedCoupon.applicableOn === "PACKAGE" ? (selectedCoupon.packages || []).map(v => typeof v === 'object' ? (v._id || v.id || v) : v) : []
                             );
                           }}
-                        />
+                        /></PermissionGuard>
                       </div>
                     )}
                   </div>
@@ -594,12 +595,12 @@ const ManageCoupon = () => {
                             )}
                           </div>
                           <div style={{ display: "flex", gap: "10px" }}>
-                            <button
+                            <PermissionGuard capability="coupon.update"><button
                               onClick={() => handleInlineUpdate(selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages")}
                               style={{ padding: "6px 12px", background: "#0F88CA", color: "white", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "13px" }}
                             >
                               Save Changes
-                            </button>
+                            </button></PermissionGuard>
                             <button
                               onClick={() => setEditingField(null)}
                               style={{ padding: "6px 12px", background: "white", color: "#ee5d50", border: "1px solid #ee5d50", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}
@@ -629,7 +630,7 @@ const ManageCoupon = () => {
                               });
                             })()}
                           </div>
-                          <Pencil
+                          <PermissionGuard capability="coupon.update"><Pencil
                             size={14}
                             className={locationStyles.editIconSmall}
                             onClick={() => {
@@ -638,7 +639,7 @@ const ManageCoupon = () => {
                               const arr = selectedCoupon[field] || [];
                               setEditValue(arr.map(v => typeof v === 'object' ? (v._id || v.id || v) : v));
                             }}
-                          />
+                          /></PermissionGuard>
                         </div>
                       )}
                     </div>
@@ -673,11 +674,11 @@ const ManageCoupon = () => {
                           className={locationStyles.inlineInput}
                           style={{ width: "120px" }}
                         />
-                        <Check
+                        <PermissionGuard capability="coupon.update"><Check
                           size={16}
                           className={locationStyles.saveIcon}
                           onClick={() => handleInlineUpdate("discountType")}
-                        />
+                        /></PermissionGuard>
                         <X
                           size={16}
                           className={locationStyles.cancelIcon}
@@ -690,7 +691,7 @@ const ManageCoupon = () => {
                     ) : (
                       <div className={locationStyles.valueWithIcon}>
                         <span className={locationStyles.fieldValue}>{selectedCoupon.discountType}</span>
-                        <Pencil
+                        <PermissionGuard capability="coupon.update"><Pencil
                           size={14}
                           className={locationStyles.editIconSmall}
                           onClick={() => {
@@ -698,7 +699,7 @@ const ManageCoupon = () => {
                             setEditValue(selectedCoupon.discountType);
                             setSecondaryEditValue(selectedCoupon.discount);
                           }}
-                        />
+                        /></PermissionGuard>
                       </div>
                     )}
                   </div>
@@ -712,7 +713,7 @@ const ManageCoupon = () => {
           </div>
         </div>
 
-        <Modal
+        <PermissionGuard capability={selectedCoupon ? "coupon.update" : "coupon.create"}><Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           title="Update Coupon"
@@ -725,7 +726,7 @@ const ManageCoupon = () => {
               setView("list");
             }}
           />
-        </Modal>
+        </Modal></PermissionGuard>
       </div>
     );
   }
@@ -754,9 +755,9 @@ const ManageCoupon = () => {
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capability="coupon.export"><button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -804,7 +805,7 @@ const ManageCoupon = () => {
             )}
           </div>
 
-          <button
+          <PermissionGuard capability="coupon.create"><button
             className={commonStyles.primaryBtn}
             onClick={() => {
               setSelectedCoupon(null);
@@ -812,7 +813,7 @@ const ManageCoupon = () => {
             }}
           >
             <Plus size={16} /> Add Coupon
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -859,7 +860,7 @@ const ManageCoupon = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability={selectedCoupon ? "coupon.update" : "coupon.create"}><Modal
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
@@ -875,7 +876,7 @@ const ManageCoupon = () => {
           }}
           onSuccess={() => queryClient.invalidateQueries({ queryKey: ["coupons"] })}
         />
-      </Modal>
+      </Modal></PermissionGuard>
     </div>
   );
 };

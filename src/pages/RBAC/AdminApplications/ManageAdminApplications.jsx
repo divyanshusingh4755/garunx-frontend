@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import listing from "../../../styles/listing.module.css";
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -89,6 +90,8 @@ const ApplicationStatus = ({ status }) => (
 );
 
 const ManageAdminApplications = () => {
+    const { canAccess } = usePermission();
+    const canDecide = canAccess("admin.create");
     const [status, setStatus] = useState("PENDING");
     const [search, setSearch] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
@@ -107,13 +110,17 @@ const ManageAdminApplications = () => {
     } = useQuery({
         queryKey: ["adminApplications", status],
         queryFn: () => fetchAdminApplications(status),
+        enabled: canDecide,
         retry: false,
         staleTime: 30 * 1000,
     });
 
 
     const decisionMutation = useMutation({
-        mutationFn: ({ applicationId, decision }) => decideAdminApplication(applicationId, decision),
+        mutationFn: ({ applicationId, decision }) => {
+            if (!canDecide) throw new Error("Access denied");
+            return decideAdminApplication(applicationId, decision);
+        },
         retry: false,
 
         onSuccess: async (response, variables) => {
@@ -163,7 +170,7 @@ const ManageAdminApplications = () => {
 
 
     const openDecisionModal = (application, nextDecision) => {
-        if (decisionMutation.isPending) return;
+        if (!canDecide || decisionMutation.isPending) return;
         if (application.status !== "PENDING") {
             toast.error("Only pending applications can be processed.");
             return;
@@ -183,7 +190,7 @@ const ManageAdminApplications = () => {
     };
 
     const handleConfirmDecision = () => {
-        if (!selectedApplication || !decision || decisionMutation.isPending) {
+        if (!canDecide || !selectedApplication || !decision || decisionMutation.isPending) {
             return;
         }
 
@@ -262,7 +269,7 @@ const ManageAdminApplications = () => {
         }
 
 
-        if (status === "PENDING") {
+        if (canDecide && status === "PENDING") {
             result.push({
                 header: "ACTIONS",
                 key: "actions",
@@ -402,7 +409,7 @@ const ManageAdminApplications = () => {
 
 
             <Modal
-                isOpen={Boolean(selectedApplication)}
+                isOpen={canDecide && Boolean(selectedApplication)}
                 onClose={closeDecisionModal}
                 title={decision === "APPROVED" ? "Approve Admin Application" : "Reject Admin Application"}
                 maxWidth="500px"

@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import locationStyles from "../Location/locationList.module.css";
 import { collectListing, searchSortListing } from "../listingCollection";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
@@ -45,6 +46,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManagePolicy = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [view, setView] = useState("list"); // "list" or "detail"
   const [selectedPolicy, setSelectedPolicy] = useState(null);
@@ -117,6 +119,7 @@ const ManagePolicy = () => {
   };
 
   const handleInlineUpdate = (key) => {
+    if (!(canAccess("policy.update"))) return;
     if (!["title", "content"].includes(key) || updateMutation.isPending) return;
     if (!editValue.trim()) return toast.error("Value cannot be empty");
 
@@ -173,6 +176,7 @@ const ManagePolicy = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
+              if (!(canAccess("policy.update"))) return;
               setSelectedPolicy(row);
               setIsModalOpen(true);
             }}
@@ -181,12 +185,12 @@ const ManagePolicy = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn}
+            className={commonStyles.deleteBtn} hidden={!(canAccess("policy.status"))} disabled={!(canAccess("policy.status"))}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this policy?`)) {
-                statusMutation.mutate({ id, currentStatus: row.isActive });
+                if (canAccess("policy.status")) statusMutation.mutate({ id, currentStatus: row.isActive });
               }
             }}
           >
@@ -202,7 +206,7 @@ const ManagePolicy = () => {
     });
 
     return cols;
-  }, [visibleKeys, statusMutation]);
+  }, [visibleKeys, statusMutation, canAccess]);
 
   if (view === "detail" && selectedPolicy) {
     return (
@@ -290,8 +294,9 @@ const ManagePolicy = () => {
                           {["title", "content"].includes(field.key) && (
                             <Pencil
                               size={14}
-                              className={locationStyles.editIconSmall}
+                              className={locationStyles.editIconSmall} style={{ display: (canAccess("policy.update")) ? undefined : "none" }}
                               onClick={() => {
+                                if (!(canAccess("policy.update"))) return;
                                 setEditingField(field.key);
                                 setEditValue(selectedPolicy[field.key]);
                               }}
@@ -384,15 +389,16 @@ const ManagePolicy = () => {
             )}
           </div>
 
-          <button
+          {(canAccess("policy.create")) && (<button
             className={commonStyles.primaryBtn}
             onClick={() => {
+              if (!(canAccess("policy.create"))) return;
               setSelectedPolicy(null);
               setIsModalOpen(true);
             }}
           >
             <Plus size={16} /> Add Policy
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -439,7 +445,7 @@ const ManagePolicy = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && (selectedPolicy ? (canAccess("policy.update")) : (canAccess("policy.create")))}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedPolicy(null);

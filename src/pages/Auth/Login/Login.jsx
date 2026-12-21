@@ -74,7 +74,7 @@ const Login = () => {
       }
 
       login(data);
-      navigate("/dashboard", { replace: true });
+      navigate("/", { replace: true });
     } catch {
       // The service already displays the backend error; avoid a second alert.
     } finally {

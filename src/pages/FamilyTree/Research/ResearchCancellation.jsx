@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 
 import React, { useState } from "react";
 import { XCircle, Loader2 } from "lucide-react";
@@ -7,6 +8,7 @@ import { cancelFamilyResearchRequest } from "../../../services/familyResearchSer
 import { formatAmount, getEntityId } from "./researchUtils";
 
 const ResearchCancellation = ({ request, requestId, operationLockRef }) => {
+    const { canAccess } = usePermission();
     const queryClient = useQueryClient();
     const [showForm, setShowForm] = useState(false);
     const [reason, setReason] = useState("");
@@ -14,7 +16,7 @@ const ResearchCancellation = ({ request, requestId, operationLockRef }) => {
     const isPaid = request.payment?.status === "PAID";
     const isUnpaidRequest = request.status === "PENDING_PAYMENT" && ["PENDING", "FAILED"].includes(request.payment?.status);
     const isPaidRequest = request.status === "IN_PROGRESS" && isPaid && Boolean(request.payment?.orderId) && Boolean(request.payment?.providerPaymentId) && Boolean(request.payment?.paidAt) && request.refund == null && request.resultMemberId == null;
-    const canCancel = isUnpaidRequest || isPaidRequest;
+    const canCancel = canAccess("family_research.update") && (isUnpaidRequest || isPaidRequest);
 
     // --- Refresh research data ---
     const refreshResearchQueries = async () => {

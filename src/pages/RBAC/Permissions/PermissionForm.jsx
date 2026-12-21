@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, AlignLeft, Shield, Layers } from "lucide-react";
@@ -6,6 +7,7 @@ import styles from "./permissions.module.css";
 import { toast } from "react-hot-toast";
 
 const PermissionForm = ({ editData, onClose, onSuccess }) => {
+  const { canAccess, isSuperAdmin } = usePermission();
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     name: editData?.name || "",
@@ -30,6 +32,7 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
     if (!formData.name || !formData.module || !/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(formData.key.trim())) {
       return toast.error("Name, module and a valid permission key are required");
     }

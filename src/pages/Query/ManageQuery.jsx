@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
 import { collectPages, sortRows } from "../listingBatch.mjs";
@@ -36,6 +37,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const QueryDetailView = ({ queryId, onBack }) => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [replyText, setReplyText] = useState("");
   const [activeModal, setActiveModal] = useState(null); // 'STATUS', 'PRIORITY', 'CATEGORY'
@@ -113,6 +115,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
   });
 
   const handleAssignToMe = () => {
+    if (!canAccess("user_query.assign")) return;
     const token = Cookies.get("token");
     if (!token) {
       toast.error("Not authenticated");
@@ -142,7 +145,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const currentCategory = queryInfo.category || "";
 
   const renderActionModal = () => {
-    if (!activeModal) return null;
+    if (!activeModal || !canAccess(`user_query.${activeModal.toLowerCase()}`)) return null;
 
     const isStatus = activeModal === "STATUS";
     const isPriority = activeModal === "PRIORITY";
@@ -155,9 +158,9 @@ const QueryDetailView = ({ queryId, onBack }) => {
       if (!modalValue) return toast.error("Please select a value");
       if (!modalReason.trim()) return toast.error("Please provide a reason");
 
-      if (isStatus) statusMutation.mutate({ status: modalValue, reason: modalReason });
-      else if (isPriority) priorityMutation.mutate({ priority: modalValue, reason: modalReason });
-      else if (isCategory) categoryMutation.mutate({ category: modalValue, reason: modalReason });
+      if (isStatus) canAccess("user_query.status") && statusMutation.mutate({ status: modalValue, reason: modalReason });
+      else if (isPriority) canAccess("user_query.priority") && priorityMutation.mutate({ priority: modalValue, reason: modalReason });
+      else if (isCategory) canAccess("user_query.category") && categoryMutation.mutate({ category: modalValue, reason: modalReason });
     };
 
     return (
@@ -277,7 +280,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
             return (
               <>
                 <button
-                  onClick={() => { setActiveModal("STATUS"); setModalValue(currentStatus); setModalReason(""); }}
+                  disabled={!canAccess("user_query.status")} onClick={() => { if (!canAccess("user_query.status")) return; setActiveModal("STATUS"); setModalValue(currentStatus); setModalReason(""); }}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '8px',
                     padding: '6px 12px', borderRadius: '20px', border: `1px solid ${sStyle.border}`,
@@ -290,7 +293,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
                 </button>
 
                 <button
-                  onClick={() => { setActiveModal("PRIORITY"); setModalValue(currentPriority); setModalReason(""); }}
+                  disabled={!canAccess("user_query.priority")} onClick={() => { if (!canAccess("user_query.priority")) return; setActiveModal("PRIORITY"); setModalValue(currentPriority); setModalReason(""); }}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '8px',
                     padding: '6px 12px', borderRadius: '20px', border: `1px solid ${pStyle.border}`,
@@ -303,7 +306,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
                 </button>
 
                 <button
-                  onClick={() => { setActiveModal("CATEGORY"); setModalValue(currentCategory); setModalReason(""); }}
+                  disabled={!canAccess("user_query.category")} onClick={() => { if (!canAccess("user_query.category")) return; setActiveModal("CATEGORY"); setModalValue(currentCategory); setModalReason(""); }}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '8px',
                     padding: '6px 12px', borderRadius: '20px', border: `1px solid ${cStyle.border}`,
@@ -361,7 +364,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
               </div>
               <button
                 onClick={handleAssignToMe}
-                disabled={assignMutation.isPending}
+                disabled={!canAccess("user_query.assign") || assignMutation.isPending}
                 style={{
                   padding: "6px 12px", borderRadius: "6px", border: "1px solid #0F88CA",
                   background: "#e0f2fe", color: "#0F88CA", fontWeight: 600,
@@ -464,7 +467,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   if (replyText.trim() && !replyMutation.isPending) {
-                    replyMutation.mutate({ message: replyText });
+                    canAccess("user_query.reply") && replyMutation.mutate({ message: replyText });
                   }
                 }
               }}
@@ -483,8 +486,8 @@ const QueryDetailView = ({ queryId, onBack }) => {
                 fontWeight: 500,
                 opacity: (replyMutation.isPending || !replyText.trim()) ? 0.7 : 1
               }}
-              disabled={replyMutation.isPending || !replyText.trim()}
-              onClick={() => replyMutation.mutate({ message: replyText })}
+              disabled={!canAccess("user_query.reply") || replyMutation.isPending || !replyText.trim()}
+              onClick={() => canAccess("user_query.reply") && replyMutation.mutate({ message: replyText })}
             >
               <Send size={16} />
               {replyMutation.isPending ? "Sending" : "Send"}

@@ -1,3 +1,4 @@
+import { usePermission } from "../../../hooks/usePermission";
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { IndianRupee, Save, Loader2 } from "lucide-react";
@@ -9,6 +10,8 @@ import commonStyles from "../../../styles/manageLayout.module.css";
 const PRICING_QUERY_KEY = ["familyResearchPricing"];
 
 const ResearchPricing = () => {
+    const { canAccess } = usePermission();
+    const canUpdate = canAccess("family_research.update");
     const queryClient = useQueryClient();
     // Local form changes
     const [draft, setDraft] = useState(null);
@@ -52,6 +55,7 @@ const ResearchPricing = () => {
 
     // 3. Handle form changes
     const handleChange = (field, value) => {
+        if (!canUpdate) return;
         setDraft((previous) => ({ ...(previous ?? formData), [field]: value }));
     };
 
@@ -59,7 +63,7 @@ const ResearchPricing = () => {
     const handleSubmit = (e) => {
         e.preventDefault();
 
-        if (updateMutation.isPending || !pricing) {
+        if (!canUpdate || updateMutation.isPending || !pricing) {
             return;
         }
 
@@ -146,7 +150,7 @@ const ResearchPricing = () => {
                                     min="1"
                                     step="0.01"
                                     required
-                                    disabled={updateMutation.isPending}
+                                    disabled={!canUpdate || updateMutation.isPending}
                                 />
                             </div>
 
@@ -165,7 +169,7 @@ const ResearchPricing = () => {
                                     value={formData.isActive ? "ACTIVE" : "INACTIVE"}
                                     onChange={(e) => handleChange("isActive", e.target.value === "ACTIVE")
                                     }
-                                    disabled={updateMutation.isPending}
+                                    disabled={!canUpdate || updateMutation.isPending}
                                 >
                                     <option value="ACTIVE">
                                         Active
@@ -182,7 +186,7 @@ const ResearchPricing = () => {
                             The research fee applies only to requests for unknown family members. Existing family tree functionality remains free.
                         </p>
 
-                        <div className="gx-form-actions">
+                        {canUpdate && <div className="gx-form-actions">
                             <button
                                 type="button"
                                 className="gx-btn-secondary"
@@ -212,7 +216,7 @@ const ResearchPricing = () => {
                                     </>
                                 )}
                             </button>
-                        </div>
+                        </div>}
                     </div>
                 </form>
             )}

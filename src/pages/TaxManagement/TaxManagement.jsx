@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import detailUI from "../../styles/adminDetail.module.css";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
@@ -212,7 +213,7 @@ const TaxManagement = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="tax_profile.status"><button
             className={commonStyles.deleteBtn}
             title={row.isActive !== false ? "Deactivate" : "Activate"}
             onClick={() => {
@@ -228,7 +229,7 @@ const TaxManagement = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -307,12 +308,12 @@ const TaxManagement = () => {
                           style={{ padding: '8px', border: '1px solid #e0e5f2', borderRadius: '8px', outline: 'none', fontSize: '14px', color: '#2b3674' }}
                         />
                       )}
-                      <Check
+                      <PermissionGuard capability="tax_profile.update"><Check
                         size={16}
                         className={detailUI.saveIcon}
                         style={{ color: '#05cd99', cursor: 'pointer' }}
                         onClick={() => handleInlineUpdate(field.key)}
-                      />
+                      /></PermissionGuard>
                       <X
                         size={16}
                         className={detailUI.cancelIcon}
@@ -325,7 +326,7 @@ const TaxManagement = () => {
                       <span className={detailUI.fieldValue} style={{ fontSize: '14px', color: '#2b3674' }}>
                         {field.key === "totalRate" ? `${field.value}%` : (field.value ?? "—")}
                       </span>
-                      <Pencil
+                      <PermissionGuard capability="tax_profile.update"><Pencil
                         size={16}
                         className={detailUI.editIcon}
                         style={{ color: '#a3aed0', cursor: 'pointer', marginLeft: 'auto' }}
@@ -333,7 +334,7 @@ const TaxManagement = () => {
                           setEditingField(field.key);
                           setEditValue(field.value ?? "");
                         }}
-                      />
+                      /></PermissionGuard>
                     </>
                   )}
                 </div>
@@ -369,9 +370,9 @@ const TaxManagement = () => {
             />
           </div>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capability="tax_profile.export"><button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -419,9 +420,9 @@ const TaxManagement = () => {
             )}
           </div>
 
-          <button className={commonStyles.primaryBtn} onClick={handleCreate}>
+          <PermissionGuard capability="tax_profile.create"><button className={commonStyles.primaryBtn} onClick={handleCreate}>
             <Plus size={16} /> Add Tax Profile
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -465,7 +466,7 @@ const TaxManagement = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability={selectedTax ? "tax_profile.update" : "tax_profile.create"}><Modal
         isOpen={isModalOpen}
         title={selectedTax ? "Edit Tax Profile" : "Add Tax Profile"}
         compact={!selectedTax}
@@ -475,7 +476,7 @@ const TaxManagement = () => {
           editData={selectedTax}
           onClose={() => setIsModalOpen(false)}
         />
-      </Modal>
+      </Modal></PermissionGuard>
     </div>
   );
 };

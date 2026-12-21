@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -384,7 +385,7 @@ const ManageComponent = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="component.status"><button
             className={commonStyles.deleteBtn}
             onClick={() => handleToggleStatus(row)}
             disabled={isCheckingDiagnosis && componentToDeactivate?._id === row._id}
@@ -396,7 +397,7 @@ const ManageComponent = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       ),
     });
@@ -505,7 +506,7 @@ const ManageComponent = () => {
                               autoFocus
                             />
                           )}
-                          <button type="button" aria-label="Save field" className={locationStyles.saveIcon} disabled={updateMutation.isPending} onClick={() => handleInlineSave(field.key)} style={(field.key === "description" || field.key === "items") ? { marginTop: "10px" } : {}}><Check size={16} /></button>
+                          <PermissionGuard capability="component.update"><button type="button" aria-label="Save field" className={locationStyles.saveIcon} disabled={updateMutation.isPending} onClick={() => handleInlineSave(field.key)} style={(field.key === "description" || field.key === "items") ? { marginTop: "10px" } : {}}><Check size={16} /></button></PermissionGuard>
                           <button type="button" aria-label="Cancel field" className={locationStyles.cancelIcon} disabled={updateMutation.isPending} onClick={() => setEditingField(null)} style={(field.key === "description" || field.key === "items") ? { marginTop: "10px" } : {}}><X size={16} /></button>
                         </div>
                       ) : (
@@ -524,7 +525,7 @@ const ManageComponent = () => {
                           ) : (
                             <span className={locationStyles.fieldValue}>{field.value || "---"}</span>
                           )}
-                          <button type="button" aria-label="Edit field" className={locationStyles.editIconSmall} disabled={updateMutation.isPending} onClick={() => {
+                          <PermissionGuard capability="component.update"><button type="button" aria-label="Edit field" className={locationStyles.editIconSmall} disabled={updateMutation.isPending} onClick={() => {
                             setEditingField(field.key);
                             setEditValue(
                               field.type === 'html' ? (field.value || "") :
@@ -532,7 +533,7 @@ const ManageComponent = () => {
                                   field.key === "categoryName" ? String(findId(selectedComponent.categoryId || selectedComponent.category) || "") :
                                     String(selectedComponent[field.key] ?? "")
                             );
-                          }}><Pencil size={14} /></button>
+                          }}><Pencil size={14} /></button></PermissionGuard>
                         </div>
                       )}
                     </div>
@@ -612,9 +613,9 @@ const ManageComponent = () => {
             )}
           </div>
 
-          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capability="component.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>
@@ -638,9 +639,9 @@ const ManageComponent = () => {
             )}
           </div>
 
-          <button className={commonStyles.primaryBtn} onClick={() => { setSelectedComponent(null); setIsModalOpen(true); }}>
+          <PermissionGuard capability="component.create"><button className={commonStyles.primaryBtn} onClick={() => { setSelectedComponent(null); setIsModalOpen(true); }}>
             <Plus size={16} /> Add Product
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -828,13 +829,13 @@ const ManageComponent = () => {
       )}
 
       {isModalOpen && (
-        <Modal compact={!selectedComponent} isOpen={isModalOpen} title={selectedComponent ? "Edit Component" : "Add New Component"} onClose={() => setIsModalOpen(false)}>
+        <PermissionGuard capability={selectedComponent ? "component.update" : "component.create"}><Modal compact={!selectedComponent} isOpen={isModalOpen} title={selectedComponent ? "Edit Component" : "Add New Component"} onClose={() => setIsModalOpen(false)}>
           <ComponentForm
             editData={selectedComponent}
             onClose={() => setIsModalOpen(false)}
             onSuccess={() => { setIsModalOpen(false); refetch(); }}
           />
-        </Modal>
+        </Modal></PermissionGuard>
       )}
     </div>
   );

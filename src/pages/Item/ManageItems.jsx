@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Trash2, Pencil, Package, Loader2, Download, Filter, Layers, Settings2, X, Check, ArrowLeft, UserCheck } from "lucide-react";
@@ -134,7 +135,7 @@ const ManageItems = () => {
           >
             <Pencil size={16} />
           </button>
-          <button
+          <PermissionGuard capability="component_item.status"><button
             className={commonStyles.deleteBtn}
             disabled={statusMutation.isPending}
             onClick={() => {
@@ -149,7 +150,7 @@ const ManageItems = () => {
             ) : (
               <UserCheck size={16} color="#1089CB" />
             )}
-          </button>
+          </button></PermissionGuard>
         </div>
       )
     }
@@ -196,7 +197,7 @@ const ManageItems = () => {
                             autoFocus
                             onKeyDown={(e) => e.key === "Enter" && handleInlineSave(field.key)}
                           />
-                          <button type="button" aria-label="Save field" className={locationStyles.saveIcon} disabled={updateMutation.isPending} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button>
+                          <PermissionGuard capability="component_item.update"><button type="button" aria-label="Save field" className={locationStyles.saveIcon} disabled={updateMutation.isPending} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button></PermissionGuard>
                           <button type="button" aria-label="Cancel field" className={locationStyles.cancelIcon} disabled={updateMutation.isPending} onClick={() => setEditingField(null)}><X size={16} /></button>
                         </div>
                       ) : (
@@ -204,11 +205,11 @@ const ManageItems = () => {
                           <span className={locationStyles.fieldValue}>
                             {field.key === "price" ? `₹${field.value?.toLocaleString()}` : (field.value || "---")}
                           </span>
-                          <button type="button" aria-label="Edit field" className={locationStyles.editIconSmall} disabled={updateMutation.isPending}
+                          <PermissionGuard capability="component_item.update"><button type="button" aria-label="Edit field" className={locationStyles.editIconSmall} disabled={updateMutation.isPending}
                             onClick={() => {
                               setEditingField(field.key);
                               setEditValue(selectedItem[field.key]);
-                            }}><Pencil size={14} /></button>
+                            }}><Pencil size={14} /></button></PermissionGuard>
                         </div>
                       )}
                     </div>
@@ -276,9 +277,9 @@ const ManageItems = () => {
             )}
           </div>
 
-          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capability="component_item.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>
@@ -315,12 +316,12 @@ const ManageItems = () => {
             )}
           </div>
 
-          <button
+          <PermissionGuard capability="component_item.create"><button
             className={commonStyles.primaryBtn}
             onClick={() => { setSelectedItem(null); setIsModalOpen(true); }}
           >
             <Plus size={16} /> Add Item
-          </button>
+          </button></PermissionGuard>
         </div>
       </div>
 
@@ -352,13 +353,13 @@ const ManageItems = () => {
         )}
       </div>
 
-      <Modal
+      <PermissionGuard capability={selectedItem ? "component_item.update" : "component_item.create"}><Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={selectedItem ? "Edit Component Item" : "Add New Component Item"}
       >
         <ItemForm key={selectedItem?._id?.$oid || selectedItem?._id || "new"} initialData={selectedItem} onClose={() => { setIsModalOpen(false); setSelectedItem(null); refetch(); }} />
-      </Modal>
+      </Modal></PermissionGuard>
     </div>
   );
 };

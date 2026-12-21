@@ -1,3 +1,5 @@
+import { usePermission } from "../../hooks/usePermission";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,6 +62,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManageService = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [view] = useState("list"); // "list" or "detail"
@@ -322,7 +325,7 @@ const ManageService = () => {
         >
           <Pencil size={16} />
         </button>
-        <button
+        {canAccess("service.status") && (<button
           className={commonStyles.deleteBtn}
           onClick={async () => {
             if (row.isActive) {
@@ -355,7 +358,7 @@ const ManageService = () => {
           ) : (
             <UserCheck size={16} color="#1089CB" />
           )}
-        </button>
+        </button>)}
       </div>
     ),
   });
@@ -431,9 +434,9 @@ const ManageService = () => {
             )}
           </div>
 
-          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capability="service.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
             <Download size={14} /> {selection.label}
-          </button>
+          </button></PermissionGuard>
 
           {/* --- SETTINGS (Column Manager) --- */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -475,9 +478,9 @@ const ManageService = () => {
             )}
           </div>
 
-          <button className={commonStyles.primaryBtn} onClick={() => navigate("/services/add")}>
+          {canAccess("service.create") && (<button className={commonStyles.primaryBtn} onClick={() => navigate("/services/add")}>
             <Plus size={16} /> Add Service
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -525,7 +528,7 @@ const ManageService = () => {
       </div>
 
       {/* Deactivate Diagnosis Modal */}
-      {diagnosisModalOpen && serviceToDeactivate && (
+      {canAccess("service.status") && diagnosisModalOpen && serviceToDeactivate && (
         <Modal
           isOpen={true}
           onClose={() => setDiagnosisModalOpen(false)}

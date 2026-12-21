@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import React, { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createBanner, updateBanner } from "../../services/bannerServices";
@@ -9,6 +10,7 @@ import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
+  const { canAccess } = usePermission();
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -49,6 +51,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
   }, [editData]);
 
   const handleImageUpload = async (e) => {
+    if (!(canAccess(editData?._id ? "banner.update" : "banner.create"))) return;
     const file = e.target.files[0];
     if (!file) return;
     setIsUploading(true);
@@ -85,6 +88,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!(canAccess(editData?._id ? "banner.update" : "banner.create"))) return;
 
     if (!formData.image) {
       return toast.error("Please upload an image");

@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import React, { useState } from "react";
 import { Trash2, UserCheck, Filter, Download, Settings2, X } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -236,12 +237,12 @@ const Users = () => {
               </form>
             </>}
           </div>
-          <button type="button" className={commonStyles.secondaryBtn}
+          <PermissionGuard capability="user.export"><button type="button" className={commonStyles.secondaryBtn}
             disabled={busy || !exportIds.length}
             title={selected.length ? "Export selected users" : "Export current page"}
             onClick={handleExport}>
             <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
-          </button>
+          </button></PermissionGuard>
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
             <button type="button" className={commonStyles.secondaryBtn} aria-expanded={showColManager}
               onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>

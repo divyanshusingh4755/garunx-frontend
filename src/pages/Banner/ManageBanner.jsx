@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
 import listing from "../../styles/listing.module.css";
 import React, { useState, useMemo, useEffect } from "react";
@@ -49,6 +50,7 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManageBanner = () => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [view, setView] = useState("list"); // "list" or "detail"
   const [selectedBanner, setSelectedBanner] = useState(null);
@@ -163,6 +165,7 @@ const ManageBanner = () => {
   };
 
   const handleInlineUpdate = (key) => {
+    if (!(canAccess("banner.update"))) return;
     if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
 
     if (key === "displayOrder") {
@@ -253,6 +256,7 @@ const ManageBanner = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
+              if (!(canAccess("banner.update"))) return;
               setSelectedBanner(row);
               setIsModalOpen(true);
             }}
@@ -261,12 +265,12 @@ const ManageBanner = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn}
+            className={commonStyles.deleteBtn} hidden={!(canAccess("banner.status"))} disabled={!(canAccess("banner.status"))}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
               if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this banner?`)) {
-                statusMutation.mutate({ id, currentStatus: row.isActive });
+                if (canAccess("banner.status")) statusMutation.mutate({ id, currentStatus: row.isActive });
               }
             }}
           >
@@ -282,7 +286,7 @@ const ManageBanner = () => {
     });
 
     return cols;
-  }, [visibleKeys, statusMutation]);
+  }, [visibleKeys, statusMutation, canAccess]);
 
   if (view === "detail" && selectedBanner) {
     return (
@@ -386,8 +390,9 @@ const ManageBanner = () => {
                           {field.key !== "redirect.type" && (
                             <Pencil
                               size={14}
-                              className={locationStyles.editIconSmall}
+                              className={locationStyles.editIconSmall} style={{ display: (canAccess("banner.update")) ? undefined : "none" }}
                               onClick={() => {
+                                if (!(canAccess("banner.update"))) return;
                                 setEditingField(field.key);
                                 setEditValue(selectedBanner[field.key] || selectedBanner.redirect?.type || "");
                               }}
@@ -425,7 +430,8 @@ const ManageBanner = () => {
                               <span style={{ color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500" }}>Update</span>
                             </>}
                           </div>
-                          <input type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
+                          <input disabled={!(canAccess("banner.update"))} type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
+                            if (!(canAccess("banner.update"))) return;
                             const file = e.target.files[0];
                             if (!file) return;
                             setIsUploadingImage(true);
@@ -464,7 +470,8 @@ const ManageBanner = () => {
                             <Upload size={16} />
                             Upload Image
                           </>}
-                          <input type="file" style={{ display: "none" }} accept="image/*" disabled={isUploadingImage} onChange={async (e) => {
+                          <input disabled={!(canAccess("banner.update")) || isUploadingImage} type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
+                            if (!(canAccess("banner.update"))) return;
                             const file = e.target.files[0];
                             if (!file) return;
                             setIsUploadingImage(true);
@@ -642,15 +649,16 @@ const ManageBanner = () => {
               </>
             )}
           </div>
-          <button
+          {(canAccess("banner.create")) && (<button
             className={commonStyles.primaryBtn}
             onClick={() => {
+              if (!(canAccess("banner.create"))) return;
               setSelectedBanner(null);
               setIsModalOpen(true);
             }}
           >
             <Plus size={12} /> Add Banner
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -696,7 +704,7 @@ const ManageBanner = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && (selectedBanner ? (canAccess("banner.update")) : (canAccess("banner.create")))}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedBanner(null);

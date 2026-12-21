@@ -1,3 +1,4 @@
+import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import local from "./notificationList.module.css";
 import { extractExportId } from "../../utils/exportUtils";
@@ -37,6 +38,9 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const ManageNotificationTemplates = () => {
+  const { canAccess } = usePermission();
+  const canManage = canAccess("notifications.manage_templates");
+  const canSend = canAccess("notifications.send");
   const queryClient = useQueryClient();
   const [selectedTemplate, setSelectedTemplate] = useState(null);
 
@@ -67,6 +71,7 @@ const ManageNotificationTemplates = () => {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["notificationTemplates"],
     queryFn: () => collectPages(fetchNotificationTemplates),
+    enabled: canManage,
   });
 
   const templates = useMemo(() => {
@@ -111,6 +116,7 @@ const ManageNotificationTemplates = () => {
           <span
             className={`${locationStyles.locationNameLink} ${local.code}`}
             onClick={() => {
+              if (!canManage) return;
               setSelectedTemplate(row);
               setIsModalOpen(true);
             }}
@@ -157,6 +163,7 @@ const ManageNotificationTemplates = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
+              if (!canManage) return;
               setSelectedTemplate(row);
               setIsModalOpen(true);
             }}
@@ -165,11 +172,12 @@ const ManageNotificationTemplates = () => {
             <Pencil size={16} />
           </button>
 
-          <button
+          {canSend && <button
             className={commonStyles.editBtn}
             style={{ color: "#1089CB", background: "#e0f2fe" }}
             title="Send Push Notification"
             onClick={async () => {
+              if (!canSend) return;
               if (window.confirm(`Are you sure you want to send this push notification?`)) {
                 try {
                   const { sendPushNotification } = await import("../../services/notificationServices");
@@ -185,26 +193,9 @@ const ManageNotificationTemplates = () => {
             }}
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-          </button>
+          </button>}
 
-          <button
-            className={commonStyles.editBtn}
-            style={{ color: "#f59e0b", background: "#fef3c7" }}
-            title="Retry Push Notification"
-            onClick={async () => {
-              const id = row._id?.$oid || row._id || row.id || row.code;
-              if (window.confirm(`Are you sure you want to retry pushing this notification?`)) {
-                try {
-                  const { retryPushNotification } = await import("../../services/notificationServices");
-                  await retryPushNotification(id);
-                } catch (error) {
-                  toast.error(error?.response?.data?.message || error?.message || "Unable to retry push notification");
-                }
-              }
-            }}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-          </button>
+
 
 
         </div>
@@ -213,7 +204,7 @@ const ManageNotificationTemplates = () => {
     });
 
     return cols;
-  }, [visibleKeys]);
+  }, [visibleKeys, canManage, canSend]);
 
   const scope = JSON.stringify([currentPage, appliedSearch, sortConfig]);
   const [selected, setSelected] = useState({ scope: "", ids: [] });
@@ -238,7 +229,7 @@ const ManageNotificationTemplates = () => {
     }
   };
   const handleExport = () => {
-    if (!disabled) exportToCSV(selectedIds.length ? pageRows.filter(row => selectedIds.includes(extractExportId(row))) : pageRows, "Notification_Templates_Report", visibleKeys);
+    if (canManage && !disabled) exportToCSV(selectedIds.length ? pageRows.filter(row => selectedIds.includes(extractExportId(row))) : pageRows, "Notification_Templates_Report", visibleKeys);
   };
   useEffect(() => { setSelected({ scope, ids: [] }); }, [scope]);
   useEffect(() => { if (!isLoading && !isError && currentPage > Math.max(1, totalPages)) setCurrentPage(Math.max(1, totalPages)); }, [currentPage, totalPages, isLoading, isError]);
@@ -270,7 +261,7 @@ const ManageNotificationTemplates = () => {
             />
           </div>
 
-          <button className={commonStyles.primaryBtn} onClick={() => { setSelectedTemplate(null); setIsModalOpen(true); }}>
+          <button className={commonStyles.primaryBtn} onClick={() => { if (!canManage) return; setSelectedTemplate(null); setIsModalOpen(true); }}>
             <Plus size={14} /> Create Template
           </button>
 
@@ -352,7 +343,7 @@ const ManageNotificationTemplates = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && canManage}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedTemplate(null);

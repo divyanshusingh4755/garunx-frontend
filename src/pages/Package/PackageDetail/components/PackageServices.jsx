@@ -1,10 +1,11 @@
+import { usePermission } from "../../../../hooks/usePermission";
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Search, Trash2, Loader2, X, Plus, Pencil } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchServices } from "../../../../services/serviceServices";
-import { bulkSavePackageTierMap, fetchPackageServicesByTier, deletePackageTierMap } from "../../../../services/packageServices";
+import { bulkSavePackageTierMap, fetchPackageServicesByTier } from "../../../../services/packageServices";
 import { fetchTiers } from "../../../../services/tierServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
@@ -34,7 +35,7 @@ const findId = (obj) => {
 
 const resolveTierId = (t, allTiersList) => {
   const id = findId(t) || t?.tierId;
-  
+
   let searchName = "";
   if (typeof t === "string") searchName = t;
   else if (t && (t.name || t.tierName || t.tierReference)) searchName = t.name || t.tierName || t.tierReference;
@@ -46,7 +47,7 @@ const resolveTierId = (t, allTiersList) => {
 
   // Otherwise, try to find the actual tier object in allTiersList by name (case-insensitive)
   const normalizedSearch = searchName ? String(searchName).toLowerCase() : (id ? String(id).toLowerCase() : "");
-  
+
   const found = allTiersList?.find(
     (at) =>
       (at.name || "").toLowerCase() === normalizedSearch ||
@@ -65,6 +66,7 @@ const extractServices = (res) => {
 };
 
 const PackageServices = ({ pkg }) => {
+  const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const pkgId = findId(pkg);
 
@@ -105,7 +107,7 @@ const PackageServices = ({ pkg }) => {
         return fetchPackageServicesByTier(pkgId, tId).catch(() => []);
       });
       const results = await Promise.all(promises);
-      
+
       // Flatten results and inject tierId & tierName
       return results.flatMap((services, idx) => {
         const tier = pkg.tiers[idx];
@@ -124,7 +126,7 @@ const PackageServices = ({ pkg }) => {
 
   // --- 🧬 MUTATIONS ---
   const bulkSaveMutation = useMutation({
-    mutationFn: bulkSavePackageTierMap,
+    mutationFn: (payload) => { if (!canAccess("package_tier_map.upsert")) throw new Error("Access denied"); return bulkSavePackageTierMap(payload); },
     onSuccess: () => {
       queryClient.invalidateQueries(["packageTierMappings", pkgId]);
       setIsModalOpen(false);
@@ -136,6 +138,7 @@ const PackageServices = ({ pkg }) => {
 
   // --- ⚙️ EVENT HANDLERS ---
   const handleOpenAddModal = () => {
+    if (!canAccess("package_tier_map.upsert")) { toast.error("Access denied"); return; }
     setTempServices([]);
     setExistingServices([]);
     setSelectedTierIds([]);
@@ -187,6 +190,7 @@ const PackageServices = ({ pkg }) => {
   };
 
   const handleSave = () => {
+    if (!canAccess("package_tier_map.upsert")) { toast.error("Access denied"); return; }
     if (!selectedTierIds[0]) {
       toast.error("Please select a Tier first.");
       return;
@@ -226,6 +230,7 @@ const PackageServices = ({ pkg }) => {
   };
 
   const handleEdit = async (row) => {
+    if (!canAccess("package_tier_map.upsert")) { toast.error("Access denied"); return; }
     const tId = resolveTierId(row.tierId, allTiersList);
     setSelectedTierIds([tId]);
 
@@ -263,6 +268,7 @@ const PackageServices = ({ pkg }) => {
   };
 
   const handleDelete = async (row) => {
+    if (!canAccess("package_tier_map.upsert")) { toast.error("Access denied"); return; }
     if (!window.confirm("Remove this service mapping from the tier?")) return;
 
     try {
@@ -279,8 +285,7 @@ const PackageServices = ({ pkg }) => {
       });
 
       if (filtered.length === 0) {
-        await deletePackageTierMap(pkgId, actualTierId);
-        queryClient.invalidateQueries(["packageTierMappings", pkgId]);
+        toast.error("Removing the final mapping is not supported by the current API.");
         return;
       }
 
@@ -305,7 +310,7 @@ const PackageServices = ({ pkg }) => {
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Package Services</h3>
-        <button className={styles.addNewBtn} onClick={handleOpenAddModal}>
+        <button disabled={!canAccess("package_tier_map.upsert")} className={styles.addNewBtn} onClick={handleOpenAddModal}>
           <PlusCircle size={16} /> Map Service
         </button>
       </div>
@@ -342,14 +347,14 @@ const PackageServices = ({ pkg }) => {
             key: "actions",
             render: (s) => (
               <div style={{ display: "flex", gap: "8px" }}>
-                <button
+                <button disabled={!canAccess("package_tier_map.upsert")}
                   style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
                   title="Edit Mapping"
                   onClick={() => handleEdit(s)}
                 >
                   <Pencil size={16} color="#1089cb" />
                 </button>
-                <button
+                <button disabled={!canAccess("package_tier_map.upsert")}
                   className={styles.deleteBtnTable}
                   title="Remove Mapping"
                   onClick={() => handleDelete(s)}
@@ -363,7 +368,7 @@ const PackageServices = ({ pkg }) => {
         data={allMappedServices}
       />
 
-      {isModalOpen && (
+      {canAccess("package_tier_map.upsert") && isModalOpen && (
         <Modal isOpen={true} onClose={() => setIsModalOpen(false)} title="MAP SERVICES TO TIER">
           <div className={styles.modalContent} style={{ maxWidth: "950px" }}>
             <div
@@ -456,7 +461,7 @@ const PackageServices = ({ pkg }) => {
                             if (selectedTierIds[0]) {
                               const serviceTiers = service.tiers || [];
                               const selectedIdStr = String(selectedTierIds[0]);
-                              
+
                               // Resolve the selected tier ID to its name just in case
                               const selTierObj = allTiersList.find(at => String(findId(at)) === selectedIdStr);
                               const selTierName = selTierObj ? (selTierObj.name || selTierObj.tierName) : selectedIdStr;

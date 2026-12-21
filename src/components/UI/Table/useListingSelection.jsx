@@ -23,11 +23,11 @@ export default function useListingSelection(rows, scope, unavailable) {
         onChange={e => setSelection({ scope, ids: e.target.checked ? [...new Set([...selected, id])] : selected.filter(value => value !== id) })} />;
     },
   };
-  const runExport = async (endpoint, key, name) => {
+  const runExport = async (endpoint, key, name, extraPayload = {}) => {
     if (busy || lock.current || !exportIds.length) return;
     lock.current = true;
     setIsExporting(true);
-    try { await exportDataAPI(endpoint, { [key]: exportIds }, name); }
+    try { await exportDataAPI(endpoint, { ...extraPayload, [key]: exportIds }, name); }
     finally { lock.current = false; setIsExporting(false); }
   };
   return {

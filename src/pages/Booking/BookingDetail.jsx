@@ -125,13 +125,13 @@ const PaymentDistribution = ({ booking, renderRow }) => {
       </Accordion>
       <Accordion title="Commission & Coordinator Distribution">
         <div className={styles.grid2Col}>
-          {renderRow("Commission Base", money(pricing.commissionBaseAmount))}
-          {renderRow("Effective Commission Rate", percent(effectiveRate))}
-          {renderRow("Stored Commission Rate (Reference)", percent(pricing.commissionPercentage))}
-          {renderRow("Admin Commission (Booked)", money(pricing.commissionAmount))}
-          {renderRow("Coordinator Payable (Booked)", money(pricing.coordinatorPayableAmount))}
+          {renderRow("Commissionable Amount", money(pricing.commissionBaseAmount))}
+          {renderRow("Actual Blended Commission Rate", percent(effectiveRate))}
+          {renderRow("Reference Commission Rate", percent(pricing.commissionPercentage))}
+          {renderRow("GarunX Commission", money(pricing.commissionAmount))}
+          {renderRow("Coordinator Earnings", money(pricing.coordinatorPayableAmount))}
         </div>
-        <p className={styles.distributionNote}>Booked amounts are pricing snapshots, not confirmation of funds transferred.</p>
+        <p className={styles.distributionNote}>The actual blended commission rate is calculated using individual service and add-on commission rates and may differ from the reference commission rate. Booked amounts are pricing snapshots, not confirmation of funds transferred.</p>
       </Accordion>
       <Accordion title="Service-wise Commission Breakdown">
         {rows.length ? <>

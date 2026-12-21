@@ -89,7 +89,7 @@ const ResearchCancellation = ({ request, requestId, operationLockRef }) => {
             const savedMember = sessionStorage.getItem(storageKey);
             const pendingCreation = sessionStorage.getItem(`${storageKey}:pending`);
             if (savedMember || pendingCreation) {
-                toast.error("A researched member has been created or its creation is unresolved. Resolve the member creation before cancelling this request.");
+                toast.error(savedMember ? "A previously created member must be linked using Complete Research before cancellation." : "Previous member creation is unresolved. Check the family tree and use Verified — Retry Member Creation to clear the old recovery marker if no member exists.", { id: `research-recovery-${requestId}` });
                 return;
             }
         } catch {

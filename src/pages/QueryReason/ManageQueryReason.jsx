@@ -32,8 +32,7 @@ import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
 
 const MASTER_COLUMN_CONFIGS = {
-  name: { header: "Name", key: "name", sortable: true },
-  question: { header: "Question", key: "question", sortable: false },
+  name: { header: "Query Reason", key: "name", sortable: true },
   faqType: { header: "Type", key: "faqType", sortable: true },
   displayOrder: { header: "Display Order", key: "displayOrder", sortable: true },
   _id: { header: "ID", key: "_id" },
@@ -63,7 +62,6 @@ const ManageQueryReason = () => {
 
   const [visibleKeys, setVisibleKeys] = useState([
     "name",
-    "question",
     "faqType",
     "displayOrder",
     "isActive",
@@ -151,7 +149,8 @@ const ManageQueryReason = () => {
 
     const payload = {
       ...selectedFAQ,
-      [key]: editValue
+      [key]: editValue,
+      ...(key === "name" ? { name: editValue.trim(), question: editValue.trim() } : {})
     };
 
     updateMutation.mutate(payload);
@@ -176,33 +175,16 @@ const ManageQueryReason = () => {
           <span
             className={locationStyles.locationNameLink}
             onClick={() => handleEdit(row)}
-            title={row.name || "N/A"}
+            title={row.name || row.question || "N/A"}
             style={{
               display: "block",
-              maxWidth: "280px",
+              maxWidth: "650px",
               overflow: "hidden",
               whiteSpace: "nowrap",
               textOverflow: "ellipsis",
             }}
           >
-            {row.name || "N/A"}
-          </span>
-        );
-      } else if (key === "question") {
-        config.render = (row) => (
-          <span
-            className={locationStyles.locationNameLink}
-            onClick={() => handleEdit(row)}
-            title={row.question || "N/A"}
-            style={{
-              display: "block",
-              maxWidth: "350px",
-              overflow: "hidden",
-              whiteSpace: "nowrap",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {row.question || "N/A"}
+            {row.name || row.question || "N/A"}
           </span>
         );
       } else if (key === "faqType") {
@@ -286,7 +268,7 @@ const ManageQueryReason = () => {
   }, [visibleKeys, statusMutation]);
 
   const selection = useListingSelection(pageRows, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isError);
-  const handleExport = () => selection.runExport("/faq/export", "faqIds", "Query_Reasons_Report");
+  const handleExport = () => selection.runExport("/faq/export", "faqIds", "Query_Reasons_Report", { format: "queryReasons" });
 
   if (view === "detail" && selectedFAQ) {
     return (
@@ -310,19 +292,17 @@ const ManageQueryReason = () => {
             >
               {/* Basic Fields */}
               {[
-                { label: "Name", key: "name", value: selectedFAQ.name },
+                { label: "Query Reason", key: "name", value: selectedFAQ.name || selectedFAQ.question },
                 { label: "Display Order", key: "displayOrder", value: selectedFAQ.displayOrder },
                 { label: "Type", key: "faqType", value: selectedFAQ.faqType || "User" },
-                { label: "Question", key: "question", value: selectedFAQ.question },
-                { label: "Answer", key: "answer", value: selectedFAQ.answer },
               ].map((field) => (
-                <div key={field.key} className={detailUI.detailRow} style={(field.key === "question" || field.key === "answer") ? { gridColumn: "1 / -1" } : {}}>
+                <div key={field.key} className={detailUI.detailRow} style={(field.key === "name" || field.key === "answer") ? { gridColumn: "1 / -1" } : {}}>
                   <div className={detailUI.inlineRowWrapper} style={{ alignItems: field.key === "answer" ? "flex-start" : "center" }}>
                     <label className={detailUI.fieldLabel}>{field.label}</label>
                     <div className={detailUI.fieldValueWrapper} style={{ flex: 1 }}>
                       {editingField === field.key ? (
-                        <div className={detailUI.editInputGroup} style={{ width: "100%", maxWidth: field.key === "answer" || field.key === "question" ? "100%" : "300px" }}>
-                          {field.key === "answer" || field.key === "question" ? (
+                        <div className={detailUI.editInputGroup} style={{ width: "100%", maxWidth: field.key === "answer" || field.key === "name" ? "100%" : "300px" }}>
+                          {field.key === "answer" || field.key === "name" ? (
                             <textarea
                               className={detailUI.inlineInput}
                               style={{ width: "100%", maxWidth: "100%", minHeight: field.key === "answer" ? "100px" : "50px", resize: "vertical" }}
@@ -337,8 +317,6 @@ const ManageQueryReason = () => {
                               onChange={(e) => setEditValue(e.target.value)}
                               autoFocus
                             >
-                              <option value="User">User</option>
-                              <option value="Coordinator">Coordinator</option>
                               <option value="User_Query">User Query</option>
                               <option value="Coordinator_Query">Coordinator Query</option>
                             </select>
@@ -374,7 +352,7 @@ const ManageQueryReason = () => {
                             style={{ flexShrink: 0 }}
                             onClick={() => {
                               setEditingField(field.key);
-                              setEditValue(selectedFAQ[field.key]);
+                              setEditValue(field.value ?? "");
                             }}
                           />
                         </div>

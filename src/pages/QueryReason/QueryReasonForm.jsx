@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Tag, HelpCircle, Hash } from "lucide-react";
+import { Loader2, Tag, Hash } from "lucide-react";
 import { createFAQ, updateFAQ } from "../../services/faqServices";
 import styles from "../Coupon/coupon.module.css";
 import { toast } from "react-hot-toast";
@@ -9,8 +9,7 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
-    name: editData?.name || "",
-    question: editData?.question || "",
+    name: editData?.name || editData?.question || "",
     faqType: editData?.faqType || "User_Query",
     displayOrder: editData?.displayOrder || "",
     isActive: editData?.isActive !== undefined ? editData.isActive : true,
@@ -44,24 +43,25 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) return toast.error("Name is required");
-    if (!formData.question.trim()) return toast.error("Question is required");
+    if (!formData.name.trim()) return toast.error("Query reason is required");
     if (!formData.displayOrder) return toast.error("Display order is required");
-    
+
     const orderNum = Number(formData.displayOrder);
     if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
-    
+
     const currentFaqType = formData.faqType || "User_Query";
     const isDuplicate = existingData?.some(
       (item) => item.displayOrder === orderNum && (item.faqType || "User_Query") === currentFaqType && item._id !== editData?._id
     );
     if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another ${currentFaqType} query.`);
-    
+
     const payload = {
       ...formData,
+      name: formData.name.trim(),
+      question: formData.name.trim(),
       displayOrder: orderNum,
     };
-    
+
     mutation.mutate(payload);
   };
 
@@ -104,26 +104,14 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
           <div style={{ display: "flex", gap: "15px" }}>
             <div className={styles.field} style={{ flex: 1 }}>
               <label>
-                <Tag size={14} /> NAME *
+                <Tag size={14} /> QUERY REASON *
               </label>
               <input
                 type="text"
                 name="name"
                 value={formData.name}
+                placeholder="E.g. Booking cancellation"
                 onChange={handleChange}
-                required
-              />
-            </div>
-            <div className={styles.field} style={{ flex: 1 }}>
-              <label>
-                <HelpCircle size={14} /> QUESTION *
-              </label>
-              <input
-                type="text"
-                name="question"
-                value={formData.question}
-                onChange={handleChange}
-                placeholder="E.g. Service was delayed"
                 required
               />
             </div>

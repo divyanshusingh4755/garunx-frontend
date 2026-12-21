@@ -69,7 +69,7 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
         mutationFn: (payload) => addResearchedFamilyMember(treeOwnerId, payload),
         retry: false,
 
-        onSuccess: (response) => {
+        onSuccess: async (response) => {
             const member = response?.familyMember;
             const memberId = getEntityId(member);
 
@@ -81,7 +81,7 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
             setCreatedMember(member);
 
             try {
-                sessionStorage.setItem(storageKey, JSON.stringify(member));
+                sessionStorage.removeItem(storageKey);
                 sessionStorage.removeItem(`${storageKey}:pending`);
             } catch {
                 toast.error("Member created, but recovery information could not be saved in this browser.");
@@ -89,8 +89,11 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
 
             setCreationUncertain(false);
 
-            toast.success(response.message || "Family member added successfully");
-            queryClient.invalidateQueries({ queryKey: ["familyResearchRequest", requestId] });
+            toast.success("Family member added and research completed");
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["familyResearchRequest", requestId] }),
+                queryClient.invalidateQueries({ queryKey: ["familyResearchRequests"] }),
+            ]);
         },
 
         onError: (error) => {
@@ -186,6 +189,8 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
         }
 
         const payload = {
+            researchRequestId: requestId,
+            researchAdminNotes: adminNotes.trim(),
             fullName,
             relation: formData.relation,
             gender,
@@ -212,13 +217,7 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
         const confirmed = window.confirm(`Add ${fullName} to the family tree of ${getEntityName(request.treeOwnerId)}?`);
         if (!confirmed) return;
 
-        // Save the pending marker before the POST request.
-        try {
-            sessionStorage.setItem(`${storageKey}:pending`, "true");
-        } catch {
-            toast.error("Browser recovery storage is unavailable. Member creation has not been started.");
-            return;
-        }
+        // Member creation and completion are now atomic on the server.
 
         operationLockRef.current = true;
         addMemberMutation.mutate(payload);
@@ -499,12 +498,12 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
                                         size={16}
                                         className="gx-spin"
                                     />
-                                    Adding Member...
+                                    Completing Research...
                                 </>
                             ) : (
                                 <>
                                     <UserPlus size={16} />
-                                    Add Family Member
+                                    Add Member & Complete Research
                                 </>
                             )}
                         </button>

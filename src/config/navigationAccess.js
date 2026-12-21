@@ -1,3 +1,4 @@
+import { isFeaturePathEnabled } from './featureFlags';
 // Stable capability IDs, not role names or dynamically assigned permission keys.
 // Personal notifications are authenticated self-service, not an admin capability.
 export const navigationAccess = Object.freeze({
@@ -25,7 +26,7 @@ export const navigationAccess = Object.freeze({
 
 export function filterNavigation(items, { isReady, canAll }) {
   if (!isReady) return [];
-  const allowed = path => Object.hasOwn(navigationAccess, path) &&
+  const allowed = path => isFeaturePathEnabled(path) && Object.hasOwn(navigationAccess, path) &&
     (navigationAccess[path].length === 0 || canAll(navigationAccess[path]));
   return items.flatMap(item => {
     if (!item.hasDropdown) return allowed(item.path) ? [item] : [];

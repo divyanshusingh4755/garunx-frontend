@@ -1,3 +1,4 @@
+import { isFeaturePathEnabled } from './featureFlags';
 import { navigationAccess } from './navigationAccess';
 
 export const routeAccess = Object.freeze({
@@ -23,7 +24,7 @@ export const routeAccess = Object.freeze({
 });
 
 export function isRouteAllowed(path, access) {
-  if (!access.isReady || !Object.hasOwn(routeAccess, path)) return false;
+  if (!isFeaturePathEnabled(path) || !access.isReady || !Object.hasOwn(routeAccess, path)) return false;
   const required = routeAccess[path];
   return required.length === 0 || access.canAll(required);
 }

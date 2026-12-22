@@ -1,4 +1,4 @@
-export const USERS_PAGE_SIZE = 10;
+export const USERS_PAGE_SIZE = 17;
 export const emptyFilters = () => ({ search: "", phoneNumber: "" });
 
 export function userId(row) {
@@ -10,12 +10,13 @@ export function normalizeFilters(filters) {
   return { search: (filters.search || "").trim(), phoneNumber: (filters.phoneNumber || "").trim() };
 }
 
-export function buildUserListParams({ page, status, filters, sort }) {
+export function buildUserListParams({ page, limit = USERS_PAGE_SIZE, status, filters, sort }) {
   return {
-    page, limit: USERS_PAGE_SIZE, role: "USER",
+    page,
+    limit,
+    role: "USER",
     search: normalizeFilters(filters).search || undefined,
     sortBy: sort.key,
-    // Current backend always applies createdAt DESC; do not claim oldest-first.
     sortOrder: sort.key === "createdAt" ? "desc" : sort.direction,
     isActive: status === "Active" ? true : status === "Inactive" ? false : undefined,
   };

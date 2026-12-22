@@ -1,4 +1,4 @@
-export const COORDINATORS_PAGE_SIZE = 10;
+export const COORDINATORS_PAGE_SIZE = 17;
 export const emptyFilters = () => ({ search: "", phoneNumber: "" });
 
 export function userId(row) {
@@ -10,12 +10,14 @@ export function normalizeFilters(filters) {
   return { search: (filters.search || "").trim(), phoneNumber: (filters.phoneNumber || "").trim() };
 }
 
-export function buildCoordinatorListParams({ page, status, filters, sort }) {
+export function buildCoordinatorListParams({ page, limit = COORDINATORS_PAGE_SIZE, status, filters, sort }) {
   return {
-    page, limit: COORDINATORS_PAGE_SIZE, role: "COORDINATOR", isComplete: true,
+    page,
+    limit,
+    role: "COORDINATOR",
+    isComplete: true,
     search: normalizeFilters(filters).search || undefined,
     sortBy: sort.key,
-    // Current backend always applies createdAt DESC; do not claim oldest-first.
     sortOrder: sort.key === "createdAt" ? "desc" : sort.direction,
     isActive: status === "Active" ? true : status === "Inactive" ? false : undefined,
   };

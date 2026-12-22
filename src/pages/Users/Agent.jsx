@@ -19,12 +19,12 @@ import {
 } from "./coordinatorsListData";
 
 const MASTER_AGENT_COLUMNS = {
-  fullName: { header: "Agent Name", key: "fullName", sortable: true },
-  email: { header: "Email", key: "email", sortable: true },
-  phoneNumber: { header: "Phone", key: "phoneNumber" },
-  kycStatus: { header: "KYC Status", key: "kycStatus" },
-  createdAt: { header: "Joined On", key: "createdAt", sortable: true },
-  role: { header: "Role", key: "role" },
+  fullName: { header: "User Name", key: "fullName", sortable: true, width: "240px" },
+  email: { header: "Email", key: "email", sortable: true, width: "320px" },
+  phoneNumber: { header: "Phone", key: "phoneNumber", width: "140px" },
+  kycStatus: { header: "KYC Status", key: "kycStatus", width: "140px" },
+  createdAt: { header: "Created On", key: "createdAt", sortable: true, width: "140px" },
+  role: { header: "Role", key: "role", width: "110px" },
 };
 
 const formatDate = (dateStr) => {

@@ -1,61 +1,57 @@
-import React, { useState } from "react";
-import Cookies from "js-cookie";
+import axios from "axios";
+import { BASE_URL } from "../api/axiosInstance";
+import React, { useEffect, useRef, useState } from "react";
 import { AuthContext } from "./authContext";
-
-// export const AuthContext = createContext();
+import { readSession, writeTokens, clearSession, sameFamily, SESSION_EVENT, SESSION_SIGNAL } from "../utils/authSession";
 
 export const AuthProvider = ({ children }) => {
   const [sessionKey, setSessionKey] = useState(0);
-  const [token, setToken] = useState(Cookies.get("token") || null);
-  const [refreshToken, setRefreshToken] = useState(Cookies.get("refreshToken") || null);
-  const [role, setRole] = useState(Cookies.get("userRole") || null);
-
-  const cookieOptions = {
-    expires: 7,
-    path: "/",
-    secure: true,
-    sameSite: "None",
+  const [session, setSession] = useState(readSession);
+  const previous = useRef(session);
+  useEffect(() => {
+    const sync = () => {
+      const next = readSession();
+      const old = previous.current;
+      if (old.token === next.token && old.refreshToken === next.refreshToken && old.role === next.role) return;
+      if (!sameFamily(old.refreshToken, next.refreshToken) || old.role !== next.role) setSessionKey(key => key + 1);
+      previous.current = next;
+      setSession(next);
+    };
+    const onStorage = event => { if (event.key === SESSION_SIGNAL || event.key === null) sync(); };
+    window.addEventListener(SESSION_EVENT, sync);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", sync);
+    sync();
+    return () => {
+      window.removeEventListener(SESSION_EVENT, sync);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", sync);
+    };
+  }, []);
+  const login = data => {
+    if (data?.accessToken && data?.refreshToken) writeTokens(data.accessToken, data.refreshToken, data.user?.role || "ADMIN");
   };
-
-  // Login Function
-  const login = (data) => {
-    if (data?.accessToken && data?.refreshToken) {
-      Cookies.set("token", data.accessToken, cookieOptions);
-      Cookies.set("refreshToken", data.refreshToken, cookieOptions);
-      Cookies.set("userRole", data.user?.role || "ADMIN", cookieOptions);
-
-      setSessionKey(key => key + 1);
-      setToken(data.accessToken);
-      setRefreshToken(data.refreshToken);
-      setRole(data.user?.role || "ADMIN");
-    }
+  const updateTokens = (token, refreshToken) => writeTokens(token, refreshToken);
+  const logout = async () => {
+    const original = readSession().refreshToken;
+    const revoke = async () => {
+      const current = readSession().refreshToken;
+      if (original && !sameFamily(original, current)) return;
+      if (!original && current) return;
+      if (current) {
+        try {
+          await axios.post(`${BASE_URL}/auth/logout`, { refreshToken: current, allDevices: false }, { timeout: 15000 });
+        } catch {
+          // Preserve credentials so the user can retry server-side revocation.
+          window.alert("Logout could not be completed. Please retry.");
+          return;
+        }
+      }
+      if (readSession().refreshToken !== current) return;
+      clearSession();
+      window.location.assign("/login");
+    };
+    return navigator.locks ? navigator.locks.request("garunx-refresh", revoke) : revoke();
   };
-
-  const updateTokens = (newToken, newRefreshToken) => {
-    Cookies.set("token", newToken, cookieOptions);
-    setToken(newToken);
-    if (newRefreshToken) {
-      Cookies.set("refreshToken", newRefreshToken, cookieOptions);
-      setRefreshToken(newRefreshToken);
-    }
-  };
-
-  const logout = () => {
-    Cookies.remove("token", { path: "/" });
-    Cookies.remove("refreshToken", { path: "/" });
-    Cookies.remove("userRole", { path: "/" });
-    setSessionKey(key => key + 1);
-    setToken(null);
-    setRefreshToken(null);
-    setRole(null);
-    window.location.href = "/login";
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{ token, role, refreshToken, sessionKey, login, logout, updateTokens }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ ...session, sessionKey, login, logout, updateTokens }}>{children}</AuthContext.Provider>;
 };

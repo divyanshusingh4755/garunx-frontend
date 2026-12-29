@@ -7,8 +7,7 @@ import {
   verifyCoordinator,
   deactivateUser,
 } from "../../services/userServices";
-import { fetchLocations, fetchAllCities, fetchAllStates } from "../../services/locationServices";
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, MapPin, XCircle } from "lucide-react";
 import UserProfileDetails from "./UserProfileDetails";
 import agentStyles from "./agentDetail.module.css";
 import Loader from "../../components/UI/Loader/Loader";
@@ -24,7 +23,8 @@ const AgentDetail = () => {
   const { canAccess } = usePermission();
   const canReadBookings = canAccess("booking.read");
   const canManageApproval = canAccess("coordinator.approve");
-  const canManageStatus = canAccess("user.status");
+  const canManageStatus =
+    canAccess("coordinator.status");
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,39 +64,6 @@ const AgentDetail = () => {
     queryFn: () => getUserById(id),
     enabled: !!id,
   });
-
-  const { data: locationsData } = useQuery({
-    queryKey: ["locations"],
-    queryFn: () => fetchLocations({ limit: 1000 }),
-  });
-
-  const { data: citiesData } = useQuery({
-    queryKey: ["cities"],
-    queryFn: () => fetchAllCities({ limit: 1000 }),
-  });
-
-  const { data: statesData } = useQuery({
-    queryKey: ["states"],
-    queryFn: () => fetchAllStates({ limit: 1000 }),
-  });
-
-  const locations = Array.isArray(locationsData) ? locationsData : (locationsData?.data || []);
-  const cities = Array.isArray(citiesData) ? citiesData : (citiesData?.data || []);
-  const states = Array.isArray(statesData) ? statesData : (statesData?.data || []);
-
-  const getLocationName = (locId) => {
-    if (!locId) return "Unknown";
-    let loc = locations.find(l => l.id === locId || l._id === locId);
-    if (loc) return loc.name || loc.city || loc.state || locId;
-
-    loc = cities.find(c => c.id === locId || c._id === locId);
-    if (loc) return loc.city || loc.name || locId;
-
-    loc = states.find(s => s.id === locId || s._id === locId);
-    if (loc) return loc.state || loc.name || locId;
-
-    return locId;
-  };
 
   const userData = apiResponse?.data || apiResponse;
 
@@ -183,14 +150,74 @@ const AgentDetail = () => {
   const eligible = userData.role === "COORDINATOR" && !!userData.coordinatorProfile && userData.isActive === true;
   const canApprove = canManageApproval && eligible && userData.isOtpVerified && userData.isComplete && userData.isDocumentVerified && profile.approvalStatus !== "APPROVED";
   const canReject = canManageApproval && eligible && profile.approvalStatus !== "APPROVED" && profile.approvalStatus !== "REJECTED";
-  const serviceLocations = userData.serviceableLocations?.length ? userData.serviceableLocations : profile.serviceableLocations || [];
-  const locationNames = serviceLocations.map(loc => { const v = loc.locationId || loc; return typeof v === "object" ? v.name || v.city || v.state || getLocationName(v._id || v.id) : getLocationName(v); }).join(", ");
+  const serviceLocations = Array.isArray(
+    profile.serviceableLocations
+  )
+    ? profile.serviceableLocations
+    : [];
+
+  const locationNames = [
+    ...new Set(
+      serviceLocations.map((item) => {
+        const name = item?.locationId?.name;
+
+        return typeof name === "string" &&
+          name.trim()
+          ? name.trim()
+          : "Location unavailable";
+      })
+    ),
+  ];
+
+  const locationBadges = locationNames.length > 0 ? (
+    <span className={styles.serviceableLocations}>
+      {locationNames.map((name) => (
+        <span
+          key={name}
+          className={
+            name === "Location unavailable"
+              ? `${styles.locationBadge} ${styles.locationUnavailable}`
+              : styles.locationBadge
+          }
+        >
+          <MapPin
+            size={13}
+            aria-hidden="true"
+          />
+
+          {name}
+        </span>
+      ))}
+    </span>
+  ) : "N/A";
   return (<div className={styles.container}>
     <div className={styles.header}><div style={{ display: "flex", gap: 15, alignItems: "center", marginBottom: 20 }}><button className={commonStyles.backBtn} onClick={() => navigate(-1)}>Back</button><h1 className={styles.pageTitle} style={{ margin: 0 }}>Coordinator Detail</h1></div></div>
     <div className={styles.tabs}>{(canReadBookings ? ["Details", "Bookings"] : ["Details"]).map(tab => <button key={tab} className={activeTab === tab ? styles.tabActive : styles.tab} onClick={() => setActiveTab(tab)}>{tab === "Bookings" ? "All My Bookings" : tab}</button>)}</div>
     <div className={styles.mainContent}>
       {(activeTab === "Details" || !canReadBookings) ? <>
-        <UserProfileDetails key={id} id={id} user={userData} extraRows={[["Serviceable Location", locationNames], ["Coordinator Approval", profile.approvalStatus], ["Approval Rejection Reason", profile.approvalRejectionReason], ["Availability", profile.availabilityStatus]]} />
+        <UserProfileDetails
+          key={id}
+          id={id}
+          user={userData}
+          extraRows={[
+            [
+              `Serviceable Locations (${locationNames.length})`,
+              locationBadges,
+            ],
+            [
+              "Coordinator Approval",
+              profile.approvalStatus,
+            ],
+            [
+              "Approval Rejection Reason",
+              profile.approvalRejectionReason,
+            ],
+            [
+              "Availability",
+              profile.availabilityStatus,
+            ],
+          ]}
+        />
         <section className={agentStyles.sectionCard}><div className={agentStyles.sectionHeader}><h3>Coordinator Approval & Account Status</h3></div><div className={agentStyles.sectionBody}>
           <div className={agentStyles.adminActionBtns}>
             {canManageApproval && <button className={agentStyles.approveBtn} disabled={busy || !canApprove} onClick={() => { setActionError(""); if (window.confirm("Approve coordinator?")) approvalMutation.mutate({ status: "APPROVED" }); }}><CheckCircle size={14} /> Approve Coordinator</button>}

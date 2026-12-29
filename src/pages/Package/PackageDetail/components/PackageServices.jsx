@@ -6,7 +6,7 @@ import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchServices } from "../../../../services/serviceServices";
 import { bulkSavePackageTierMap, fetchPackageServicesByTier } from "../../../../services/packageServices";
-import { fetchTiers } from "../../../../services/tierServices";
+import { fetchAllTiersForSelection } from "../../../../services/tierServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
 
@@ -78,8 +78,9 @@ const PackageServices = ({ pkg }) => {
 
   // --- 📡 FETCH DATA ---
   const { data: allTiersRes } = useQuery({
-    queryKey: ["allTiersForSelection"],
-    queryFn: fetchTiers,
+    queryKey: ["tiers", "selection"],
+    queryFn: fetchAllTiersForSelection,
+    staleTime: 60 * 1000,
   });
   const allTiersList = useMemo(
     () => allTiersRes?.data || allTiersRes || [],
@@ -128,7 +129,7 @@ const PackageServices = ({ pkg }) => {
   const bulkSaveMutation = useMutation({
     mutationFn: (payload) => { if (!canAccess("package_tier_map.upsert")) throw new Error("Access denied"); return bulkSavePackageTierMap(payload); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageTierMappings", pkgId]);
+      queryClient.invalidateQueries({ queryKey: ["packageTierMappings", pkgId] });
       setIsModalOpen(false);
       setTempServices([]);
       setSelectedTierIds([]);

@@ -38,8 +38,13 @@ const PackageBasicDetails = ({ pkg }) => {
   const updateMutation = useMutation({
     mutationFn: (payload) => updatePackage(pkg._id || pkg.id, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
-      queryClient.invalidateQueries(["packages"]);
+      queryClient.invalidateQueries({
+        queryKey: [
+          "packageDetail",
+          pkg._id || pkg.id
+        ],
+      });
+      queryClient.invalidateQueries({ queryKey: ["packages"] });
       setEditingField(null);
     }
   });

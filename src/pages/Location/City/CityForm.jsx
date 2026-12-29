@@ -57,7 +57,7 @@ const CityForm = ({ editData, onClose, onSuccess }) => {
     mutationFn: (data) =>
       editData?._id ? updateCity(editData._id?.$oid || editData._id, data) : createCity(data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["cities"]);
+      queryClient.invalidateQueries({ queryKey: ["cities"] });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
     },

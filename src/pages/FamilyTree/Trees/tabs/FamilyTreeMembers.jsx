@@ -7,15 +7,21 @@ import Pagination from "../../../../components/UI/Pagination/Pagination";
 import FamilyTreeTabState from "./FamilyTreeTabState";
 import { formatDate, formatStatus, getEntityId, } from "../../Research/researchUtils";
 import commonStyles from "../../../../styles/manageLayout.module.css";
+import SearchInput from "../../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../../hooks/useDebouncedSearch";
+import styles from "../allFamilyTrees.module.css";
 
 const PAGE_LIMIT = 17;
 
 const FamilyTreeMembers = ({ treeOwnerId, onViewMember, }) => {
     const [page, setPage] = useState(1);
-    const [search, setSearch] = useState("");
-    const [appliedSearch, setAppliedSearch] = useState("");
     const [lifeStatus, setLifeStatus] = useState("ALL");
-
+    const { search, debouncedSearch: appliedSearch, setSearch, submitSearch } = useDebouncedSearch({
+        delay: 400,
+        onSearch: () => {
+            setPage(1);
+        },
+    });
     const query = useQuery({
         queryKey: ["familyTreeMembers", treeOwnerId, page, appliedSearch, lifeStatus],
         queryFn: () => fetchFamilyTreeMembers(treeOwnerId, {
@@ -31,12 +37,6 @@ const FamilyTreeMembers = ({ treeOwnerId, onViewMember, }) => {
 
     const members = query.data?.familyMembers || [];
     const pagination = query.data?.pagination;
-
-    const handleSearch = (event) => {
-        event.preventDefault();
-        setAppliedSearch(search.trim());
-        setPage(1);
-    };
 
     const columns = useMemo(() => [
         {
@@ -122,60 +122,56 @@ const FamilyTreeMembers = ({ treeOwnerId, onViewMember, }) => {
 
     return (
         <>
-            <div className={commonStyles.actions}>
-                <form
-                    className={commonStyles.searchContainer}
-                    onSubmit={handleSearch}
-                >
-                    <input
-                        type="text"
-                        placeholder="Search Members..."
-                        aria-label="Search family members"
-                        className={commonStyles.searchInput}
-                        maxLength={120}
+            <div className={styles.membersToolbar}>
+                <div className={styles.membersSearch}>
+                    <SearchInput
                         value={search}
-                        onChange={(event) => {
-                            const value = event.target.value;
-                            setSearch(value);
-                            if (!value.trim()) {
-                                setAppliedSearch("");
-                                setPage(1);
-                            }
-                        }}
+                        onChange={setSearch}
+                        onSearch={submitSearch}
+                        ariaLabel="Search family members"
+                        maxLength={120}
                     />
-                </form>
+                </div>
 
-                <select
-                    className="gx-select"
-                    aria-label="Filter by life status"
-                    value={lifeStatus}
-                    onChange={(event) => {
-                        setLifeStatus(event.target.value);
-                        setPage(1);
-                    }}
-                >
-                    <option value="ALL">
-                        All Life Statuses
-                    </option>
+                <div className={styles.membersFilter}>
+                    <select
+                        className="gx-select"
+                        aria-label="Filter by life status"
+                        value={lifeStatus}
+                        onChange={(event) => {
+                            setLifeStatus(event.target.value);
+                            setPage(1);
+                        }}
+                    >
+                        <option value="ALL">
+                            All Life Statuses
+                        </option>
 
-                    <option value="ALIVE">
-                        Alive
-                    </option>
+                        <option value="ALIVE">
+                            Alive
+                        </option>
 
-                    <option value="DECEASED">
-                        Deceased
-                    </option>
-                </select>
+                        <option value="DECEASED">
+                            Deceased
+                        </option>
+                    </select>
+                </div>
 
                 <button
                     type="button"
-                    className={commonStyles.secondaryBtn}
+                    className={
+                        `${commonStyles.secondaryBtn} ${styles.membersRefresh}`
+                    }
                     disabled={query.isFetching}
                     onClick={() => query.refetch()}
                 >
                     <RefreshCw
                         size={16}
-                        className={query.isFetching ? commonStyles.spin : ""}
+                        className={
+                            query.isFetching
+                                ? commonStyles.spin
+                                : ""
+                        }
                     />
 
                     Refresh

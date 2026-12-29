@@ -17,6 +17,8 @@ import {
   emptyFilters, normalizeFilters, loadCoordinatorPage, userId,
   pageUserIds, selectedPageIds, exportUserIds,
 } from "./coordinatorsListData";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const MASTER_AGENT_COLUMNS = {
   fullName: { header: "User Name", key: "fullName", sortable: true, width: "240px" },
@@ -42,6 +44,9 @@ const lookupPhone = async (phone) => (await axiosInstance.get(
 
 const Agents = () => {
   const { canAccess } = usePermission();
+  const canExport =
+    canAccess("coordinator.read") &&
+    canAccess("coordinator.export");
   const queryClient = useQueryClient();
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
@@ -49,11 +54,19 @@ const Agents = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState(["fullName", "email", "phoneNumber", "kycStatus", "createdAt"]);
   const [sortConfig, setSortConfig] = useState({ key: "createdAt", direction: "desc" });
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
   const [selectedIds, setSelectedIds] = useState([]);
   const [isExporting, setIsExporting] = useState(false);
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, search: value }));
+      setTempFilters((previous) => ({ ...previous, search: value }));
+      setPage(1);
+      setSelectedIds([]);
+    },
+  });
 
   const agentsQuery = useQuery({
     queryKey: ["agents", page, activeStatus, appliedFilters, sortConfig],
@@ -70,7 +83,8 @@ const Agents = () => {
 
   const mutation = useMutation({
     mutationFn: async ({ id, currentStatus }) => {
-      if (!canAccess("user.status")) throw new Error("Access denied");
+      if (!canAccess("coordinator.status"))
+        throw new Error("Access denied");
       const response = await axiosInstance.patch(`/auth/deactivate-user/${id}`, {
         status: !currentStatus,
       });
@@ -94,9 +108,11 @@ const Agents = () => {
   const resetPage = () => { setPage(1); setSelectedIds([]); };
   const applyFilters = (filters) => {
     const normalized = normalizeFilters(filters);
+    // Synchronize the quick-search input and cancel pending searches.
+    setQuickSearch(normalized.search);
+    submitSearch(normalized.search);
     setAppliedFilters(normalized);
     setTempFilters(normalized);
-    setQuickSearch(normalized.search);
     resetPage();
     setShowFilters(false);
   };
@@ -114,7 +130,12 @@ const Agents = () => {
 
   const handleStatus = (row) => {
     const id = userId(row);
-    if (!canAccess("user.status") || busy || !id || typeof row.isActive !== "boolean") return;
+    if (
+      !canAccess("coordinator.status") ||
+      busy ||
+      !id ||
+      typeof row.isActive !== "boolean"
+    ) return;
     const action = row.isActive ? "Deactivate" : "Activate";
     const message = `${action} ${row.fullName || "this coordinator"}?${row.isActive ? " Existing login sessions will be revoked." : ""}`;
     if (!window.confirm(message)) return;
@@ -122,6 +143,10 @@ const Agents = () => {
   };
 
   const handleExport = async () => {
+    if (!canExport) {
+      return;
+    }
+
     if (busy || !exportIds.length) return;
     setIsExporting(true);
     try {
@@ -170,13 +195,20 @@ const Agents = () => {
       header: "Actions",
       render: row => (
         <div className={commonStyles.actionBtns}>
-          <PermissionGuard capability="user.status"><button type="button" className={commonStyles.deleteBtn}
-            title={row.isActive ? "Deactivate coordinator" : "Activate coordinator"}
-            aria-label={row.isActive ? "Deactivate coordinator" : "Activate coordinator"}
-            disabled={busy || !userId(row) || typeof row.isActive !== "boolean"}
-            onClick={() => handleStatus(row)}>
-            {row.isActive ? <Trash2 size={16} color="#ee5d50" /> : <UserCheck size={16} color="#015F9D" />}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "coordinator.read",
+              "coordinator.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.deleteBtn}
+              title={row.isActive ? "Deactivate coordinator" : "Activate coordinator"}
+              aria-label={row.isActive ? "Deactivate coordinator" : "Activate coordinator"}
+              disabled={busy || !userId(row) || typeof row.isActive !== "boolean"}
+              onClick={() => handleStatus(row)}>
+              {row.isActive ? <Trash2 size={16} color="#ee5d50" /> : <UserCheck size={16} color="#015F9D" />}
+            </button></PermissionGuard>
         </div>
       ),
     },
@@ -189,22 +221,14 @@ const Agents = () => {
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Coordinators</h1>
         <div className={`${commonStyles.actions} ${listStyles.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listStyles.search}`}>
-            <input type="text" placeholder="Quick Search..." aria-label="Quick search coordinators"
-              title="Press Enter to search" className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={e => {
-                const value = e.target.value;
-                setQuickSearch(value);
-                // Clearing quick search clears its applied term, not a separate phone filter.
-                if (!value.trim() && appliedFilters.search) {
-                  setAppliedFilters(previous => ({ ...previous, search: "" }));
-                  setTempFilters(previous => ({ ...previous, search: "" }));
-                  resetPage();
-                }
-              }}
-              onKeyDown={e => { if (e.key === "Enter") applyFilters({ ...appliedFilters, search: quickSearch }); }} />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search coordinators"
+            className={listStyles.search}
+          />
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} type="button" aria-expanded={showFilters}
               onClick={() => {
@@ -242,12 +266,19 @@ const Agents = () => {
               </form>
             </>}
           </div>
-          <PermissionGuard capability="user.export"><button type="button" className={commonStyles.secondaryBtn}
-            disabled={busy || !exportIds.length}
-            title={selected.length ? "Export selected coordinators" : "Export current page"}
-            onClick={handleExport}>
-            <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "coordinator.read",
+              "coordinator.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.secondaryBtn}
+              disabled={busy || !exportIds.length}
+              title={selected.length ? "Export selected coordinators" : "Export current page"}
+              onClick={handleExport}>
+              <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
+            </button></PermissionGuard>
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
             <button type="button" className={commonStyles.secondaryBtn} aria-expanded={showColManager}
               onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>

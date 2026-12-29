@@ -19,12 +19,29 @@ export default function NotificationBell() {
   const scope = ['personal-notifications', token];
   const count = useQuery({ queryKey: [...scope, 'count'], queryFn: fetchUnreadNotificationCount, enabled: !!token, refetchInterval: 30000, retry: 1 });
   const list = useQuery({
-    queryKey: [...scope, 'list', page, unreadOnly], queryFn: async () => {
-      const requestPage = (requestedPage) => fetchMyNotifications({ page: requestedPage, limit: 10, ...(unreadOnly ? { isRead: false } : {}) });
-      const result = await requestPage(page);
-      const totalPages = Math.max(1, result?.pagination?.totalPages ?? 1);
-      return page > totalPages ? requestPage(totalPages) : result;
-    }, enabled: !!token && open, refetchInterval: open ? 30000 : false, retry: 1
+    queryKey: [
+      ...scope,
+      "list",
+      page,
+      unreadOnly,
+    ],
+
+    queryFn: () =>
+      fetchMyNotifications({
+        page,
+        limit: 10,
+
+        ...(unreadOnly && {
+          isRead: false,
+        }),
+      }),
+
+    enabled: !!token && open,
+
+    refetchInterval:
+      open ? 30000 : false,
+
+    retry: 1,
   });
   const action = useMutation({ mutationFn: ({ kind, id }) => kind === 'all' ? markAllNotificationsRead() : kind === 'delete' ? deleteMyNotification(id) : markNotificationRead(id), onSuccess: async () => { await client.invalidateQueries({ queryKey: scope }); } });
   useEffect(() => { if (!open) return; const outside = (e) => { if (!root.current?.contains(e.target)) setOpen(false); }; const escape = (e) => { if (e.key === 'Escape') { setOpen(false); trigger.current?.focus(); } }; document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape); return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); }; }, [open]);
@@ -41,7 +58,18 @@ export default function NotificationBell() {
       <div className={styles.notificationList}>
         {list.isLoading ? <p className={styles.notificationStatus}>Loading notifications…</p> : list.isError ? <div className={styles.notificationStatus} role="alert">Unable to load notifications. <button type="button" onClick={() => { list.refetch(); count.refetch(); }}>Retry</button></div> : !rows.length ? <p className={styles.notificationStatus}>{unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}</p> : rows.map(n => <article key={n._id} className={`${styles.notificationRow} ${!n.isRead ? styles.unreadRow : ''}`}><div className={styles.notificationText}><strong>{n.title}</strong><p>{n.message}</p><small>{formatDateTime(n.createdAt, '')}</small></div><div className={styles.notificationActions}>{!n.isRead && <button type="button" title="Mark as read" aria-label={`Mark ${n.title} as read`} disabled={action.isPending} onClick={() => action.mutate({ kind: 'read', id: n._id })}><Check size={16} /></button>}<button type="button" title="Delete notification" aria-label={`Delete ${n.title}`} disabled={action.isPending} onClick={() => action.mutate({ kind: 'delete', id: n._id })}><Trash2 size={16} /></button></div></article>)}
       </div>
-      {totalPages > 1 && <div className={styles.notificationFooter}><button type="button" disabled={pageToShow <= 1 || list.isFetching} onClick={() => setPage(p => p - 1)}>Previous</button><span>{pageToShow} / {totalPages}</span><button type="button" disabled={pageToShow >= totalPages || list.isFetching} onClick={() => setPage(p => p + 1)}>Next</button></div>}
+      {totalPages > 1 && <div className={styles.notificationFooter}><button type="button" disabled={pageToShow <= 1 || list.isFetching} onClick={() =>
+        setPage(
+          Math.max(1, pageToShow - 1)
+        )
+      }>Previous</button><span>{pageToShow} / {totalPages}</span><button type="button" disabled={pageToShow >= totalPages || list.isFetching} onClick={() =>
+        setPage(
+          Math.min(
+            totalPages,
+            pageToShow + 1
+          )
+        )
+      }>Next</button></div>}
       <div className={styles.notificationFooter}><Link to="/notifications" onClick={() => setOpen(false)} className={styles.viewAllNotifications}>View All Notifications</Link></div>
     </section>}
   </div>;

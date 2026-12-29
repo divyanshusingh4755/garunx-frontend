@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from "react";
+import React, {
+    useState,
+    useMemo,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Eye, RefreshCw } from "lucide-react";
@@ -8,6 +11,8 @@ import Pagination from "../../../../components/UI/Pagination/Pagination";
 import FamilyTreeTabState from "./FamilyTreeTabState";
 import { formatDate, formatStatus, formatAmount, getEntityId } from "../../Research/researchUtils";
 import commonStyles from "../../../../styles/manageLayout.module.css";
+import SearchInput from "../../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../../hooks/useDebouncedSearch";
 
 const PAGE_LIMIT = 17;
 
@@ -36,22 +41,74 @@ const RESEARCH_STATUSES = [
 
 const FamilyTreeResearch = ({ treeOwnerId, onViewMember }) => {
     const navigate = useNavigate();
+
     const [page, setPage] = useState(1);
+
     const [status, setStatus] = useState("ALL");
+
+    const {
+        search,
+        debouncedSearch: appliedSearch,
+        setSearch,
+        submitSearch,
+    } = useDebouncedSearch({
+        delay: 400,
+
+        onSearch: () => {
+            setPage(1);
+        },
+    });
+
+    const requestParams = {
+        treeOwnerId,
+
+        page,
+
+        limit: PAGE_LIMIT,
+
+        status:
+            status === "ALL"
+                ? undefined
+                : status,
+
+        searchTerm:
+            appliedSearch || undefined,
+    };
+
     const query = useQuery({
-        queryKey: ["familyResearchRequests", "familyTree", treeOwnerId, page, status],
-        queryFn: () => fetchFamilyResearchRequests({
+        queryKey: [
+            "familyResearchRequests",
+            "familyTree",
             treeOwnerId,
             page,
-            limit: PAGE_LIMIT,
-            status: status === "ALL" ? undefined : status,
-        }),
+            status,
+            appliedSearch,
+        ],
+
+        queryFn: () =>
+            fetchFamilyResearchRequests(requestParams),
+
         enabled: Boolean(treeOwnerId),
+
         retry: false,
     });
 
-    const requests = query.data?.data?.requests || [];
-    const pagination = query.data?.data?.pagination;
+    const requests =
+        query.data?.data?.requests || [];
+
+    const pagination =
+        query.data?.data?.pagination;
+
+    const totalPages = Math.max(
+        pagination?.totalPages ?? 1,
+        1
+    );
+
+    const pageToShow = Math.min(
+        page,
+        totalPages
+    );
+
 
     const columns = useMemo(() => [
         {
@@ -138,6 +195,14 @@ const FamilyTreeResearch = ({ treeOwnerId, onViewMember }) => {
     return (
         <>
             <div className={commonStyles.actions}>
+                <SearchInput
+                    value={search}
+                    onChange={setSearch}
+                    onSearch={submitSearch}
+                    ariaLabel="Search family tree research"
+                    maxLength={120}
+                />
+
                 <select
                     className="gx-select"
                     aria-label="Filter research status"
@@ -187,8 +252,8 @@ const FamilyTreeResearch = ({ treeOwnerId, onViewMember }) => {
                 </div>
 
                 <Pagination
-                    currentPage={page}
-                    totalPages={Math.max(pagination?.totalPages ?? 1, 1)}
+                    currentPage={pageToShow}
+                    totalPages={totalPages}
                     totalItems={pagination?.totalRequests ?? 0}
                     onPageChange={setPage}
                     itemName="research requests"

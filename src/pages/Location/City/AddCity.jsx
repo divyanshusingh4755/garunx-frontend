@@ -40,6 +40,8 @@ import Pagination from "../../../components/UI/Pagination/Pagination";
 import styles from "./addCity.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
 
 const MASTER_COLUMN_CONFIGS = {
   image: { header: "IMG", key: "image", width: "80px", minWidth: "80px" },
@@ -64,7 +66,6 @@ const AddCity = () => {
   const itemsPerPage = 10;
 
   // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
     searchTerm: "",
     city: "",
@@ -76,24 +77,31 @@ const AddCity = () => {
     state: "",
   });
 
-  // Debounce Search Logic
-
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setTempFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
+  });
 
   const handleApplyFilters = () => {
-    setAppliedFilters(tempFilters);
+    const searchTerm = quickSearch.trim();
+    submitSearch(searchTerm);
+    const nextFilters = { ...tempFilters, searchTerm };
+    setAppliedFilters(nextFilters);
+    setTempFilters(nextFilters);
     setCurrentPage(1);
-    if (quickSearch !== tempFilters.searchTerm) {
-      setQuickSearch(tempFilters.searchTerm);
-    }
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
+    clearSearch();
     const reset = { searchTerm: "", city: "", state: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
     setCurrentPage(1);
-    setQuickSearch("");
     setShowFilters(false);
   };
 
@@ -123,7 +131,7 @@ const AddCity = () => {
 
   // --- Fetch Data ---
   // NOTE: Backend uses 'isActive' not 'status', sortBy must use backend field names
-  const { data: cities, isLoading, isError: isCitiesError, refetch } = useQuery({
+  const { data: cities, isLoading, isError: isCitiesError, refetch, isFetching } = useQuery({
     queryKey: ["cities", appliedFilters, sortConfig, activeStatus, currentPage],
     queryFn: async () => {
       const fetchPage = (page) => axiosInstance.get("/city/admin", {
@@ -247,7 +255,7 @@ const AddCity = () => {
     setEditingField(null);
   };
 
-  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isCitiesError);
+  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isCitiesError || isFetching);
   const handleExport = () => selection.runExport("/city/export-cities", "cityIds", "Cities_Report");
 
   const toggleColumn = (key) => {
@@ -536,23 +544,14 @@ const AddCity = () => {
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Bar grouped with buttons */}
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <Search className={commonStyles.searchIcon} size={16} />
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setCurrentPage(1);
-                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                  setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search cities"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -627,9 +626,16 @@ const AddCity = () => {
             )}
           </div>
 
-          <PermissionGuard capability="city.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "city.read",
+              "city.export",
+            ]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -737,169 +743,170 @@ const AddCity = () => {
 
       {/* Diagnosis Modal */}
       {diagnosisModalOpen && cityToDeactivate && (
-        <PermissionGuard capability="city.create"><Modal
-          isOpen={diagnosisModalOpen}
-          onClose={() => setDiagnosisModalOpen(false)}
-          title="Deactivation Impact Analysis"
-        >
-          <div style={{ padding: "16px 24px", maxWidth: "650px", width: "100%" }}>
-            <div style={{ display: "flex", gap: "16px", marginBottom: "20px", alignItems: "flex-start", background: "#fef2f2", padding: "16px", borderRadius: "12px", border: "1px solid #fee2e2" }}>
-              <div style={{ background: "#fee2e2", padding: "10px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <AlertTriangle size={24} color="#ef4444" />
+        <PermissionGuard capability="city.status">
+          <Modal
+            isOpen={diagnosisModalOpen}
+            onClose={() => setDiagnosisModalOpen(false)}
+            title="Deactivation Impact Analysis"
+          >
+            <div style={{ padding: "16px 24px", maxWidth: "650px", width: "100%" }}>
+              <div style={{ display: "flex", gap: "16px", marginBottom: "20px", alignItems: "flex-start", background: "#fef2f2", padding: "16px", borderRadius: "12px", border: "1px solid #fee2e2" }}>
+                <div style={{ background: "#fee2e2", padding: "10px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <AlertTriangle size={24} color="#ef4444" />
+                </div>
+                <div>
+                  <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                    Warning: Action Required
+                  </h3>
+                  <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                    Deactivating this city will affect other dependent records. Please review the impact below.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
-                  Warning: Action Required
-                </h3>
-                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
-                  Deactivating this city will affect other dependent records. Please review the impact below.
-                </p>
-              </div>
-            </div>
 
-            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
-              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
-                Dependency Impact Analysis
-              </h4>
+              <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+                <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                  Dependency Impact Analysis
+                </h4>
 
-              {diagnosisData ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  {Object.entries(diagnosisData)
-                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
-                    .map(([key, val]) => {
-                      const lowerKey = key.toLowerCase();
-                      if (lowerKey.includes("count")) return null;
+                {diagnosisData ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                    {Object.entries(diagnosisData)
+                      .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                      .map(([key, val]) => {
+                        const lowerKey = key.toLowerCase();
+                        if (lowerKey.includes("count")) return null;
 
-                      const renderItem = (item) => {
-                        if (typeof item === 'string' || typeof item === 'number') return item;
-                        if (typeof item === 'object' && item !== null) {
-                          return item.name || item.title || item.firstName || item.serviceName || item.packageName || item.tierName || item.city || item.location || item._id || JSON.stringify(item);
+                        const renderItem = (item) => {
+                          if (typeof item === 'string' || typeof item === 'number') return item;
+                          if (typeof item === 'object' && item !== null) {
+                            return item.name || item.title || item.firstName || item.serviceName || item.packageName || item.tierName || item.city || item.location || item._id || JSON.stringify(item);
+                          }
+                          return String(item);
+                        };
+
+                        let hasContent = false;
+                        if (Array.isArray(val)) {
+                          hasContent = val.length > 0;
+                        } else if (typeof val === 'object' && val !== null) {
+                          const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                          hasContent = objEntries.some(([, subVal]) => {
+                            if (Array.isArray(subVal)) return subVal.length > 0;
+                            return !!subVal;
+                          });
                         }
-                        return String(item);
-                      };
+                        if (!hasContent) return null;
 
-                      let hasContent = false;
-                      if (Array.isArray(val)) {
-                        hasContent = val.length > 0;
-                      } else if (typeof val === 'object' && val !== null) {
-                        const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
-                        hasContent = objEntries.some(([, subVal]) => {
-                          if (Array.isArray(subVal)) return subVal.length > 0;
-                          return !!subVal;
-                        });
-                      }
-                      if (!hasContent) return null;
-
-                      return (
-                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                            {!Array.isArray(val) && typeof val !== 'object' && (
-                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                            )}
-                          </div>
-
-                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                              {Array.isArray(val) ? (
-                                val.length > 0 ? (
-                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                    {val.map((item, i) => (
-                                      <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                                )
-                              ) : (
-                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                  {Object.entries(val).map(([subKey, subVal]) => {
-                                    const lk = subKey.toLowerCase();
-                                    if (lk.includes("count")) return null;
-
-                                    if (Array.isArray(subVal)) {
-                                      if (subVal.length === 0) return null;
-                                      return (
-                                        <li key={subKey} style={{ marginBottom: "8px" }}>
-                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                          <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
-                                            {subVal.map((item, i) => (
-                                              <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                            ))}
-                                          </ul>
-                                        </li>
-                                      );
-                                    } else {
-                                      if (!subVal) return null;
-                                      return (
-                                        <li key={subKey} style={{ marginBottom: "8px" }}>
-                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                          <span style={{ marginLeft: "8px", wordBreak: "break-word" }}>{renderItem(subVal)}</span>
-                                        </li>
-                                      );
-                                    }
-                                  }).filter(Boolean)}
-                                  {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
-                                </ul>
+                        return (
+                          <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                            <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                              {!Array.isArray(val) && typeof val !== 'object' && (
+                                <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
                               )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
-                    <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
-                      <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
-                      <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
-                  <Loader2 className={usersStyles.spin} size={24} style={{ margin: "0 auto 10px", color: "#1089CB" }} />
-                  <p>Loading impact data...</p>
-                </div>
-              )}
-            </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
-              <button
-                className={usersStyles.secondaryBtn}
-                onClick={() => setDiagnosisModalOpen(false)}
-                style={{ padding: "8px 24px" }}
-              >
-                Cancel
-              </button>
-              <button
-                className={usersStyles.addNewBtn}
-                style={{
-                  background: "#dc2626",
-                  color: "white",
-                  padding: "8px 24px",
-                  borderRadius: "6px",
-                  fontWeight: "500",
-                  transition: "background 0.2s",
-                  border: "none",
-                  outline: "none",
-                  cursor: "pointer"
-                }}
-                disabled={!diagnosisData || statusMutation.isPending}
-                onClick={async () => {
-                  const cId = cityToDeactivate._id?.$oid || cityToDeactivate._id;
-                  try {
-                    await updateCityStatusAPI(cId, { status: false, isActive: false, confirmed: true }, false);
-                    queryClient.invalidateQueries({ queryKey: ["cities"] });
-                    setDiagnosisModalOpen(false);
-                  } catch (err) {
-                    console.error("Deactivation failed", err);
-                  }
-                }}
-              >
-                {statusMutation.isPending || isCheckingDiagnosis ? <Loader2 size={18} className={usersStyles.spin} /> : "Proceed with Deactivation"}
-              </button>
+                            {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                              <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                                {Array.isArray(val) ? (
+                                  val.length > 0 ? (
+                                    <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                      {val.map((item, i) => (
+                                        <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                  )
+                                ) : (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {Object.entries(val).map(([subKey, subVal]) => {
+                                      const lk = subKey.toLowerCase();
+                                      if (lk.includes("count")) return null;
+
+                                      if (Array.isArray(subVal)) {
+                                        if (subVal.length === 0) return null;
+                                        return (
+                                          <li key={subKey} style={{ marginBottom: "8px" }}>
+                                            <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                            <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                              {subVal.map((item, i) => (
+                                                <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                              ))}
+                                            </ul>
+                                          </li>
+                                        );
+                                      } else {
+                                        if (!subVal) return null;
+                                        return (
+                                          <li key={subKey} style={{ marginBottom: "8px" }}>
+                                            <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                            <span style={{ marginLeft: "8px", wordBreak: "break-word" }}>{renderItem(subVal)}</span>
+                                          </li>
+                                        );
+                                      }
+                                    }).filter(Boolean)}
+                                    {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
+                      <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                        <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
+                        <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                    <Loader2 className={usersStyles.spin} size={24} style={{ margin: "0 auto 10px", color: "#1089CB" }} />
+                    <p>Loading impact data...</p>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+                <button
+                  className={usersStyles.secondaryBtn}
+                  onClick={() => setDiagnosisModalOpen(false)}
+                  style={{ padding: "8px 24px" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={usersStyles.addNewBtn}
+                  style={{
+                    background: "#dc2626",
+                    color: "white",
+                    padding: "8px 24px",
+                    borderRadius: "6px",
+                    fontWeight: "500",
+                    transition: "background 0.2s",
+                    border: "none",
+                    outline: "none",
+                    cursor: "pointer"
+                  }}
+                  disabled={!diagnosisData || statusMutation.isPending}
+                  onClick={async () => {
+                    const cId = cityToDeactivate._id?.$oid || cityToDeactivate._id;
+                    try {
+                      await updateCityStatusAPI(cId, { status: false, isActive: false, confirmed: true }, false);
+                      queryClient.invalidateQueries({ queryKey: ["cities"] });
+                      setDiagnosisModalOpen(false);
+                    } catch (err) {
+                      console.error("Deactivation failed", err);
+                    }
+                  }}
+                >
+                  {statusMutation.isPending || isCheckingDiagnosis ? <Loader2 size={18} className={usersStyles.spin} /> : "Proceed with Deactivation"}
+                </button>
+              </div>
             </div>
-          </div>
-        </Modal></PermissionGuard>
+          </Modal></PermissionGuard>
       )}
     </div>
   );

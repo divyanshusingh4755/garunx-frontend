@@ -5,7 +5,7 @@ import { PlusCircle, Search, Loader2, X, Plus, Pencil, Check, Trash2 } from "luc
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
 import { fetchPackageFullDetails, bulkSavePackagePricing, fetchResolvedPackagePricing } from "../../../../services/packageServices";
-import { fetchTiers } from "../../../../services/tierServices";
+import { fetchAllTiersForSelection } from "../../../../services/tierServices";
 import { fetchAllTaxes } from "../../../../services/taxServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
@@ -112,8 +112,9 @@ const RelatedPackagePricing = ({ pkg }) => {
 
   // --- 📡 FETCH DATA ---
   const { data: allTiersRes } = useQuery({
-    queryKey: ["allTiersForSelection"],
-    queryFn: fetchTiers,
+    queryKey: ["tiers", "selection"],
+    queryFn: fetchAllTiersForSelection,
+    staleTime: 60 * 1000,
   });
   const allTiersList = useMemo(
     () => allTiersRes?.data || allTiersRes || [],
@@ -289,7 +290,7 @@ const RelatedPackagePricing = ({ pkg }) => {
   const pricingMutation = useMutation({
     mutationFn: (payload) => { if (!canAccess("package_tier_pricing.update")) throw new Error("Access denied"); return bulkSavePackagePricing(payload); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageFullDetails", pkgId]);
+      queryClient.invalidateQueries({ queryKey: ["packageFullDetails", pkgId] });
       setIsPricingModalOpen(false);
       setIsSingleModalOpen(false);
       setPrices({});
@@ -466,7 +467,7 @@ const RelatedPackagePricing = ({ pkg }) => {
       }
       toast.success("Package pricing updated successfully!", { id: tid });
 
-      queryClient.invalidateQueries(["packageFullDetails", pkgId]);
+      queryClient.invalidateQueries({ queryKey: ["packageFullDetails", pkgId] });
       setIsPricingModalOpen(false);
       setPrices({});
       setPriceTypes({});

@@ -24,7 +24,9 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
       return editData?._id ? updateFAQ(editData._id, data) : createFAQ(data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["faqs"]);
+      queryClient.invalidateQueries({
+        queryKey: ["faqs"],
+      });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
     },

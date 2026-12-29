@@ -49,7 +49,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
       return result;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["roles"]);
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
       toast.success(editData?._id ? "Role updated successfully" : "Role created successfully");

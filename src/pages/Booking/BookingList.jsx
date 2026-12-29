@@ -7,7 +7,6 @@ import useListingSelection from "../../components/UI/Table/useListingSelection";
 import { useNavigate } from "react-router-dom";
 import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
 import {
-  Search,
   Download,
   Filter,
   X,
@@ -22,6 +21,9 @@ import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "../Location/locationList.module.css";
 import listing from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import { usePermission } from "../../hooks/usePermission";
 
 const MASTER_COLUMN_CONFIGS = {
   bookingReference: { header: "ID", key: "bookingReference", width: "180px", minWidth: "120px" },
@@ -34,6 +36,11 @@ const MASTER_COLUMN_CONFIGS = {
 };
 
 const BookingList = () => {
+  const { canAccess } = usePermission();
+
+  const canExportBookings =
+    canAccess("booking.read") &&
+    canAccess("booking.export");
   const navigate = useNavigate();
 
   // UI States
@@ -58,7 +65,13 @@ const BookingList = () => {
   });
 
   // API Filter States
-  const [quickSearch, setQuickSearch] = useState("");
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
+  });
   const [tempFilters, setTempFilters] = useState({
     status: "",
     paymentStatus: "",
@@ -75,7 +88,10 @@ const BookingList = () => {
       const requestPage = (page) =>
         fetchBookings({
           searchTerm: appliedFilters.searchTerm || undefined,
-          status: activeStatus !== "All" ? activeStatus : undefined,
+          status: activeStatus !== "All"
+            ? activeStatus
+            : undefined,
+          paymentStatus: appliedFilters.paymentStatus || undefined,
           sortBy: sortConfig.key,
           sortOrder: sortConfig.direction,
           page,
@@ -98,9 +114,12 @@ const BookingList = () => {
   }, [data]);
 
   const handleApplyFilters = () => {
-    setAppliedFilters((prev) => ({
-      ...prev,
-      searchTerm: quickSearch.trim(),
+    const normalizedSearch = quickSearch.trim();
+    // Cancel any pending search and apply the current value.
+    submitSearch(normalizedSearch);
+    setAppliedFilters((previous) => ({
+      ...previous,
+      searchTerm: normalizedSearch,
       status: tempFilters.status,
       paymentStatus: tempFilters.paymentStatus,
     }));
@@ -110,13 +129,10 @@ const BookingList = () => {
   };
 
   const handleResetFilters = () => {
+    clearSearch();
     setTempFilters({ status: "", paymentStatus: "" });
-    setAppliedFilters((prev) => ({
-      ...prev,
-      status: "",
-      paymentStatus: "",
-    }));
-    setQuickSearch(""); setActiveStatus("All"); setAppliedFilters({ searchTerm: "", status: "", paymentStatus: "" });
+    setAppliedFilters({ searchTerm: "", status: "", paymentStatus: "" });
+    setActiveStatus("All");
     setCurrentPage(1);
     setShowFilters(false);
   };
@@ -130,7 +146,21 @@ const BookingList = () => {
   }, []);
 
   const selection = useListingSelection(bookings, JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]), isFetching || isError);
-  const handleExport = () => selection.runExport(BOOKING_ENDPOINTS.EXPORT_BOOKINGS, "bookingIds", "Bookings_Report");
+
+  const handleExport = () => {
+    if (
+      !canExportBookings ||
+      selection.disabled
+    ) {
+      return;
+    }
+
+    return selection.runExport(
+      BOOKING_ENDPOINTS.EXPORT_BOOKINGS,
+      "bookingIds",
+      "Bookings_Report"
+    );
+  };
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -221,21 +251,14 @@ const BookingList = () => {
         <h1 className={commonStyles.title}>Bookings</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => { setQuickSearch(e.target.value); if (!e.target.value.trim()) { setAppliedFilters(prev => ({ ...prev, searchTerm: "" })); setCurrentPage(1); } }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch.trim() }));
-                  if (typeof setCurrentPage === 'function') setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search bookings"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilters({ status: activeStatus === "All" ? "" : activeStatus, paymentStatus: appliedFilters.paymentStatus }); setShowFilters(!showFilters); setShowColManager(false); }}>
@@ -274,9 +297,16 @@ const BookingList = () => {
             )}
           </div>
 
-          <PermissionGuard capability="booking.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "booking.read",
+              "booking.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
 
 

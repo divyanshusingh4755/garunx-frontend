@@ -40,6 +40,8 @@ import listing from "../../styles/listing.module.css";
 import usersStyles from "../Users/users.module.css";
 import { fetchCategories } from "../../services/categoryServices";
 import { fetchPackages } from "../../services/packageServices";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -81,8 +83,12 @@ const ManageService = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const { search: searchTerm, debouncedSearch: appliedSearch, setSearch: setSearchTerm, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setPage(1);
+    },
+  });
   const [appliedFilters, setAppliedFilters] = useState({
     category: "",
   });
@@ -370,16 +376,14 @@ const ManageService = () => {
         <h1 className={commonStyles.title}>Services</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={searchTerm}
-              onChange={(e) => { setSearchTerm(e.target.value); if (!e.target.value.trim()) { setAppliedSearch(""); setPage(1); } }}
-              onKeyDown={(e) => { if (e.key === "Enter") { setAppliedSearch(searchTerm.trim()); setPage(1); } }}
-            />
-          </div>
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search services"
+            className={listing.search}
+          />
 
           {/* --- FILTER --- */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -421,11 +425,15 @@ const ManageService = () => {
                     <button className={commonStyles.resetBtn} onClick={() => {
                       const reset = { category: "" };
                       setTempFilters(reset);
-                      setAppliedFilters(reset); setSearchTerm(""); setAppliedSearch(""); setPage(1);
+                      setAppliedFilters(reset);
+                      clearSearch();
+                      setPage(1);
                       setShowFilters(false);
                     }}>Reset</button>
                     <button className={commonStyles.applyBtn} onClick={() => {
-                      setAppliedFilters(tempFilters); setAppliedSearch(searchTerm.trim()); setPage(1);
+                      setAppliedFilters(tempFilters);
+                      submitSearch(searchTerm);
+                      setPage(1);
                       setShowFilters(false);
                     }}>Apply</button>
                   </div>
@@ -434,9 +442,16 @@ const ManageService = () => {
             )}
           </div>
 
-          <PermissionGuard capability="service.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "service.read",
+              "service.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           {/* --- SETTINGS (Column Manager) --- */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>

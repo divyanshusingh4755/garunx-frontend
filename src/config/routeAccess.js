@@ -1,5 +1,5 @@
 import { isFeaturePathEnabled } from './featureFlags';
-import { navigationAccess } from './navigationAccess';
+import { matchesNavigationAccess, navigationAccess } from './navigationAccess';
 
 export const routeAccess = Object.freeze({
   ...navigationAccess,
@@ -20,13 +20,30 @@ export const routeAccess = Object.freeze({
   '/payments/refunds/:id': navigationAccess['/payments/refunds'],
   '/payments/transactions/:id': navigationAccess['/payments/transactions'],
   '/payments/wallets/:id': navigationAccess['/payments/wallets'],
-  '/payments/withdrawals/:id': navigationAccess['/payments/withdrawals'],
+  '/payments/withdrawals/:id': [
+    'wallet.withdrawal.read',
+    'finance.wallet_read',
+    'finance.ledger_read',
+  ],
 });
 
 export function isRouteAllowed(path, access) {
-  if (!isFeaturePathEnabled(path) || !access.isReady || !Object.hasOwn(routeAccess, path)) return false;
+  if (
+    !isFeaturePathEnabled(path) ||
+    !access.isReady ||
+    !Object.hasOwn(routeAccess, path)
+  ) {
+    return false;
+  }
+
+  if (Object.hasOwn(navigationAccess, path)) {
+    return matchesNavigationAccess(path, access);
+  }
+
   const required = routeAccess[path];
-  return required.length === 0 || access.canAll(required);
+
+  return required.length === 0 ||
+    access.canAll(required);
 }
 
 export function firstAllowedRoute(access, candidates = Object.keys(navigationAccess)) {

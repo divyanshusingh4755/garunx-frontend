@@ -17,7 +17,9 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
     mutationFn: (data) =>
       editData?._id ? updateTier(editData._id, data) : createTier(data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["tiers"]);
+      queryClient.invalidateQueries({
+        queryKey: ["tiers"],
+      });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
     },
@@ -27,7 +29,7 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
     e.preventDefault();
     if (!formData.name.trim()) return toast.error("Tier name is required");
     if (!formData.tierReference.trim()) return toast.error("Tier reference is required");
-    
+
     mutation.mutate(formData);
   };
 
@@ -45,7 +47,7 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
               onChange={(e) => {
                 const name = e.target.value;
                 // Auto-generate reference logic
-                const ref = name.trim() 
+                const ref = name.trim()
                   ? name.trim().toUpperCase().replace(/\s+/g, '_') + "_PLAN"
                   : "";
                 setFormData({ ...formData, name, tierReference: ref });

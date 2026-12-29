@@ -53,16 +53,25 @@ import {
   fetchComponentItems,
 } from "../../services/productServices";
 import {
-  fetchLocations,
+  fetchAllLocationsForSelection,
   uploadLocationImage,
 } from "../../services/locationServices";
-import { fetchTiers } from "../../services/tierServices";
+import {
+  fetchAllTiersForSelection,
+} from "../../services/tierServices";
+import {
+  matchesLocationSearch,
+  matchesTierSearch,
+  formatLocationOption,
+} from "../catalogueSelection.mjs";
 import { fetchAllTaxes } from "../../services/taxServices";
 import Modal from "../../components/UI/Modal/Modal";
 import Loader from "../../components/UI/Loader/Loader";
 import RichTextEditor from "../../components/UI/RichTextEditor";
 import Table from "../../components/UI/Table/Table";
 import styles from "./serviceDetail.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -150,10 +159,26 @@ const ServiceDetail = () => {
 
   const [isTierDropdownOpen, setIsTierDropdownOpen] = useState(false);
   const tierDropdownRef = useRef(null);
-  const [tierSearch, setTierSearch] = useState("");
+  const {
+    search: tierSearch,
+    debouncedSearch: appliedTierSearch,
+    setSearch: setTierSearch,
+    submitSearch: submitTierSearch,
+    clearSearch: clearTierSearch,
+  } = useDebouncedSearch({
+    delay: 400,
+  });
 
   // Search/Filters
-  const [locationSearch, setLocationSearch] = useState("");
+  const {
+    search: locationSearch,
+    debouncedSearch: appliedLocationSearch,
+    setSearch: setLocationSearch,
+    submitSearch: submitLocationSearch,
+    clearSearch: clearLocationSearch,
+  } = useDebouncedSearch({
+    delay: 400,
+  });
   const [selectedPricingTierId, setSelectedPricingTierId] = useState(null);
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
   const [selectedPricingLocIds, setSelectedPricingLocIds] = useState([]);
@@ -210,7 +235,7 @@ const ServiceDetail = () => {
 
           if (reasons.length === 0) {
             updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true).then(() => {
-              queryClient.invalidateQueries(["serviceDetail", id]);
+              queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
               toast.success(`Service "${serviceObj.name}" is now fully configured and AUTO-ACTIVATED! 🚀`, { duration: 5000, icon: "✨" });
             }).catch(console.error);
           }
@@ -237,10 +262,20 @@ const ServiceDetail = () => {
     enabled: !!id && activeTab === "Sub Service",
   });
 
-  const { data: allTiersRes } = useQuery({
-    queryKey: ["allTiersForSelection"],
-    queryFn: fetchTiers,
-    enabled: true,
+  const {
+    data: allTiersRes,
+    isFetching: isFetchingTiers,
+    isError: isTiersError,
+    refetch: refetchTiers,
+  } = useQuery({
+    queryKey: [
+      "tiers",
+      "selection",
+    ],
+
+    queryFn: fetchAllTiersForSelection,
+
+    staleTime: 60 * 1000,
   });
   const allTiersList = useMemo(
     () => allTiersRes?.data || allTiersRes || [],
@@ -355,14 +390,55 @@ const ServiceDetail = () => {
     [allMappingsRes],
   );
 
-  const { data: allLocationsRes } = useQuery({
-    queryKey: ["allLocationsForSelection"],
-    queryFn: fetchLocations,
-    enabled: activeTab === "Location",
+  const {
+    data: allLocationsRes,
+    isFetching: isFetchingLocations,
+    isError: isLocationsError,
+    refetch: refetchLocations,
+  } = useQuery({
+    queryKey: [
+      "locations",
+      "selection",
+    ],
+
+    queryFn: fetchAllLocationsForSelection,
+
+    staleTime: 60 * 1000,
   });
   const allLocationsList = useMemo(
     () => allLocationsRes?.data || allLocationsRes || [],
     [allLocationsRes],
+  );
+
+  const filteredLocationOptions = useMemo(
+    () =>
+      allLocationsList.filter(loc =>
+        matchesLocationSearch(
+          loc,
+          appliedLocationSearch
+        )
+      ),
+
+    [
+      allLocationsList,
+      appliedLocationSearch,
+    ]
+  );
+
+
+  const filteredTierOptions = useMemo(
+    () =>
+      allTiersList.filter(tier =>
+        matchesTierSearch(
+          tier,
+          appliedTierSearch
+        )
+      ),
+
+    [
+      allTiersList,
+      appliedTierSearch,
+    ]
   );
 
   const { data: allComponentsRes } = useQuery({
@@ -394,7 +470,7 @@ const ServiceDetail = () => {
   const updateMutation = useMutation({
     mutationFn: (payload) => { if (!canAccess("service.update")) throw new Error("Access denied"); return updateService(id, payload); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
       setEditingField(null);
       toast.success("Service updated!");
     },
@@ -403,8 +479,8 @@ const ServiceDetail = () => {
   const createSubMutation = useMutation({
     mutationFn: (payload) => { if (!canAccess("sub_service_component.create")) throw new Error("Access denied"); return createSubservice({ ...payload, serviceId: id, isActive: true }); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
-      queryClient.invalidateQueries(["subservices", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
+      queryClient.invalidateQueries({ queryKey: ["subservices", id] });
       setIsSubserviceModalOpen(false);
       setNewSubData({ name: "", description: "" });
       toast.success("Sub-service created!");
@@ -414,8 +490,8 @@ const ServiceDetail = () => {
   const updateSubGlobalMutation = useMutation({
     mutationFn: ({ subId, payload }) => { if (!canAccess("sub_service_component.update")) throw new Error("Access denied"); return updateSubserviceGlobal(subId, { ...payload, serviceId: id }); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
-      queryClient.invalidateQueries(["subservices", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
+      queryClient.invalidateQueries({ queryKey: ["subservices", id] });
       setIsSubserviceModalOpen(false);
       setSelectedSubId(null);
       setNewSubData({ name: "", description: "" });
@@ -426,15 +502,15 @@ const ServiceDetail = () => {
   const deleteSubGlobalMutation = useMutation({
     mutationFn: ({ subId, newStatus }) => { if (!canAccess("sub_service_component.status")) throw new Error("Access denied"); return deleteSubserviceGlobal(subId, newStatus); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
-      queryClient.invalidateQueries(["subservices", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
+      queryClient.invalidateQueries({ queryKey: ["subservices", id] });
     },
   });
 
   const addLocationsMutation = useMutation({
     mutationFn: (locationIds) => { if (!canAccess("service.manage_locations")) throw new Error("Access denied"); return addServiceLocations(id, locationIds); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
       setIsLocationModalOpen(false);
       setSelectedLocIds([]);
     },
@@ -443,14 +519,14 @@ const ServiceDetail = () => {
   const removeLocationMutation = useMutation({
     mutationFn: (locId) => { if (!canAccess("service.manage_locations")) throw new Error("Access denied"); return removeServiceLocation(id, locId); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
     },
   });
 
   const addTiersMutation = useMutation({
     mutationFn: (tierIds) => { if (!canAccess("service.manage_tiers")) throw new Error("Access denied"); return addServiceTiers(id, tierIds); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
       setIsTierModalOpen(false);
       setSelectedTierIds([]);
     },
@@ -459,7 +535,7 @@ const ServiceDetail = () => {
   const removeTierMutation = useMutation({
     mutationFn: (tierId) => { if (!canAccess("service.manage_tiers")) throw new Error("Access denied"); return removeServiceTier(id, tierId); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
     },
   });
 
@@ -471,7 +547,7 @@ const ServiceDetail = () => {
       return bulkCreateServiceComponents(payload, payload.isDelete);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
       setIsServiceComponentModalOpen(false);
       setTempComponents([]);
       setServiceCompTierIds([]);
@@ -481,9 +557,9 @@ const ServiceDetail = () => {
   const pricingMutation = useMutation({
     mutationFn: (payload) => { if (!canAccess("service_pricing.update")) throw new Error("Access denied"); return bulkUpdateServicePricing(payload, payload.isDelete); },
     onSuccess: () => {
-      queryClient.invalidateQueries(["serviceDetail", id]);
-      queryClient.invalidateQueries(["serviceFullPricing", id]);
-      queryClient.invalidateQueries(["servicePricingResolve", id]);
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
+      queryClient.invalidateQueries({ queryKey: ["serviceFullPricing", id] });
+      queryClient.invalidateQueries({ queryKey: ["servicePricingResolve", id] });
       setIsPricingModalOpen(false);
       setIsSingleModalOpen(false);
       setBulkPrices({});
@@ -874,7 +950,7 @@ const ServiceDetail = () => {
                     try {
                       if (!canAccess("service.status")) { toast.error("Activation requires service.status"); return; }
                       await updateServiceStatusAPI(id, { isActive: true, confirmed: true }, true);
-                      queryClient.invalidateQueries(["serviceDetail", id]);
+                      queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
                       toast.success(`Service has been AUTO-ACTIVATED successfully!`);
                     } catch {
                       // Error handled in API
@@ -2344,8 +2420,8 @@ const ServiceDetail = () => {
                             }
                             toast.success("Service pricing updated successfully!", { id: tid });
 
-                            queryClient.invalidateQueries(["serviceDetail", id]);
-                            queryClient.invalidateQueries(["serviceFullPricing", id]);
+                            queryClient.invalidateQueries({ queryKey: ["serviceDetail", id] });
+                            queryClient.invalidateQueries({ queryKey: ["serviceFullPricing", id] });
                             setIsPricingModalOpen(false);
                             setBulkPrices({});
                           } catch {
@@ -2451,7 +2527,7 @@ const ServiceDetail = () => {
               isOpen={true}
               onClose={() => {
                 setIsLocationModalOpen(false);
-                setLocationSearch("");
+                clearLocationSearch();
               }}
               title="Add Locations"
             >
@@ -2527,42 +2603,55 @@ const ServiceDetail = () => {
                       }}
                     >
                       <div
-                        style={{ position: "relative", marginBottom: "10px" }}
+                        style={{ marginBottom: "10px" }}
+                        onClick={(event) => event.stopPropagation()}
                       >
-                        <Search
-                          size={16}
-                          style={{
-                            position: "absolute",
-                            left: "10px",
-                            top: "50%",
-                            transform: "translateY(-50%)",
-                            color: "#a3aed0",
-                          }}
-                        />
-                        <input
-                          type="text"
-                          placeholder="Search locations..."
-                          style={{
-                            width: "100%",
-                            padding: "8px 10px 8px 35px",
-                            borderRadius: "8px",
-                            border: "1px solid #f1f5f9",
-                            outline: "none",
-                          }}
+                        <SearchInput
                           value={locationSearch}
-                          onChange={(e) => setLocationSearch(e.target.value)}
-                          onClick={(e) => e.stopPropagation()}
+                          onChange={setLocationSearch}
+                          onSearch={submitLocationSearch}
+                          ariaLabel="Search service locations"
+                          fullWidth
                         />
                       </div>
 
                       <div style={{ maxHeight: "200px", overflowY: "auto" }}>
-                        {allLocationsList
-                          .filter((loc) =>
-                            (loc.name || loc.cityName || "")
-                              .toLowerCase()
-                              .includes(locationSearch.toLowerCase()),
-                          )
-                          .map((loc) => {
+                        {isLocationsError ? (
+                          <div style={{ padding: 12, textAlign: "center" }}>
+                            <p>Unable to load locations.</p>
+
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                refetchLocations();
+                              }}
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        ) : isFetchingLocations ? (
+                          <div style={{ padding: 12, textAlign: "center" }}>
+                            <Loader2
+                              size={18}
+                              className="gx-spin"
+                            />
+                          </div>
+                        ) : filteredLocationOptions.length === 0 ? (
+                          <div
+                            style={{
+                              padding: 12,
+                              textAlign: "center",
+                              color: "#94a3b8",
+                              fontSize: "13px",
+                            }}
+                          >
+                            No locations found
+                          </div>
+                        ) : null}
+                        {!isLocationsError &&
+                          !isFetchingLocations &&
+                          filteredLocationOptions.map((loc) => {
                             const locId = findId(loc);
                             const isSelected = selectedLocIds.includes(locId);
 
@@ -2593,7 +2682,7 @@ const ServiceDetail = () => {
                                     fontWeight: isSelected ? 600 : 400,
                                   }}
                                 >
-                                  {loc.name || loc.cityName}
+                                  {formatLocationOption(loc)}
                                 </span>
                                 {isSelected && (
                                   <Check size={14} color="#1089cb" />
@@ -2667,7 +2756,7 @@ const ServiceDetail = () => {
                     onClick={() => {
                       setIsLocationModalOpen(false);
                       setSelectedLocIds([]);
-                      setLocationSearch("");
+                      clearLocationSearch();
                       setIsLocPricingDropdownOpen(false);
                     }}
                   >
@@ -2783,42 +2872,55 @@ const ServiceDetail = () => {
                       }}
                     >
                       <div
-                        style={{ position: "relative", marginBottom: "10px" }}
+                        style={{ marginBottom: "10px" }}
+                        onClick={(event) => event.stopPropagation()}
                       >
-                        <Search
-                          size={16}
-                          style={{
-                            position: "absolute",
-                            left: "10px",
-                            top: "50%",
-                            transform: "translateY(-50%)",
-                            color: "#a3aed0",
-                          }}
-                        />
-                        <input
-                          type="text"
-                          placeholder="Search tiers..."
-                          style={{
-                            width: "100%",
-                            padding: "8px 10px 8px 35px",
-                            borderRadius: "8px",
-                            border: "1px solid #f1f5f9",
-                            outline: "none",
-                          }}
+                        <SearchInput
                           value={tierSearch}
-                          onChange={(e) => setTierSearch(e.target.value)}
-                          onClick={(e) => e.stopPropagation()}
+                          onChange={setTierSearch}
+                          onSearch={submitTierSearch}
+                          ariaLabel="Search service tiers"
+                          fullWidth
                         />
                       </div>
 
                       <div style={{ maxHeight: "200px", overflowY: "auto" }}>
-                        {allTiersList
-                          .filter((tier) =>
-                            (tier.name || tier.tierName || "")
-                              .toLowerCase()
-                              .includes(tierSearch.toLowerCase()),
-                          )
-                          .map((tier) => {
+                        {isTiersError ? (
+                          <div style={{ padding: 12, textAlign: "center" }}>
+                            <p>Unable to load tiers.</p>
+
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                refetchTiers();
+                              }}
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        ) : isFetchingTiers ? (
+                          <div style={{ padding: 12, textAlign: "center" }}>
+                            <Loader2
+                              size={18}
+                              className="gx-spin"
+                            />
+                          </div>
+                        ) : filteredTierOptions.length === 0 ? (
+                          <div
+                            style={{
+                              padding: 12,
+                              textAlign: "center",
+                              color: "#94a3b8",
+                              fontSize: "13px",
+                            }}
+                          >
+                            No tiers found
+                          </div>
+                        ) : null}
+                        {!isTiersError &&
+                          !isFetchingTiers &&
+                          filteredTierOptions.map((tier) => {
                             const tierId = findId(tier);
                             const isSelected = selectedTierIds.includes(tierId);
 
@@ -2922,7 +3024,7 @@ const ServiceDetail = () => {
                     onClick={() => {
                       setIsTierModalOpen(false);
                       setSelectedTierIds([]);
-                      setTierSearch("");
+                      clearTierSearch();
                       setIsTierDropdownOpen(false);
                     }}
                   >

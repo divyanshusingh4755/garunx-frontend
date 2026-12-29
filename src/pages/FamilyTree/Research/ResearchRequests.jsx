@@ -1,4 +1,7 @@
-import React, { useState, useMemo } from "react";
+import React, {
+    useState,
+    useMemo,
+} from "react";
 import { Eye, Filter, X, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +13,8 @@ import styles from "../users.module.css";
 import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { formatStatus, formatDate, formatAmount, getEntityId } from "./researchUtils";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
 
 const PAGE_LIMIT = 17;
 
@@ -21,31 +26,37 @@ const RESEARCH_STATUSES = [
     { label: "Cancelled", value: "CANCELLED" },
 ];
 
-const PAYMENT_STATUSES = [
-    { label: "All Payment Statuses", value: "" },
-    { label: "Pending", value: "PENDING" },
-    { label: "Paid", value: "PAID" },
-    { label: "Failed", value: "FAILED" },
-    { label: "Refund Pending", value: "REFUND_PENDING" },
-    { label: "Refunded", value: "REFUNDED" },
-    { label: "Refund Failed", value: "REFUND_FAILED" },
-];
-
-const INITIAL_FILTERS = {
-    paymentStatus: "",
-};
-
 const ResearchRequests = () => {
     const navigate = useNavigate();
 
     // --- UI States ---
     const [page, setPage] = useState(1);
     const [activeStatus, setActiveStatus] = useState("");
-    const [showFilters, setShowFilters] = useState(false);
-    const [tempFilters, setTempFilters] = useState({ ...INITIAL_FILTERS });
-    const [appliedFilters, setAppliedFilters] = useState({ ...INITIAL_FILTERS });
+    const {
+        search,
+        debouncedSearch: appliedSearch,
+        setSearch,
+        submitSearch,
+    } = useDebouncedSearch({
+        delay: 400,
+
+        onSearch: () => {
+            setPage(1);
+        },
+    });
 
     // --- API Fetch ---
+    const requestParams = {
+        page,
+        limit: PAGE_LIMIT,
+
+        status:
+            activeStatus || undefined,
+
+        searchTerm:
+            appliedSearch || undefined,
+    };
+
     const {
         data: apiResponse,
         isLoading,
@@ -54,41 +65,36 @@ const ResearchRequests = () => {
         error,
         refetch,
     } = useQuery({
-        queryKey: ["familyResearchRequests", page, activeStatus, appliedFilters,],
-        queryFn: async () => {
-            const requestPage = (requestedPage) =>
-                fetchFamilyResearchRequests({
-                    page: requestedPage,
-                    limit: PAGE_LIMIT,
-                    status: activeStatus || undefined,
-                    paymentStatus: appliedFilters.paymentStatus || undefined,
-                });
-            const result = await requestPage(page);
-            const lastPage = Math.max(result?.data?.pagination?.totalPages ?? 1, 1);
-            return page > lastPage ? requestPage(lastPage) : result;
-        },
+        queryKey: [
+            "familyResearchRequests",
+            page,
+            activeStatus,
+            appliedSearch,
+        ],
+
+        queryFn: () =>
+            fetchFamilyResearchRequests(requestParams),
 
         retry: false,
     });
 
-    const requests = apiResponse?.data?.requests || [];
-    const pagination = apiResponse?.data?.pagination;
-    const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
-    const pageToShow = Math.min(page, totalPages);
+    const requests =
+        apiResponse?.data?.requests || [];
 
-    // --- Filter Handlers ---
-    const handleApplyFilters = () => {
-        setAppliedFilters({ ...tempFilters });
-        setPage(1);
-        setShowFilters(false);
-    };
+    const pagination =
+        apiResponse?.data?.pagination;
 
-    const handleResetFilters = () => {
-        setTempFilters({ ...INITIAL_FILTERS });
-        setAppliedFilters({ ...INITIAL_FILTERS });
-        setPage(1);
-        setShowFilters(false);
-    };
+    const totalPages = Math.max(
+        pagination?.totalPages ?? 1,
+        1
+    );
+
+    const pageToShow = Math.min(
+        page,
+        totalPages
+    );
+
+    // Synchronize page state after result count changes.
 
     const handleStatusChange = (status) => {
         setActiveStatus(status);
@@ -193,107 +199,14 @@ const ResearchRequests = () => {
                     Research Requests
                 </h1>
 
-                <div className={`${commonStyles.actions} ${listStyles.actions}`}>
-                    {/* --- Filter Section --- */}
-                    <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
-                        <button
-                            type="button"
-                            className={commonStyles.secondaryBtn}
-                            onClick={() => {
-                                setTempFilters({ ...appliedFilters });
-                                setShowFilters(!showFilters);
-                            }}
-                        >
-                            <Filter size={14} />
-                            Filter
-                        </button>
-
-                        {showFilters && (
-                            <>
-                                <div
-                                    className={commonStyles.invisibleOverlay}
-                                    onClick={() => setShowFilters(false)}
-                                />
-
-                                <div className={`${commonStyles.filterPopup} ${listStyles.filterPopup}`}>
-                                    <div className={commonStyles.popupHeader}>
-                                        <span>Filter Research Requests</span>
-
-                                        <button type="button" className={listStyles.closeButton} aria-label="Close filters" onClick={() => setShowFilters(false)}><X size={14} /></button>
-                                    </div>
-
-                                    <div
-                                        className={commonStyles.popupBody}
-                                    >
-                                        <div
-                                            className={commonStyles.inputBox}
-                                        >
-                                            <label htmlFor="paymentStatus">
-                                                Payment Status
-                                            </label>
-
-                                            <select
-                                                id="paymentStatus"
-                                                value={tempFilters.paymentStatus}
-                                                onChange={(e) =>
-                                                    setTempFilters((previous) => ({
-                                                        ...previous,
-                                                        paymentStatus: e.target.value,
-                                                    }))
-                                                }
-                                            >
-                                                {PAYMENT_STATUSES.map(
-                                                    (status) => (
-                                                        <option
-                                                            key={status.value}
-                                                            value={status.value}
-                                                        >
-                                                            {status.label}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div
-                                        className={`${commonStyles.popupFooter} ${listStyles.filterFooter}`}
-                                    >
-                                        <button
-                                            type="button"
-                                            className={commonStyles.resetBtn}
-                                            onClick={handleResetFilters}
-                                        >
-                                            Reset
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            className={commonStyles.applyBtn}
-                                            onClick={handleApplyFilters}
-                                        >
-                                            Apply
-                                        </button>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-                    {/* --- Refresh Button --- */}
-                    <button
-                        type="button"
-                        className={commonStyles.secondaryBtn}
-                        onClick={() => refetch()}
-                        disabled={isFetching}
-                    >
-                        <RefreshCw
-                            size={14}
-                            className={isFetching ? commonStyles.spin : ""}
-                        />
-                        Refresh
-                    </button>
-                </div>
+                <SearchInput
+                    value={search}
+                    onChange={setSearch}
+                    onSearch={submitSearch}
+                    ariaLabel="Search research requests"
+                    maxLength={120}
+                    className={listStyles.search}
+                />
             </div>
 
             {/* --- Research Status Tabs --- */}
@@ -334,7 +247,7 @@ const ResearchRequests = () => {
                             <Table
                                 columns={columns}
                                 data={requests}
-                                loading={isLoading}
+                                loading={isLoading || isFetching}
                             />
                         </div>
 

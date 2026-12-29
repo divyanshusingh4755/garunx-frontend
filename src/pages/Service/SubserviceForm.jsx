@@ -83,8 +83,8 @@ const SubserviceForm = ({ serviceId, subservice, onClose }) => {
       return true;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["services"]);
-      queryClient.invalidateQueries(["serviceDetail", serviceId]);
+      queryClient.invalidateQueries({ queryKey: ["services"] });
+      queryClient.invalidateQueries({ queryKey: ["serviceDetail", serviceId] });
       toast.success(subservice ? "Sub-service updated successfully" : "Sub-service added successfully");
       onClose();
     }

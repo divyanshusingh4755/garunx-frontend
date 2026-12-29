@@ -1,6 +1,6 @@
 import { usePermission } from "../../../hooks/usePermission";
 import listing from "../../../styles/listing.module.css";
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, CheckCircle, XCircle } from "lucide-react";
 import { fetchAdminApplications, decideAdminApplication } from "../../../services/authServices";
@@ -10,6 +10,8 @@ import Pagination from "../../../components/UI/Pagination/Pagination";
 import { toast } from "react-hot-toast";
 import Modal from "../../../components/UI/Modal/Modal";
 import commonStyles from "../../../styles/manageLayout.module.css";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
 
 const PAGE_LIMIT = 17;
 
@@ -93,12 +95,28 @@ const ManageAdminApplications = () => {
     const { canAccess } = usePermission();
     const canDecide = canAccess("admin.create");
     const [status, setStatus] = useState("PENDING");
-    const [search, setSearch] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
+    const { search, debouncedSearch, setSearch, submitSearch, clearSearch } = useDebouncedSearch({
+        delay: 400,
+        onSearch: () => {
+            setCurrentPage(1);
+        },
+    });
     const queryClient = useQueryClient();
     const [selectedApplication, setSelectedApplication] = useState(null);
     const [decision, setDecision] = useState(null);
     const [decisionError, setDecisionError] = useState("");
+
+    const requestParams = {
+        status,
+
+        page: currentPage,
+
+        limit: PAGE_LIMIT,
+
+        searchTerm:
+            debouncedSearch || undefined,
+    };
 
     const {
         data: response,
@@ -108,13 +126,22 @@ const ManageAdminApplications = () => {
         error,
         refetch,
     } = useQuery({
-        queryKey: ["adminApplications", status],
-        queryFn: () => fetchAdminApplications(status),
+        queryKey: [
+            "adminApplications",
+            status,
+            currentPage,
+            debouncedSearch,
+        ],
+
+        queryFn: () =>
+            fetchAdminApplications(requestParams),
+
         enabled: canDecide,
+
         retry: false,
+
         staleTime: 30 * 1000,
     });
-
 
     const decisionMutation = useMutation({
         mutationFn: ({ applicationId, decision }) => {
@@ -145,32 +172,44 @@ const ManageAdminApplications = () => {
         },
     });
 
+    // Records returned by the backend for the current page.
+    const paginatedApplications =
+        Array.isArray(response?.data)
+            ? response.data
+            : [];
 
-    const applications = useMemo(() => Array.isArray(response?.data) ? response.data : [], [response]);
-    const filteredApplications = useMemo(() => {
-        const term = search.trim().toLowerCase();
-        if (!term) return applications;
+    // Total records matching the current status and search.
+    const totalItems = Number(
+        response?.total ?? 0
+    );
 
-        return applications.filter((application) => [application.fullName, application.email, application.phoneNumber, getEntityId(application)].some((value) => String(value || "").toLowerCase().includes(term)));
-    }, [applications, search]);
+    // Total matching pages.
+    const totalPages = Math.max(
+        1,
+        Number(response?.totalPages ?? 1)
+    );
 
-    const totalPages = Math.max(Math.ceil(filteredApplications.length / PAGE_LIMIT), 1);
-    const activePage = Math.min(currentPage, totalPages);
+    const activePage = Math.min(
+        currentPage,
+        totalPages
+    );
 
-    const paginatedApplications = useMemo(() => {
-        const start = (activePage - 1) * PAGE_LIMIT;
-        return filteredApplications.slice(start, start + PAGE_LIMIT);
-    }, [filteredApplications, activePage]);
 
     const handleStatusChange = (nextStatus) => {
         setStatus(nextStatus);
         setCurrentPage(1);
-        setSearch("");
+        clearSearch();
     };
 
 
     const openDecisionModal = (application, nextDecision) => {
-        if (!canDecide || decisionMutation.isPending) return;
+        if (
+            !canDecide ||
+            isFetching ||
+            decisionMutation.isPending
+        ) {
+            return;
+        }
         if (application.status !== "PENDING") {
             toast.error("Only pending applications can be processed.");
             return;
@@ -280,7 +319,11 @@ const ManageAdminApplications = () => {
                             className={commonStyles.viewBtn}
                             title="Approve Application"
                             aria-label="Approve Application"
-                            disabled={decisionMutation.isPending || row.status !== "PENDING"}
+                            disabled={
+                                isFetching ||
+                                decisionMutation.isPending ||
+                                row.status !== "PENDING"
+                            }
                             onClick={() => openDecisionModal(row, "APPROVED")}
                         >
                             <CheckCircle size={18} />
@@ -291,7 +334,11 @@ const ManageAdminApplications = () => {
                             className={commonStyles.deleteBtn}
                             title="Reject Application"
                             aria-label="Reject Application"
-                            disabled={decisionMutation.isPending || row.status !== "PENDING"}
+                            disabled={
+                                isFetching ||
+                                decisionMutation.isPending ||
+                                row.status !== "PENDING"
+                            }
                             onClick={() => openDecisionModal(row, "REJECTED")}
                         >
                             <XCircle size={18} />
@@ -312,19 +359,14 @@ const ManageAdminApplications = () => {
                 </h1>
 
                 <div className={`${commonStyles.actions} ${listing.actions}`}>
-                    <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-                        <input
-                            type="search"
-                            placeholder="Search Applications..."
-                            aria-label="Search admin applications"
-                            className={commonStyles.searchInput}
-                            value={search}
-                            onChange={(event) => {
-                                setSearch(event.target.value);
-                                setCurrentPage(1);
-                            }}
-                        />
-                    </div>
+                    <SearchInput
+                        value={search}
+                        onChange={setSearch}
+                        onSearch={submitSearch}
+                        ariaLabel="Search admin applications"
+                        maxLength={100}
+                        className={listing.search}
+                    />
 
                     <button
                         type="button"
@@ -396,13 +438,15 @@ const ManageAdminApplications = () => {
                                 loading={isFetching}
                             />
                         </div>
-                        <div className={listing.paginationShell}><Pagination
-                            currentPage={activePage}
-                            totalPages={totalPages}
-                            totalItems={filteredApplications.length}
-                            onPageChange={setCurrentPage}
-                            itemName="applications"
-                        /></div>
+                        <div className={listing.paginationShell}>
+                            <Pagination
+                                currentPage={activePage}
+                                totalPages={totalPages}
+                                totalItems={totalItems}
+                                onPageChange={setCurrentPage}
+                                itemName="applications"
+                            />
+                        </div>
                     </div>
                 </>
             )}

@@ -16,6 +16,8 @@ import usersStyles from "../Users/users.module.css";
 import detailStyles from "../Location/City/addCity.module.css";
 import { toast } from "react-hot-toast";
 import Pagination from "../../components/UI/Pagination/Pagination";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Tax Name", key: "name", sortable: true },
@@ -33,13 +35,17 @@ const TaxManagement = () => {
   const [showColManager, setShowColManager] = useState(false);
 
   // Search & Filter
-  const [view, setView] = useState("list"); // "list" or "detail"
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const [view, setView] = useState("list");
   const [activeStatus, setActiveStatus] = useState("All");
   const [sortConfig, setSortConfig] = useState({ key: "name", direction: "asc" });
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 17;
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
   // Inline edit states for Detail view
   const [editingField, setEditingField] = useState(null);
@@ -54,10 +60,7 @@ const TaxManagement = () => {
     "isActive",
   ]);
 
-  // Debounce Search Logic
-
-
-  const { data: taxesData, isLoading, isError, refetch } = useQuery({
+  const { data: taxesData, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["taxes", "listing"],
     queryFn: () => collectPages(fetchTaxPage),
   });
@@ -238,7 +241,7 @@ const TaxManagement = () => {
     return cols;
   }, [visibleKeys, toggleMutation]);
 
-  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedSearch, sortConfig]), isLoading || isError);
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedSearch, sortConfig]), isLoading || isError || isFetching);
   const handleExport = () => selection.runExport("/tax/export", "taxProfileIds", "Taxes_Report");
 
   if (view === "detail" && selectedTax) {
@@ -354,25 +357,24 @@ const TaxManagement = () => {
         <h1 className={commonStyles.title}>Tax Management</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search taxes"
+            className={listing.search}
+          />
 
-          <PermissionGuard capability="tax_profile.export"><button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "tax_profile.read",
+              "tax_profile.export",
+            ]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button

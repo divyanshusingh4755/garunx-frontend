@@ -50,8 +50,8 @@ const PackageDetail = () => {
           if (actualIssues.length === 0) {
             // Background auto-activate
             updatePackageStatus(id, true).then(() => {
-              queryClient.invalidateQueries(["packageDetail", id]);
-              queryClient.invalidateQueries(["packages"]);
+              queryClient.invalidateQueries({ queryKey: ["packageDetail", id] });
+              queryClient.invalidateQueries({ queryKey: ["packages"] });
               toast.success(`Package "${pkg.name}" is now fully configured and AUTO-ACTIVATED! 🚀`, { duration: 5000, icon: "✨" });
             }).catch(console.error);
           }
@@ -136,7 +136,7 @@ const PackageDetail = () => {
                   if (actualIssues.length === 0) {
                     try {
                       await updatePackageStatus(id, true);
-                      queryClient.invalidateQueries(["packageDetail", id]);
+                      queryClient.invalidateQueries({ queryKey: ["packageDetail", id] });
                       toast.success(`Package has been AUTO-ACTIVATED successfully!`);
                     } catch {
                       toast.error("Auto-activation failed.");

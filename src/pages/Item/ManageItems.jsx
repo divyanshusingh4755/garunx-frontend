@@ -14,13 +14,19 @@ import usersStyles from "../Users/users.module.css";
 import listing from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const ManageItems = () => {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
   const [view, setView] = useState("list"); // "list" or "detail"
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -70,8 +76,20 @@ const ManageItems = () => {
   const totalPages = Math.max(1, itemsRes?.totalPages ?? 1);
   const pageToShow = Math.min(currentPage, totalPages);
   const paginatedData = itemsList;
-  const handleApplyFilters = () => { setActiveStatus(tempFilters.status || "All"); setAppliedSearch(quickSearch.trim()); setCurrentPage(1); setShowFilters(false); };
-  const handleResetFilters = () => { setTempFilters({ status: "" }); setActiveStatus("All"); setQuickSearch(""); setAppliedSearch(""); setCurrentPage(1); setShowFilters(false); };
+  const handleApplyFilters = () => {
+    setActiveStatus(tempFilters.status || "All");
+    submitSearch(quickSearch);
+    setCurrentPage(1);
+    setShowFilters(false);
+  };
+
+  const handleResetFilters = () => {
+    setTempFilters({ status: "" });
+    setActiveStatus("All");
+    clearSearch();
+    setCurrentPage(1);
+    setShowFilters(false);
+  };
 
   const handleInlineSave = (key) => {
     if (!selectedItem || updateMutation.isPending) return;
@@ -230,21 +248,14 @@ const ManageItems = () => {
         <h1 className={commonStyles.title}>Component Items</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => { setQuickSearch(e.target.value); if (!e.target.value.trim()) { setAppliedSearch(""); setCurrentPage(1); } }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch.trim());
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search items"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilters({ status: activeStatus === "All" ? "" : activeStatus }); setShowFilters(!showFilters); setShowColManager(false); }}>
@@ -277,9 +288,16 @@ const ManageItems = () => {
             )}
           </div>
 
-          <PermissionGuard capability="component_item.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "component_item.read",
+              "component_item.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>

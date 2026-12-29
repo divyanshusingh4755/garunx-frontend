@@ -1,11 +1,19 @@
 import useListingSelection from "../../../components/UI/Table/useListingSelection";
 import listing from "../../../styles/listing.module.css";
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Eye, Download, Settings2, X } from "lucide-react";
+import {
+  RefreshCw,
+  Eye,
+  Download,
+  Settings2,
+  X,
+  Pencil,
+  Power,
+} from "lucide-react";
 import { fetchAdminUsers } from "../../../services/userServices";
 import { fetchAllRoles } from "../../../services/rbacServices";
-import { exportToCSV } from "../../../utils/exportUtils";
+import PermissionGuard from "../../../components/RBAC/PermissionGuard";
 import Modal from "../../../components/UI/Modal/Modal";
 import Table from "../../../components/UI/Table/Table";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -13,7 +21,11 @@ import Pagination from "../../../components/UI/Pagination/Pagination";
 import { ShieldCheck } from "lucide-react";
 import { AuthContext } from "../../../context/authContext";
 import AdminAccessModal from "./AdminAccessModal";
+import AdminAccountModal from "./AdminAccountModal";
 import commonStyles from "../../../styles/manageLayout.module.css";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
+import { usePermission } from "../../../hooks/usePermission";
 
 const PAGE_LIMIT = 17;
 
@@ -146,10 +158,39 @@ const DetailField = ({ label, children }) => (
 );
 
 const ManageAdminUsers = () => {
+  const {
+    canAccess,
+    isSuperAdmin,
+  } = usePermission();
+
+  const canReadAdmins =
+    canAccess("admin.read");
+
+  const canExportAdmins =
+    canReadAdmins &&
+    canAccess("admin.export");
+
+  const canReadRoles =
+    canAccess("rbac.read");
+
+  const canManageAccess =
+    isSuperAdmin &&
+    canAccess("rbac.manage");
+  const canUpdateAdmins =
+    canReadAdmins &&
+    canAccess("admin.update");
+
+  const canChangeAdminStatus =
+    canReadAdmins &&
+    canAccess("admin.status");
   const [status, setStatus] = useState("ALL");
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const { search, debouncedSearch, setSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [showColManager, setShowColManager] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState(["fullName", "email", "phoneNumber", "rbacRoles", "isActive", "createdAt"]);
@@ -157,16 +198,7 @@ const ManageAdminUsers = () => {
   const { token } = useContext(AuthContext);
   const actorId = getTokenUserId(token);
   const [accessAdmin, setAccessAdmin] = useState(null);
-
-  // Debounced server-side search.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setCurrentPage(1);
-    }, 400);
-
-    return () => clearTimeout(timer);
-  }, [search]);
+  const [accountModal, setAccountModal] = useState(null);
 
   const {
     data: response,
@@ -176,46 +208,89 @@ const ManageAdminUsers = () => {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["admin_users", currentPage, debouncedSearch, status, sortConfig.key, sortConfig.direction],
+    queryKey: [
+      "admin_users",
+      currentPage,
+      debouncedSearch,
+      status,
+      sortConfig.key,
+      sortConfig.direction,
+    ],
+
     queryFn: async () => {
       const params = {
         limit: PAGE_LIMIT,
         search: debouncedSearch || undefined,
-        isActive: status === "ACTIVE" ? true : status === "INACTIVE" ? false : undefined,
+        isActive:
+          status === "ACTIVE"
+            ? true
+            : status === "INACTIVE"
+              ? false
+              : undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
       };
 
-      const result = await fetchAdminUsers({ ...params, page: currentPage });
-      const resultTotalPages = Math.max(result?.pagination?.pages || 1, 1);
+      const result = await fetchAdminUsers({
+        ...params,
+        page: currentPage,
+      });
+
+      const resultTotalPages = Math.max(
+        result?.pagination?.pages || 1,
+        1
+      );
 
       if (currentPage > resultTotalPages) {
-        return fetchAdminUsers({ ...params, page: resultTotalPages });
+        return fetchAdminUsers({
+          ...params,
+          page: resultTotalPages,
+        });
       }
 
       return result;
     },
+
+    enabled: canReadAdmins,
     retry: false,
   });
 
   // Fetch role definitions for display.
-  const { data: roles, isError: rolesError } = useQuery({
+  const {
+    data: roles,
+    isError: rolesError,
+  } = useQuery({
     queryKey: ["admin_role_directory"],
+
     queryFn: async () => {
       const result = [];
       let page = 1;
       let totalPages = 1;
 
       do {
-        const response = await fetchAllRoles({ page, limit: 100 });
-        result.push(...(Array.isArray(response?.data) ? response.data : []));
-        totalPages = response?.pagination?.totalPages ?? response?.pagination?.pages ?? 1;
+        const response = await fetchAllRoles({
+          page,
+          limit: 100,
+        });
+
+        result.push(
+          ...(Array.isArray(response?.data)
+            ? response.data
+            : [])
+        );
+
+        totalPages =
+          response?.pagination?.totalPages ??
+          response?.pagination?.pages ??
+          1;
+
         page += 1;
       } while (page <= totalPages);
 
       return result;
     },
 
+    enabled: canReadRoles,
     staleTime: 60 * 1000,
     retry: false,
   });
@@ -314,18 +389,39 @@ const ManageAdminUsers = () => {
     });
   };
 
-  const selection = useListingSelection(admins, JSON.stringify([pageToFetch, search, sortConfig, status]), isLoading || isError);
-  const handleExport = () => {
-    const exportData = selection.exportRows.map((admin) => ({
-      fullName: admin.fullName || "",
-      email: admin.email || "",
-      phoneNumber: admin.phoneNumber || "",
-      rbacRoles: getRoleNames(admin).join("; ") || "Not Assigned",
-      isActive: admin.isActive === true ? "Active" : admin.isActive === false ? "Inactive" : "Unknown",
-      createdAt: formatDate(admin.createdAt),
-    }));
+  const selection = useListingSelection(
+    admins,
 
-    exportToCSV(exportData, "Admin_Users_Current_Page", visibleKeys);
+    JSON.stringify([
+      pageToFetch,
+      debouncedSearch,
+      sortConfig,
+      status,
+    ]),
+
+    isLoading ||
+    isFetching ||
+    isError ||
+    !canExportAdmins
+  );
+
+  const handleExport = async () => {
+    if (
+      !canExportAdmins ||
+      selection.disabled ||
+      !visibleKeys.length
+    ) {
+      return;
+    }
+
+    await selection.runExport(
+      "/auth/export-admin-users",
+      "userIds",
+      "Admin_Users",
+      {
+        columns: visibleKeys,
+      }
+    );
   };
 
   const columns = visibleKeys.map((key) => {
@@ -382,29 +478,100 @@ const ManageAdminUsers = () => {
     header: "ACTIONS",
     key: "actions",
 
-    render: (row) => (
-      <div className={commonStyles.actionBtns}>
-        <button
-          type="button"
-          className={commonStyles.viewBtn}
-          title="View Administrator"
-          aria-label="View Administrator"
-          onClick={() => setSelectedAdmin(row)}
-        >
-          <Eye size={17} />
-        </button>
+    render: (row) => {
+      const adminId = String(
+        getEntityId(row)
+      );
 
-        <button
-          type="button"
-          className={commonStyles.viewBtn}
-          title="Manage Administrator Access"
-          aria-label="Manage Administrator Access"
-          onClick={() => setAccessAdmin(row)}
-        >
-          <ShieldCheck size={17} />
-        </button>
-      </div>
-    ),
+      const isProtected =
+        row.isProtectedAdmin !== false;
+
+      const isSelf =
+        String(actorId || "") === adminId;
+
+      const canEdit =
+        canUpdateAdmins &&
+        !isProtected;
+
+      const canToggleStatus =
+        canChangeAdminStatus &&
+        !isProtected &&
+        !isSelf &&
+        typeof row.isActive === "boolean";
+
+      return (
+        <div className={commonStyles.actionBtns}>
+          <button
+            type="button"
+            className={commonStyles.viewBtn}
+            title="View Administrator"
+            aria-label="View Administrator"
+            onClick={() => setSelectedAdmin(row)}
+          >
+            <Eye size={17} />
+          </button>
+
+          {canEdit && (
+            <button
+              type="button"
+              className={commonStyles.viewBtn}
+              title="Edit Administrator"
+              aria-label="Edit Administrator"
+              onClick={() =>
+                setAccountModal({
+                  admin: row,
+                  mode: "edit",
+                })
+              }
+            >
+              <Pencil size={17} />
+            </button>
+          )}
+
+          {canToggleStatus && (
+            <button
+              type="button"
+              className={commonStyles.viewBtn}
+              title={
+                row.isActive
+                  ? "Deactivate Administrator"
+                  : "Activate Administrator"
+              }
+              aria-label={
+                row.isActive
+                  ? "Deactivate Administrator"
+                  : "Activate Administrator"
+              }
+              style={{
+                color: row.isActive
+                  ? "#dc2626"
+                  : "#16a34a",
+              }}
+              onClick={() =>
+                setAccountModal({
+                  admin: row,
+                  mode: "status",
+                })
+              }
+            >
+              <Power size={17} />
+            </button>
+          )}
+
+          {canManageAccess && (
+            <button
+              type="button"
+              className={commonStyles.viewBtn}
+              title="Manage Administrator Access"
+              aria-label="Manage Administrator Access"
+              onClick={() => setAccessAdmin(row)}
+            >
+              <ShieldCheck size={17} />
+            </button>
+          )}
+        </div>
+      );
+    },
   });
 
 
@@ -416,37 +583,50 @@ const ManageAdminUsers = () => {
         </h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div
-            className={`${commonStyles.searchContainer} ${listing.search}`}
-          >
-            <input
-              type="search"
-              placeholder="Search administrators..."
-              aria-label="Search administrators"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={commonStyles.searchInput}
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search administrators"
+            className={listing.search}
+          />
 
           <button
             type="button"
             className={commonStyles.secondaryBtn}
-            disabled={isFetching}
-            onClick={() => refetch()}
+            disabled={isFetching || !canReadAdmins}
+            onClick={() => {
+              if (canReadAdmins) {
+                refetch();
+              }
+            }}
           >
             <RefreshCw size={14} />
             Refresh
           </button>
 
-          <button
-            type="button"
-            className={commonStyles.secondaryBtn}
-            disabled={selection.disabled || isFetching} title={selection.title}
-            onClick={handleExport}
+          <PermissionGuard
+            capabilities={[
+              "admin.read",
+              "admin.export",
+            ]}
+            match="ALL"
           >
-            <Download size={14} /> {selection.label}
-          </button>
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              disabled={
+                selection.disabled ||
+                !visibleKeys.length
+              }
+              title={selection.title}
+              onClick={handleExport}
+            >
+              <Download size={14} />
+
+              {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -540,7 +720,12 @@ const ManageAdminUsers = () => {
               <button
                 type="button"
                 className={commonStyles.secondaryBtn}
-                onClick={() => refetch()}
+                disabled={isFetching || !canReadAdmins}
+                onClick={() => {
+                  if (canReadAdmins) {
+                    refetch();
+                  }
+                }}
               >
                 Retry
               </button>
@@ -665,6 +850,25 @@ const ManageAdminUsers = () => {
           admin={accessAdmin}
           actorId={actorId}
           onClose={() => setAccessAdmin(null)}
+        />
+      )}
+
+      {accountModal && (
+        <AdminAccountModal
+          key={
+            `${getEntityId(accountModal.admin)}-${accountModal.mode}`
+          }
+          admin={accountModal.admin}
+          mode={accountModal.mode}
+          actorId={actorId}
+          onClose={() => setAccountModal(null)}
+          onSuccess={async () => {
+            setSelectedAdmin(null);
+
+            if (canReadAdmins) {
+              await refetch();
+            }
+          }}
         />
       )}
     </div>

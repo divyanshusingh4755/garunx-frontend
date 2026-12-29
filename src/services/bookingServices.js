@@ -15,10 +15,15 @@ export const fetchBookings = async (params = {}) => {
       sortOrder = "desc",
       searchTerm,
       status,
+      paymentStatus,
     } = params;
 
     // Build query string
     let queryString = `?page=${page}&limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}`;
+
+    if (paymentStatus) {
+      queryString += `&paymentStatus=${encodeURIComponent(paymentStatus)}`;
+    }
 
     if (searchTerm) {
       queryString += `&searchTerm=${encodeURIComponent(searchTerm)}`;

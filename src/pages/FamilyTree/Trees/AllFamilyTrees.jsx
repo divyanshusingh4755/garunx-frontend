@@ -8,6 +8,8 @@ import Loader from "../../../components/UI/Loader/Loader";
 import Pagination from "../../../components/UI/Pagination/Pagination";
 import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
 
 const PAGE_LIMIT = 17;
 const TREE_TYPES = [
@@ -59,8 +61,12 @@ const AllFamilyTrees = () => {
     const navigate = useNavigate();
     const [page, setPage] = useState(1);
     const [activeTreeType, setActiveTreeType] = useState("ALL");
-    const [quickSearch, setQuickSearch] = useState("");
-    const [appliedSearch, setAppliedSearch] = useState("");
+    const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+        delay: 400,
+        onSearch: () => {
+            setPage(1);
+        },
+    });
     const {
         data: apiResponse,
         isLoading,
@@ -89,19 +95,6 @@ const AllFamilyTrees = () => {
     const pagination = apiResponse?.data?.pagination;
     const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
     const pageToShow = Math.min(page, totalPages);
-
-    // SEARCH HANDLERS
-    const handleSearch = (event) => {
-        event.preventDefault();
-        setAppliedSearch(quickSearch.trim());
-        setPage(1);
-    };
-
-    const handleClearSearch = () => {
-        setQuickSearch("");
-        setAppliedSearch("");
-        setPage(1);
-    };
 
     // TREE TYPE FILTER
     const handleTreeTypeChange = (treeType) => {
@@ -201,39 +194,14 @@ const AllFamilyTrees = () => {
                 </h1>
 
                 <div className={`${commonStyles.actions} ${listStyles.actions}`}>
-                    {/* Quick Search */}
-                    <form
-                        className={`${commonStyles.searchContainer} ${listStyles.search}`}
-                        onSubmit={handleSearch}
-                    >
-                        <input
-                            type="text"
-                            placeholder="Quick Search..."
-                            aria-label="Search family trees"
-                            className={commonStyles.searchInput}
-                            value={quickSearch}
-                            maxLength={120}
-                            onChange={(event) => {
-                                const value = event.target.value;
-                                setQuickSearch(value);
-                                if (!value.trim()) {
-                                    setAppliedSearch("");
-                                    setPage(1);
-                                }
-                            }}
-                        />
-                    </form>
-
-                    {/* Clear Search */}
-                    {appliedSearch && (
-                        <button
-                            type="button"
-                            className={commonStyles.secondaryBtn}
-                            onClick={handleClearSearch}
-                        >
-                            Clear Search
-                        </button>
-                    )}
+                    <SearchInput
+                        value={quickSearch}
+                        onChange={setQuickSearch}
+                        onSearch={submitSearch}
+                        ariaLabel="Search family trees"
+                        maxLength={120}
+                        className={listStyles.search}
+                    />
 
                     {/* Refresh */}
                     <button

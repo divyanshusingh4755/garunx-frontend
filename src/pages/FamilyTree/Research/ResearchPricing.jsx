@@ -11,7 +11,16 @@ const PRICING_QUERY_KEY = ["familyResearchPricing"];
 
 const ResearchPricing = () => {
     const { canAccess } = usePermission();
-    const canUpdate = canAccess("family_research.update");
+
+    const canRead = canAccess(
+        "family_research.pricing_read"
+    );
+
+    const canUpdate =
+        canRead &&
+        canAccess(
+            "family_research.pricing_update"
+        );
     const queryClient = useQueryClient();
     // Local form changes
     const [draft, setDraft] = useState(null);
@@ -27,6 +36,7 @@ const ResearchPricing = () => {
     } = useQuery({
         queryKey: PRICING_QUERY_KEY,
         queryFn: fetchFamilyResearchPricing,
+        enabled: canRead,
         retry: false,
     });
 
@@ -40,7 +50,15 @@ const ResearchPricing = () => {
 
     // 2. Update research configuration
     const updateMutation = useMutation({
-        mutationFn: updateFamilyResearchPricing,
+        mutationFn: (payload) => {
+            if (!canUpdate) {
+                throw new Error("Access denied");
+            }
+
+            return updateFamilyResearchPricing(
+                payload
+            );
+        },
         onSuccess: (response) => {
             queryClient.setQueryData(PRICING_QUERY_KEY, response);
             setDraft(null);
@@ -89,6 +107,17 @@ const ResearchPricing = () => {
 
     const hasChanges = formData.pricePerMember !== String(pricing?.pricePerMember ?? "") || formData.isActive !== (pricing?.isActive ?? false);
 
+    if (!canRead) {
+        return (
+            <div className={commonStyles.pageContainer}>
+                <p>
+                    You do not have permission to view
+                    research pricing.
+                </p>
+            </div>
+        );
+    }
+
     return (
         <div className={commonStyles.pageContainer}>
             <div className={commonStyles.header}>
@@ -111,8 +140,12 @@ const ResearchPricing = () => {
                     <button
                         type="button"
                         className="gx-btn-secondary"
-                        onClick={() => refetch()}
-                        disabled={isFetching}
+                        onClick={() => {
+                            if (canRead) {
+                                refetch();
+                            }
+                        }}
+                        disabled={!canRead || isFetching}
                     >
                         {isFetching ? "Loading..." : "Retry"}
                     </button>

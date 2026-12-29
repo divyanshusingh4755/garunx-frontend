@@ -82,7 +82,7 @@ const CouponForm = ({ editData, onClose, onSuccess }) => {
       return editData?._id ? updateCoupon(editData._id, payload) : createCoupon(payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["coupons"]);
+      queryClient.invalidateQueries({ queryKey: ["coupons"] });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
     },

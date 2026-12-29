@@ -1,6 +1,7 @@
 import axiosInstance from "../api/axiosInstance";
 import { API_ENDPOINTS } from "../api/endpoints/tier";
 import { toast } from "react-hot-toast";
+import { collectPages } from "../pages/listingBatch.mjs";
 
 // Helper function to extract error messages
 const handleError = (error, defaultMsg) => {
@@ -34,6 +35,17 @@ export const fetchTiers = async (params = {}) => {
     console.error("Fetch Tiers Error:", error);
     throw error;
   }
+};
+
+// Fetch every active tier for catalogue selection.
+export const fetchAllTiersForSelection = async () => {
+  return collectPages(
+    fetchTiers,
+    {
+      sortBy: "createdAt",
+      sortOrder: "asc",
+    }
+  );
 };
 
 // 3. Update Tier

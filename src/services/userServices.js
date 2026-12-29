@@ -15,8 +15,45 @@ export const fetchUsers = async (params) => {
   return response.data;
 };
 
-export const fetchAdminUsers = async (params = {}) => {
-  return fetchUsers({ ...params, role: "ADMIN" });
+export const fetchAdminUsers = async (
+  params = {}
+) => {
+  const response = await axiosInstance.get(
+    "/auth/admin",
+    {
+      params,
+    }
+  );
+
+  return response.data;
+};
+
+export const updateAdminProfile = async (
+  adminId,
+  fullName
+) => {
+  const response = await axiosInstance.patch(
+    `/auth/admin/${adminId}`,
+    {
+      fullName,
+    }
+  );
+
+  return response.data;
+};
+
+export const updateAdminStatus = async (
+  adminId,
+  isActive
+) => {
+  const response = await axiosInstance.patch(
+    `/auth/admin/${adminId}/status`,
+    {
+      isActive,
+    }
+  );
+
+  return response.data;
 };
 
 // 2. Get User By ID

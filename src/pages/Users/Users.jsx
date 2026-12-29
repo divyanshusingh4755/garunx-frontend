@@ -16,6 +16,9 @@ import {
   emptyFilters, normalizeFilters, loadUserPage, userId,
   pageUserIds, selectedPageIds, exportUserIds,
 } from "./usersListData";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import { usePermission } from "../../hooks/usePermission";
 
 const MASTER_USER_COLUMNS = {
   fullName: { header: "User Name", key: "fullName", sortable: true, width: "240px" },
@@ -39,6 +42,14 @@ const lookupPhone = async (phone) => (await axiosInstance.get(
 )).data;
 
 const Users = () => {
+  const { canAccess } = usePermission();
+
+  const canManageStatus =
+    canAccess("user.status");
+
+  const canExport =
+    canAccess("user.read") &&
+    canAccess("user.export");
   const queryClient = useQueryClient();
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
@@ -46,11 +57,19 @@ const Users = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState(["fullName", "email", "phoneNumber", "createdAt"]);
   const [sortConfig, setSortConfig] = useState({ key: "createdAt", direction: "desc" });
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
   const [selectedIds, setSelectedIds] = useState([]);
   const [isExporting, setIsExporting] = useState(false);
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, search: value }));
+      setTempFilters((previous) => ({ ...previous, search: value }));
+      setPage(1);
+      setSelectedIds([]);
+    },
+  });
 
   const usersQuery = useQuery({
     queryKey: ["users", page, activeStatus, appliedFilters, sortConfig],
@@ -67,6 +86,9 @@ const Users = () => {
 
   const mutation = useMutation({
     mutationFn: async ({ id, currentStatus }) => {
+      if (!canManageStatus) {
+        throw new Error("Access denied");
+      }
       const response = await axiosInstance.patch(`/auth/deactivate-user/${id}`, {
         status: !currentStatus,
       });
@@ -90,9 +112,11 @@ const Users = () => {
   const resetPage = () => { setPage(1); setSelectedIds([]); };
   const applyFilters = (filters) => {
     const normalized = normalizeFilters(filters);
+    // Synchronize the quick-search input and cancel pending searches.
+    setQuickSearch(normalized.search);
+    submitSearch(normalized.search);
     setAppliedFilters(normalized);
     setTempFilters(normalized);
-    setQuickSearch(normalized.search);
     resetPage();
     setShowFilters(false);
   };
@@ -118,6 +142,10 @@ const Users = () => {
   };
 
   const handleExport = async () => {
+    if (!canExport) {
+      return;
+    }
+
     if (busy || !exportIds.length) return;
     setIsExporting(true);
     try {
@@ -165,13 +193,15 @@ const Users = () => {
       header: "Actions",
       render: row => (
         <div className={commonStyles.actionBtns}>
-          <button type="button" className={commonStyles.deleteBtn}
-            title={row.isActive ? "Deactivate user" : "Activate user"}
-            aria-label={row.isActive ? "Deactivate user" : "Activate user"}
-            disabled={busy || !userId(row) || typeof row.isActive !== "boolean"}
-            onClick={() => handleStatus(row)}>
-            {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#015F9D" />}
-          </button>
+          <PermissionGuard capability="user.status">
+            <button type="button" className={commonStyles.deleteBtn}
+              title={row.isActive ? "Deactivate user" : "Activate user"}
+              aria-label={row.isActive ? "Deactivate user" : "Activate user"}
+              disabled={busy || !userId(row) || typeof row.isActive !== "boolean"}
+              onClick={() => handleStatus(row)}>
+              {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#015F9D" />}
+            </button>
+          </PermissionGuard>
         </div>
       ),
     },
@@ -184,22 +214,14 @@ const Users = () => {
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Users</h1>
         <div className={`${commonStyles.actions} ${listStyles.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listStyles.search}`}>
-            <input type="text" placeholder="Quick Search..." aria-label="Quick search users"
-              title="Press Enter to search" className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={e => {
-                const value = e.target.value;
-                setQuickSearch(value);
-                // Clearing quick search clears its applied term, not a separate phone filter.
-                if (!value.trim() && appliedFilters.search) {
-                  setAppliedFilters(previous => ({ ...previous, search: "" }));
-                  setTempFilters(previous => ({ ...previous, search: "" }));
-                  resetPage();
-                }
-              }}
-              onKeyDown={e => { if (e.key === "Enter") applyFilters({ ...appliedFilters, search: quickSearch }); }} />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search users"
+            className={listStyles.search}
+          />
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} type="button" aria-expanded={showFilters}
               onClick={() => {
@@ -237,12 +259,19 @@ const Users = () => {
               </form>
             </>}
           </div>
-          <PermissionGuard capability="user.export"><button type="button" className={commonStyles.secondaryBtn}
-            disabled={busy || !exportIds.length}
-            title={selected.length ? "Export selected users" : "Export current page"}
-            onClick={handleExport}>
-            <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "user.read",
+              "user.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.secondaryBtn}
+              disabled={busy || !exportIds.length}
+              title={selected.length ? "Export selected users" : "Export current page"}
+              onClick={handleExport}>
+              <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
+            </button></PermissionGuard>
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
             <button type="button" className={commonStyles.secondaryBtn} aria-expanded={showColManager}
               onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>

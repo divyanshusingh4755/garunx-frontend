@@ -36,6 +36,9 @@ import PermissionForm from "./PermissionForm";
 import styles from "./permissions.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Permission Name", key: "name", sortable: true },
@@ -47,6 +50,9 @@ const MASTER_COLUMN_CONFIGS = {
 
 const ManagePermissions = () => {
   const { canAccess, isSuperAdmin } = usePermission();
+  const canExport =
+    canAccess("rbac.read") &&
+    canAccess("rbac.permission_export");
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
   const [showMenus, setShowMenus] = useState(false);
@@ -59,33 +65,35 @@ const ManagePermissions = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatus, setActiveStatus] = useState("All");
 
-  // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
-  const [tempFilters, setTempFilters] = useState({
-    searchTerm: "",
-    module: "",
+  // Search, Filter & Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const [tempFilters, setTempFilters] = useState({ searchTerm: "", module: "" });
+  const [appliedFilters, setAppliedFilters] = useState({ searchTerm: "", module: "" });
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setTempFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
   });
-  const [appliedFilters, setAppliedFilters] = useState({
-    searchTerm: "",
-    module: "",
-  });
-
-  // Debounce Search Logic
-
 
   const handleApplyFilters = () => {
-    setAppliedFilters(tempFilters);
-    if (quickSearch !== tempFilters.searchTerm) {
-      setQuickSearch(tempFilters.searchTerm);
-    }
+    const searchTerm = quickSearch.trim();
+    submitSearch(searchTerm);
+    const nextFilters = { ...tempFilters, searchTerm };
+    setAppliedFilters(nextFilters);
+    setTempFilters(nextFilters);
+    setCurrentPage(1);
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
+    clearSearch();
     const reset = { searchTerm: "", module: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
-    setQuickSearch("");
+    setCurrentPage(1);
     setShowFilters(false);
   };
 
@@ -107,7 +115,12 @@ const ManagePermissions = () => {
   const [editValue, setEditValue] = useState("");
 
   // --- Fetch Data ---
-  const { data: permissionsResponse, isLoading, isError } = useQuery({
+  const {
+    data: permissionsResponse,
+    isLoading,
+    isFetching,
+    isError,
+  } = useQuery({
     queryKey: ["permissions", appliedFilters.module, activeStatus],
     queryFn: () => collectListing(fetchAllPermissions, { module: appliedFilters.module || undefined, isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined }),
   });
@@ -138,8 +151,6 @@ const ManagePermissions = () => {
   });
 
   const filteredData = useMemo(() => searchSortListing(permissions, appliedFilters.searchTerm, ["name", "key", "description", "module"], sortConfig), [permissions, appliedFilters.searchTerm, sortConfig]);
-
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 17;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
@@ -163,10 +174,60 @@ const ManagePermissions = () => {
   });
 
   // Handlers
-  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]), isLoading || isError);
+  const selection = useListingSelection(
+    paginatedData,
+
+    JSON.stringify([
+      pageToShow,
+      appliedFilters,
+      sortConfig,
+      activeStatus,
+    ]),
+
+    isLoading ||
+    isFetching ||
+    isError ||
+    !canExport
+  );
+
+
   const handleExport = () => {
-    const dataToExport = selection.exportRows;
-    exportToCSV(dataToExport, "Permissions_Report", visibleKeys);
+    if (
+      !canExport ||
+      selection.disabled ||
+      !visibleKeys.length
+    ) {
+      return;
+    }
+
+    const dataToExport =
+      selection.exportRows.map(row => ({
+        name:
+          row.name,
+
+        _id:
+          row._id?.$oid ??
+          row._id,
+
+        module:
+          row.module,
+
+        description:
+          row.description,
+
+        status:
+          row.isActive !== false
+            ? "Active"
+            : "Inactive",
+      }));
+
+    return exportToCSV(
+      dataToExport,
+
+      "Permissions_Report",
+
+      visibleKeys
+    );
   };
 
   const handleEdit = (item) => {
@@ -382,22 +443,13 @@ const ManagePermissions = () => {
         {isSuperAdmin && canAccess("rbac.manage") && <button className={commonStyles.primaryBtn} onClick={() => setShowMenus(true)}>Menu Management</button>}
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Box */}
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Search permissions..."
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                  if (typeof setTempFilters === 'function') setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                  setCurrentPage(1);
-                }
-              }}
-              className={commonStyles.searchInput}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search permissions"
+            className={listing.search}
+          />
 
           {/* Filter Dropdown */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -456,9 +508,36 @@ const ManagePermissions = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={[
+              "rbac.read",
+              "rbac.permission_export",
+            ]}
+            match="ALL"
+          >
+            <button
+              type="button"
+
+              className={commonStyles.secondaryBtn}
+
+              disabled={
+                selection.disabled ||
+                !visibleKeys.length
+              }
+
+              title={
+                !visibleKeys.length
+                  ? "Select at least one export column"
+                  : selection.title
+              }
+
+              onClick={handleExport}
+            >
+              <Download size={14} />
+
+              {selection.label}
+            </button>
+          </PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>

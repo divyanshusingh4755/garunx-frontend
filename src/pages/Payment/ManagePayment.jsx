@@ -2,19 +2,31 @@ import { usePermission } from "../../hooks/usePermission";
 import { Link } from "react-router-dom";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import { collectPages, matchesSearch } from "../listingBatch.mjs";
-import React, { useState, useMemo } from "react";
+import React, {
+  useState,
+  useMemo,
+} from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, CheckCircle, Clock, Banknote, XCircle, Download, Settings2, X } from "lucide-react";
+import {
+  CheckCircle,
+  Clock,
+  Banknote,
+  XCircle,
+  Download,
+  Settings2,
+  X
+} from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { fetchWithdrawals, approveWithdrawal, processingWithdrawal, markWithdrawalPaid, rejectWithdrawal } from "../../services/paymentServices";
-import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import Loader from "../../components/UI/Loader/Loader";
 import Modal from "../../components/UI/Modal/Modal";
 import commonStyles from "../../styles/manageLayout.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   requestedBy: { header: "Requested By", key: "ownerId", minWidth: "180px" },
@@ -29,10 +41,14 @@ const ManagePayment = () => {
   const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("All");
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [limit] = useState(17);
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
   const [showColManager, setShowColManager] = useState(false);
   const [processingModalState, setProcessingModalState] = useState({
     isOpen: false,
@@ -63,52 +79,66 @@ const ManagePayment = () => {
     "createdAt"
   ]);
 
+  // Server-side listing parameters
+  const requestParams = {
+    page: currentPage,
 
+    limit,
 
+    searchTerm:
+      appliedSearch || undefined,
 
+    status:
+      activeTab === "All"
+        ? undefined
+        : activeTab.toUpperCase(),
 
+    sortOrder: "desc",
+  };
 
+  // Server-side search and pagination
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: [
+      "withdrawals",
+      "listing",
+      requestParams,
+    ],
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: ["withdrawals", activeTab],
-    queryFn: () => collectPages(fetchWithdrawals, { status: activeTab === "All" ? undefined : activeTab.toUpperCase() }),
-
+    queryFn: () =>
+      fetchWithdrawals(requestParams),
   });
 
-  const withdrawals = useMemo(() => {
-    let list = [];
-    if (Array.isArray(data)) {
-      list = data;
-    } else if (Array.isArray(data?.data)) {
-      list = data.data;
-    } else if (Array.isArray(data?.withdrawals)) {
-      list = data.withdrawals;
-    } else if (Array.isArray(data?.requests)) {
-      list = data.requests;
-    } else if (Array.isArray(data?.result)) {
-      list = data.result;
-    }
+  // Records returned for the current page.
+  const displayData = Array.isArray(data?.data)
+    ? data.data
+    : [];
 
-    // Client side filter fallback if backend doesn't handle status filtering
-    if (activeTab !== "All" && Array.isArray(list)) {
-      list = list.filter(item => String(item.status || "").toUpperCase() === activeTab.toUpperCase());
-    }
-    return list.filter(row => matchesSearch(row, appliedSearch, ["ownerId.fullName", "ownerId.email", "ownerId.phoneNumber", "ownerId.userReference", "_id", "status", "ownerRole"]));
-  }, [data, activeTab, appliedSearch]);
+  // Backend pagination metadata.
+  const totalItems = Number(
+    data?.total ?? 0
+  );
 
-  const isServerPaginated = false;
-  const totalPages = Math.max(1, data?.pagination?.pages || data?.totalPages || Math.ceil(withdrawals.length / limit) || 1);
+  const totalPages = Math.max(
+    1,
+    Number(data?.totalPages ?? 0)
+  );
+
   const pageToShow = Math.min(currentPage, totalPages);
-  const totalItems = data?.pagination?.total || data?.total || withdrawals.length;
-
-  const displayData = useMemo(() => {
-    if (isServerPaginated) return withdrawals;
-    const startIndex = (pageToShow - 1) * limit;
-    return withdrawals.slice(startIndex, startIndex + limit);
-  }, [withdrawals, isServerPaginated, pageToShow, limit]);
 
   const approveMutation = useMutation({
-    mutationFn: approveWithdrawal,
+    mutationFn: (payload) => {
+      if (!canAccess("wallet.withdrawal.approve")) {
+        throw new Error("Access denied");
+      }
+
+      return approveWithdrawal(payload);
+    },
     onSuccess: () => {
       toast.success("Withdrawal Approved");
       queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
@@ -117,7 +147,13 @@ const ManagePayment = () => {
   });
 
   const processingMutation = useMutation({
-    mutationFn: processingWithdrawal,
+    mutationFn: (payload) => {
+      if (!canAccess("wallet.withdrawal.process")) {
+        throw new Error("Access denied");
+      }
+
+      return processingWithdrawal(payload);
+    },
     onSuccess: () => {
       toast.success("Withdrawal Processing");
       setProcessingModalState((prev) => ({ ...prev, isOpen: false }));
@@ -127,7 +163,13 @@ const ManagePayment = () => {
   });
 
   const paidMutation = useMutation({
-    mutationFn: markWithdrawalPaid,
+    mutationFn: (payload) => {
+      if (!canAccess("wallet.withdrawal.complete")) {
+        throw new Error("Access denied");
+      }
+
+      return markWithdrawalPaid(payload);
+    },
     onSuccess: () => {
       toast.success("Withdrawal marked as Paid");
       setPaidModalState((prev) => ({ ...prev, isOpen: false }));
@@ -137,7 +179,13 @@ const ManagePayment = () => {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: rejectWithdrawal,
+    mutationFn: (payload) => {
+      if (!canAccess("wallet.withdrawal.reject")) {
+        throw new Error("Access denied");
+      }
+
+      return rejectWithdrawal(payload);
+    },
     onSuccess: () => {
       toast.success("Withdrawal Rejected");
       setRejectModalState((prev) => ({ ...prev, isOpen: false }));
@@ -195,11 +243,27 @@ const ManagePayment = () => {
           );
         };
       } else if (key === "createdAt") {
-        config.render = (row) => (
-          <span className={commonStyles.cellDate}>
-            {row.createdAt ? new Date(row.createdAt?.$date || row.createdAt).toLocaleDateString("en-GB") : "—"}
-          </span>
-        );
+        config.render = (row) => {
+          const value =
+            row.requestedAt ??
+            row.createdAt;
+
+          const date = value
+            ? new Date(value?.$date || value)
+            : null;
+
+          const formattedDate =
+            date &&
+              !Number.isNaN(date.getTime())
+              ? date.toLocaleDateString("en-GB")
+              : "—";
+
+          return (
+            <span className={commonStyles.cellDate}>
+              {formattedDate}
+            </span>
+          );
+        };
       } else {
         config.render = (row) => <span className={commonStyles.cellText}>{row[key]}</span>;
       }
@@ -392,32 +456,70 @@ const ManagePayment = () => {
   }, [canAccess, visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
 
   const selection = useListingSelection(displayData, JSON.stringify([pageToShow, activeTab, appliedSearch]), isLoading || isError || isFetching);
-  const handleExport = () => { if (!selection.disabled) exportToCSV(selection.exportRows.map(row => ({ requestedBy: row.ownerId?.fullName ?? row.ownerId, ownerRole: row.ownerRole ?? row.ownerId?.role, withdrawalId: row._id, amount: row.amount ?? row.withdrawalAmount, status: row.status, createdAt: row.requestedAt ?? row.createdAt })), "Withdrawals_Report", visibleKeys); };
+  const handleExport = async () => {
+    if (
+      selection.disabled ||
+      !visibleKeys.length ||
+      !canAccess("wallet.withdrawal.read")
+    ) {
+      return;
+    }
+
+    await selection.runExport(
+      "/withdrawals/admin/export",
+
+      "withdrawalIds",
+
+      "Withdrawals_Report",
+
+      {
+        columns: visibleKeys,
+      }
+    );
+  };
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Withdrawal Requests</h1>
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <Search className={commonStyles.searchIcon} size={18} />
-            <input
-              type="text"
-              placeholder="Search withdrawals..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search withdrawals"
+            maxLength={100}
+            className={listing.search}
+          />
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={[
+              "wallet.withdrawal.read", "wallet.withdrawal.export"
+            ]}
+            match="ALL"
+          >
+            <button
+              type="button"
+
+              className={commonStyles.secondaryBtn}
+
+              disabled={
+                selection.disabled ||
+                !visibleKeys.length
+              }
+
+              title={
+                !visibleKeys.length
+                  ? "Select at least one export column"
+                  : selection.title
+              }
+
+              onClick={handleExport}
+            >
+              <Download size={14} />
+
+              {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -481,11 +583,22 @@ const ManagePayment = () => {
       <div className={`${commonStyles.card} ${listing.card}`}>
         {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
-          {isLoading && !isFetching ? (
+          {isLoading || isFetching ? (
             <Loader text="Loading Withdrawals..." />
           ) : (
             <div style={{ minWidth: "1150px" }}>
-              <Table loading={isLoading} columns={[selection.column, ...dynamicColumns]} data={isError ? [] : displayData} />
+              <Table
+                loading={false}
+                columns={[
+                  selection.column,
+                  ...dynamicColumns,
+                ]}
+                data={
+                  isError
+                    ? []
+                    : displayData
+                }
+              />
             </div>
           )}
         </div>

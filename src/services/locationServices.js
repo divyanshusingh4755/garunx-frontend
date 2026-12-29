@@ -1,6 +1,7 @@
 import axiosInstance from "../api/axiosInstance";
 import { API_ENDPOINTS } from "../api/endpoints/location";
 import { toast } from "react-hot-toast";
+import { collectPages } from "../pages/listingBatch.mjs";
 
 // Helper function to extract error messages
 const handleError = (error, defaultMsg) => {
@@ -29,7 +30,7 @@ export const uploadLocationImage = async (file) => {
 // 2. Create Location
 export const createLocation = async (locationData) => {
   const tid = toast.loading("Creating new location...");
-  
+
   // Transform data as per new API requirement
   const payload = {
     name: locationData.name,
@@ -65,9 +66,9 @@ export const fetchLocations = async (filters = {}) => {
     const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_LOCATIONS, {
       params: filters,
     });
-    
+
     const responseData = response.data?.data || response.data;
-    
+
     // Normalize function
     const normalize = (item) => {
       const normalizedId = item.id || item._id?.$oid || item._id;
@@ -75,9 +76,9 @@ export const fetchLocations = async (filters = {}) => {
         ...item,
         id: normalizedId,
         state: item.state?.name || item.state,
-      city: item.city?.name || item.city,
-      stateId: item.state?.id || item.state?._id || item.stateId,
-      cityId: item.city?.id || item.city?._id || item.cityId
+        city: item.city?.name || item.city,
+        stateId: item.state?.id || item.state?._id || item.stateId,
+        cityId: item.city?.id || item.city?._id || item.cityId
       };
     };
 
@@ -97,6 +98,66 @@ export const fetchLocations = async (filters = {}) => {
   }
 };
 
+// Fetch one location page while preserving pagination.
+export const fetchLocationsPage = async (params = {}) => {
+  const response = await axiosInstance.get(
+    API_ENDPOINTS.GET_ALL_LOCATIONS,
+    { params }
+  );
+
+  const result = response.data;
+
+  if (!Array.isArray(result?.data)) {
+    throw new Error(
+      "Unexpected location listing response"
+    );
+  }
+
+  const normalizedData = result.data.map(item => ({
+    ...item,
+
+    id:
+      item.id ||
+      item._id?.$oid ||
+      item._id,
+
+    state:
+      item.state?.name ||
+      item.state,
+
+    city:
+      item.city?.name ||
+      item.city,
+
+    stateId:
+      item.state?.id ||
+      item.state?._id ||
+      item.stateId,
+
+    cityId:
+      item.city?.id ||
+      item.city?._id ||
+      item.cityId,
+  }));
+
+  return {
+    ...result,
+    data: normalizedData,
+  };
+};
+
+
+// Fetch every active location for catalogue selection.
+export const fetchAllLocationsForSelection = async () => {
+  return collectPages(
+    fetchLocationsPage,
+    {
+      sortBy: "createdAt",
+      sortOrder: "desc",
+    }
+  );
+};
+
 // 3.1 Get Single Location
 export const fetchLocationById = async (id) => {
   if (!id || id === "undefined") return null;
@@ -106,7 +167,7 @@ export const fetchLocationById = async (id) => {
     });
     const responseData = response.data?.data || response.data;
     const item = Array.isArray(responseData) ? responseData[0] : responseData;
-    
+
     if (!item) return null;
     return {
       ...item,
@@ -218,8 +279,8 @@ export const toggleLocationStatus = async (id, currentStatus) => {
 };
 
 export const updateLocationStatusAPI = async (id, payload, isChecking = false) => {
-  const tid = isChecking 
-    ? toast.loading("Checking impact...") 
+  const tid = isChecking
+    ? toast.loading("Checking impact...")
     : toast.loading("Updating location status...");
 
   try {
@@ -229,7 +290,7 @@ export const updateLocationStatusAPI = async (id, payload, isChecking = false) =
     );
 
     if (isChecking) {
-       toast.dismiss(tid);
+      toast.dismiss(tid);
     } else {
       toast.success("Location status updated successfully", { id: tid });
     }
@@ -244,7 +305,7 @@ export const updateLocationStatusAPI = async (id, payload, isChecking = false) =
 // 6. Create City
 export const createCity = async (cityData) => {
   const tid = toast.loading("Creating new city...");
-  
+
   // Transform data
   const payload = {
     name: cityData.city || cityData.name,
@@ -285,7 +346,7 @@ export const fetchAllCities = async (params = {}) => {
       city: item.name || item.city, // Map 'name' from backend to 'city' for UI
       state: item.stateId?.name || item.state, // Extract state name from nested stateId object
       // Store IDs separately for editing/selection
-      stateIdVal: item.stateId?._id || item.stateId, 
+      stateIdVal: item.stateId?._id || item.stateId,
     });
 
     if (Array.isArray(result)) {
@@ -306,7 +367,7 @@ export const updateCity = async (id, data) => {
   const tid = toast.loading("Updating city details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, state, city, ...restOfData } = data;
-    
+
     // Ensure payload strictly follows the schema format required by backend
     const payload = {
       name: restOfData.name || city || "",
@@ -376,8 +437,8 @@ export const toggleCityStatus = async (id, currentStatus) => {
 };
 
 export const updateCityStatusAPI = async (id, payload, isChecking = false) => {
-  const tid = isChecking 
-    ? toast.loading("Checking impact...") 
+  const tid = isChecking
+    ? toast.loading("Checking impact...")
     : toast.loading("Updating city status...");
 
   try {
@@ -387,7 +448,7 @@ export const updateCityStatusAPI = async (id, payload, isChecking = false) => {
     );
 
     if (isChecking) {
-       toast.dismiss(tid);
+      toast.dismiss(tid);
     } else {
       toast.success("City status updated successfully", { id: tid });
     }
@@ -401,10 +462,10 @@ export const updateCityStatusAPI = async (id, payload, isChecking = false) => {
 // locationServices.js
 export const createState = async (stateData) => {
   const tid = toast.loading("Creating new state...");
-  
+
   // Transform data as per new API requirement
   const payload = {
-    name: stateData.state || stateData.name, 
+    name: stateData.state || stateData.name,
     gstCode: stateData.gstCode,
     country: stateData.country || "India",
     image: stateData.image,
@@ -436,7 +497,7 @@ export const fetchAllStates = async (params = {}) => {
       params,
     });
     let result = response.data?.data || response.data;
-    
+
     // Normalize response: Ensure 'state' exists if backend sends 'name'
     if (Array.isArray(result)) {
       result = result.map(item => ({
@@ -464,7 +525,7 @@ export const updateState = async (id, data) => {
   const tid = toast.loading("Updating state details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, state, ...restOfData } = data;
-    
+
     // Ensure payload strictly follows the schema format required by backend
     const payload = {
       name: restOfData.name || state || "",

@@ -30,6 +30,8 @@ import AddLocation from "./Location";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./locationList.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const getRowId = (r) => {
   if (!r) return null;
@@ -133,7 +135,6 @@ const LocationList = () => {
   });
 
   // API Filter States
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
     cityFilter: "",
     pincodeFilter: "",
@@ -144,8 +145,22 @@ const LocationList = () => {
     pincodeFilter: "",
   });
 
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
+  });
+
   // --- Step 2: useQuery Update Karein ---
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["locations", appliedFilters, sortConfig, currentPage, activeStatus],
     queryFn: () =>
       axiosInstance.get("/location/admin", {
@@ -218,11 +233,12 @@ const LocationList = () => {
     }
   }, [mutateStatus]);
 
-
-
   const handleApplyFilters = () => {
-    setAppliedFilters((prev) => ({
-      ...prev,
+    const searchTerm = quickSearch.trim();
+    submitSearch(searchTerm);
+    setAppliedFilters((previous) => ({
+      ...previous,
+      searchTerm,
       cityFilter: tempFilters.cityFilter,
       pincodeFilter: tempFilters.pincodeFilter,
     }));
@@ -231,14 +247,17 @@ const LocationList = () => {
   };
 
   const handleResetFilters = () => {
-    setTempFilters({ cityFilter: "", pincodeFilter: "" });
-    setAppliedFilters((prev) => ({
-      ...prev,
+    clearSearch();
+    setTempFilters({
+      cityFilter: "",
+      pincodeFilter: "",
+    });
+    setAppliedFilters((previous) => ({
+      ...previous,
       searchTerm: "",
       cityFilter: "",
       pincodeFilter: "",
     }));
-    setQuickSearch("");
     setCurrentPage(1);
     setShowFilters(false);
   };
@@ -252,7 +271,7 @@ const LocationList = () => {
     }));
   }, []);
 
-  const selection = useListingSelection(locations, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isError);
+  const selection = useListingSelection(locations, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || isFetching || isError);
   const handleExport = () => selection.runExport("/location/export-locations", "locationIds", "Locations_Report");
 
   // Memoized Dynamic Columns
@@ -366,22 +385,14 @@ const LocationList = () => {
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Bar grouped with buttons */}
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            {/* <Search size={18} color="#707eae" /> */}
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search locations"
+            className={listing.search}
+          />
 
           {/* Filter Button Component */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -446,9 +457,16 @@ const LocationList = () => {
           </div>
 
           {/* 3. Export Button */}
-          <PermissionGuard capability="location.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "location.read",
+              "location.export",
+            ]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           {/* 4. Column Manager with Outside Click */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -544,165 +562,167 @@ const LocationList = () => {
         )}
       </div>
       {diagnosisModalOpen && locationToDeactivate && (
-        <Modal
-          isOpen={true}
-          onClose={() => setDiagnosisModalOpen(false)}
-          title="Deactivate Location Confirmation"
-        >
-          <div style={{ padding: "24px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", background: "#fef2f2", padding: "16px", borderRadius: "10px", border: "1px solid #fecaca" }}>
-              <div style={{ background: "#fee2e2", padding: "8px", borderRadius: "50%" }}>
-                <AlertTriangle size={24} color="#ef4444" />
+        <PermissionGuard capability="location.status">
+          <Modal
+            isOpen={true}
+            onClose={() => setDiagnosisModalOpen(false)}
+            title="Deactivate Location Confirmation"
+          >
+            <div style={{ padding: "24px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px", background: "#fef2f2", padding: "16px", borderRadius: "10px", border: "1px solid #fecaca" }}>
+                <div style={{ background: "#fee2e2", padding: "8px", borderRadius: "50%" }}>
+                  <AlertTriangle size={24} color="#ef4444" />
+                </div>
+                <div>
+                  <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                    Warning: Action Required
+                  </h3>
+                  <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                    Deactivating this location will affect other dependent records. Please review the impact below.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
-                  Warning: Action Required
-                </h3>
-                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
-                  Deactivating this location will affect other dependent records. Please review the impact below.
-                </p>
-              </div>
-            </div>
 
-            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
-              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
-                Dependency Impact Analysis
-              </h4>
+              <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+                <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                  Dependency Impact Analysis
+                </h4>
 
-              {diagnosisData ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  {Object.entries(diagnosisData)
-                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
-                    .map(([key, val]) => {
-                      const lowerKey = key.toLowerCase();
-                      if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
+                {diagnosisData ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                    {Object.entries(diagnosisData)
+                      .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                      .map(([key, val]) => {
+                        const lowerKey = key.toLowerCase();
+                        if (lowerKey.includes("count") || lowerKey.includes("pricing")) return null;
 
-                      let hasContent = false;
-                      if (Array.isArray(val)) {
-                        hasContent = val.length > 0;
-                      } else if (typeof val === 'object' && val !== null) {
-                        const objEntries = Object.entries(val).filter(([subKey]) => {
-                          const lk = subKey.toLowerCase();
-                          return !lk.includes("count") && !lk.includes("pricing");
-                        });
-                        hasContent = objEntries.some(([, subVal]) => {
-                          if (Array.isArray(subVal)) return subVal.length > 0;
-                          return !!subVal;
-                        });
-                      }
-                      if (!hasContent) return null;
+                        let hasContent = false;
+                        if (Array.isArray(val)) {
+                          hasContent = val.length > 0;
+                        } else if (typeof val === 'object' && val !== null) {
+                          const objEntries = Object.entries(val).filter(([subKey]) => {
+                            const lk = subKey.toLowerCase();
+                            return !lk.includes("count") && !lk.includes("pricing");
+                          });
+                          hasContent = objEntries.some(([, subVal]) => {
+                            if (Array.isArray(subVal)) return subVal.length > 0;
+                            return !!subVal;
+                          });
+                        }
+                        if (!hasContent) return null;
 
-                      return (
-                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                            {!Array.isArray(val) && typeof val !== 'object' && (
-                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                            )}
-                          </div>
-
-                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                              {Array.isArray(val) ? (
-                                val.length > 0 ? (
-                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                    {val.map((item, i) => (
-                                      <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                                )
-                              ) : (
-                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                  {Object.entries(val).map(([subKey, subVal]) => {
-                                    const lk = subKey.toLowerCase();
-                                    if (lk.includes("count") || lk.includes("pricing")) return null;
-
-                                    if (Array.isArray(subVal)) {
-                                      if (subVal.length === 0) return null;
-                                      return (
-                                        <li key={subKey} style={{ marginBottom: "8px" }}>
-                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                          <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
-                                            {subVal.map((item, i) => (
-                                              <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
-                                            ))}
-                                          </ul>
-                                        </li>
-                                      );
-                                    } else {
-                                      if (!subVal) return null;
-                                      return (
-                                        <li key={subKey} style={{ marginBottom: "8px" }}>
-                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                          <span style={{ marginLeft: "8px" }}>{typeof subVal === 'object' ? subVal.name || subVal.title || subVal.firstName || subVal._id : subVal}</span>
-                                        </li>
-                                      );
-                                    }
-                                  }).filter(Boolean)}
-                                  {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
-                                </ul>
+                        return (
+                          <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                            <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                              {!Array.isArray(val) && typeof val !== 'object' && (
+                                <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
                               )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
-                    <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
-                      <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
-                      <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
-                  <Loader2 className={usersStyles.spin} size={24} style={{ margin: "0 auto 10px", color: "#1089CB" }} />
-                  <p>Loading impact data...</p>
-                </div>
-              )}
-            </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
-              <button
-                className={usersStyles.secondaryBtn}
-                onClick={() => setDiagnosisModalOpen(false)}
-                style={{ padding: "8px 24px" }}
-              >
-                Cancel
-              </button>
-              <button
-                className={usersStyles.addNewBtn}
-                style={{
-                  background: "#dc2626",
-                  color: "white",
-                  padding: "8px 24px",
-                  borderRadius: "6px",
-                  fontWeight: "500",
-                  transition: "background 0.2s",
-                  border: "none",
-                  outline: "none"
-                }}
-                onMouseOver={(e) => e.target.style.background = "#b91c1c"}
-                onMouseOut={(e) => e.target.style.background = "#dc2626"}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const rawId = locationToDeactivate?.id || locationToDeactivate?._id;
-                  const finalId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
-                  statusMutation.mutate({
-                    id: finalId,
-                    payload: { status: false, isActive: false, confirmed: true }
-                  });
-                }}
-                disabled={statusMutation.isPending}
-              >
-                {statusMutation.isPending ? <Loader2 size={16} className={usersStyles.spin} /> : "Deactivate"}
-              </button>
+                            {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                              <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                                {Array.isArray(val) ? (
+                                  val.length > 0 ? (
+                                    <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                      {val.map((item, i) => (
+                                        <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                  )
+                                ) : (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {Object.entries(val).map(([subKey, subVal]) => {
+                                      const lk = subKey.toLowerCase();
+                                      if (lk.includes("count") || lk.includes("pricing")) return null;
+
+                                      if (Array.isArray(subVal)) {
+                                        if (subVal.length === 0) return null;
+                                        return (
+                                          <li key={subKey} style={{ marginBottom: "8px" }}>
+                                            <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                            <ul style={{ margin: "4px 0 0 16px", paddingLeft: "0" }}>
+                                              {subVal.map((item, i) => (
+                                                <li key={i} style={{ marginBottom: "4px" }}>{typeof item === 'object' ? item.name || item.title || item.firstName || item._id : item}</li>
+                                              ))}
+                                            </ul>
+                                          </li>
+                                        );
+                                      } else {
+                                        if (!subVal) return null;
+                                        return (
+                                          <li key={subKey} style={{ marginBottom: "8px" }}>
+                                            <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                            <span style={{ marginLeft: "8px" }}>{typeof subVal === 'object' ? subVal.name || subVal.title || subVal.firstName || subVal._id : subVal}</span>
+                                          </li>
+                                        );
+                                      }
+                                    }).filter(Boolean)}
+                                    {Object.keys(val).length === 0 && <li style={{ color: "#94a3b8", fontStyle: "italic", listStyle: "none" }}>None</li>}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    {Object.keys(diagnosisData).filter(k => k !== 'success' && k !== 'message' && k !== 'status').length === 0 && (
+                      <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                        <CheckCircle size={32} color="#10b981" style={{ marginBottom: "8px" }} />
+                        <p style={{ margin: 0 }}>No dependencies found. Safe to deactivate.</p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>
+                    <Loader2 className={usersStyles.spin} size={24} style={{ margin: "0 auto 10px", color: "#1089CB" }} />
+                    <p>Loading impact data...</p>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", paddingTop: "16px", borderTop: "1px solid #e2e8f0" }}>
+                <button
+                  className={usersStyles.secondaryBtn}
+                  onClick={() => setDiagnosisModalOpen(false)}
+                  style={{ padding: "8px 24px" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={usersStyles.addNewBtn}
+                  style={{
+                    background: "#dc2626",
+                    color: "white",
+                    padding: "8px 24px",
+                    borderRadius: "6px",
+                    fontWeight: "500",
+                    transition: "background 0.2s",
+                    border: "none",
+                    outline: "none"
+                  }}
+                  onMouseOver={(e) => e.target.style.background = "#b91c1c"}
+                  onMouseOut={(e) => e.target.style.background = "#dc2626"}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const rawId = locationToDeactivate?.id || locationToDeactivate?._id;
+                    const finalId = typeof rawId === 'object' ? (rawId.$oid || rawId.toString()) : rawId;
+                    statusMutation.mutate({
+                      id: finalId,
+                      payload: { status: false, isActive: false, confirmed: true }
+                    });
+                  }}
+                  disabled={statusMutation.isPending}
+                >
+                  {statusMutation.isPending ? <Loader2 size={16} className={usersStyles.spin} /> : "Deactivate"}
+                </button>
+              </div>
             </div>
-          </div>
-        </Modal>
+          </Modal>
+        </PermissionGuard>
       )}
 
       {/* Add Location Modal */}

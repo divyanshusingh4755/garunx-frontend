@@ -35,6 +35,9 @@ import styles from "./banner.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   image: { header: "Image", key: "image", sortable: false },
@@ -60,9 +63,13 @@ const ManageBanner = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
   const [tempFilters, setTempFilters] = useState({ placement: "", format: "" });
   const [appliedFilters, setAppliedFilters] = useState({ placement: "", format: "" });
@@ -104,7 +111,13 @@ const ManageBanner = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["banners", appliedSearch, sortConfig, activeStatusFilter, currentPage, appliedFilters],
     queryFn: () => {
       const params = {
@@ -165,40 +178,77 @@ const ManageBanner = () => {
   };
 
   const handleInlineUpdate = (key) => {
-    if (!(canAccess("banner.update"))) return;
-    if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
+    if (!canAccess("banner.update")) return;
+
+    if (!selectedBanner || updateMutation.isPending) {
+      return;
+    }
+
+    if (!String(editValue ?? "").trim()) {
+      return toast.error("Value cannot be empty");
+    }
 
     if (key === "displayOrder") {
       const orderNum = Number(editValue);
-      if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
-      const isDuplicate = banners.some(
-        (item) => item.displayOrder === orderNum && (item._id?.$oid || item._id) !== (selectedBanner._id?.$oid || selectedBanner._id)
-      );
-      if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned.`);
 
-      updateMutation.mutate({ ...selectedBanner, displayOrder: orderNum });
+      if (!Number.isFinite(orderNum) || orderNum < 1) {
+        return toast.error(
+          "Display order must be a valid number"
+        );
+      }
+
+      const selectedId =
+        selectedBanner._id?.$oid ||
+        selectedBanner._id;
+
+      const isDuplicate = banners.some(
+        (item) =>
+          item.displayOrder === orderNum &&
+          (item._id?.$oid || item._id) !== selectedId
+      );
+
+      if (isDuplicate) {
+        return toast.error(
+          `Display order ${orderNum} is already assigned.`
+        );
+      }
+
+      updateMutation.mutate({
+        displayOrder: orderNum,
+      });
+
       return;
     }
 
     if (key === "redirect.type") {
       updateMutation.mutate({
-        ...selectedBanner,
         redirect: {
-          type: editValue
-        }
+          type: editValue,
+        },
       });
+
       return;
     }
 
-    const payload = {
-      ...selectedBanner,
-      [key]: editValue
-    };
+    const editableFields = [
+      "name",
+      "placement",
+      "format",
+      "image",
+      "description",
+      "buttonText",
+    ];
 
-    updateMutation.mutate(payload);
+    if (!editableFields.includes(key)) {
+      return toast.error("Invalid banner update field");
+    }
+
+    updateMutation.mutate({
+      [key]: editValue,
+    });
   };
 
-  const selection = useListingSelection(banners, JSON.stringify([currentPage, appliedSearch, sortConfig, activeStatusFilter, appliedFilters]), isLoading || isError);
+  const selection = useListingSelection(banners, JSON.stringify([currentPage, appliedSearch, sortConfig, activeStatusFilter, appliedFilters]), isLoading || isFetching || isError);
   const handleExport = () => selection.runExport("/banner/export", "bannerIds", "Banners_Report");
 
   const dynamicColumns = useMemo(() => {
@@ -510,21 +560,13 @@ const ManageBanner = () => {
         <h1 className={commonStyles.title}>Banners</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch.trim());
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search banners"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -601,9 +643,14 @@ const ManageBanner = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={["banner.read", "banner.export"]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button

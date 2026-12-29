@@ -20,7 +20,7 @@ const ItemForm = ({ initialData, onClose }) => {
     mutationFn: (data) =>
       isEdit ? updateItem(initialData._id, data) : createItem(data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["componentItems"]);
+      queryClient.invalidateQueries({ queryKey: ["componentItems"] });
       toast.success(`Item ${isEdit ? "updated" : "created"} successfully!`);
       onClose();
     },

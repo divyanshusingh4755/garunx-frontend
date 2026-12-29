@@ -61,12 +61,34 @@ export const submitAdminApplication = async (data) => {
   }
 };
 
-export const fetchAdminApplications = async (status = "PENDING") => {
+export const fetchAdminApplications = async (
+  params = {}
+) => {
   try {
-    const response = await axiosInstance.get(AUTH_ENDPOINTS.ADMIN_APPLICATIONS, { params: { status } });
+    const requestParams =
+      typeof params === "string"
+        ? { status: params }
+        : params;
+
+    const response = await axiosInstance.get(
+      AUTH_ENDPOINTS.ADMIN_APPLICATIONS,
+      {
+        params: {
+          status: "PENDING",
+          ...requestParams,
+        },
+      }
+    );
+
     return response.data;
+
   } catch (error) {
-    throw error.response?.data || { message: handleError(error, "Failed to fetch admin applications") };
+    throw error.response?.data || {
+      message: handleError(
+        error,
+        "Failed to fetch admin applications"
+      ),
+    };
   }
 };
 

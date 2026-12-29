@@ -3,12 +3,16 @@ import { Trash2, UserCheck, ChevronLeft, ChevronRight, Filter, Download, Setting
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { fetchUsers, deactivateUser } from "../../services/userServices";
-import { exportDataAPI, extractExportId } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./users.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import { usePermission } from "../../hooks/usePermission";
 
 const MASTER_AGENT_COLUMNS = {
     fullName: { header: "Agent Name", key: "fullName", sortable: true },
@@ -20,6 +24,13 @@ const MASTER_AGENT_COLUMNS = {
 };
 
 const FamilyTree = () => {
+    const { canAccess } = usePermission();
+    const canExport =
+        canAccess("coordinator.read") &&
+        canAccess("coordinator.export");
+
+    const canManageStatus =
+        canAccess("coordinator.status");
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
@@ -37,12 +48,24 @@ const FamilyTree = () => {
         "createdAt",
     ]);
     const [sortConfig, setSortConfig] = useState({ key: "createdAt", direction: "desc" });
-    const [quickSearch, setQuickSearch] = useState("");
     const [tempFilters, setTempFilters] = useState({ search: "", phoneNumber: "" });
     const [appliedFilters, setAppliedFilters] = useState({ search: "", phoneNumber: "" });
+    const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+        delay: 400,
+        onSearch: (value) => {
+            setAppliedFilters((previous) => ({ ...previous, search: value }));
+            setTempFilters((previous) => ({ ...previous, search: value }));
+            setPage(1);
+        },
+    });
 
     // --- API Fetch ---
-    const { data: apiResponse, isLoading } = useQuery({
+    const {
+        data: apiResponse,
+        isLoading,
+        isFetching,
+        isError,
+    } = useQuery({
         queryKey: ["agents", page, appliedFilters, sortConfig, activeStatus],
         queryFn: () =>
             fetchUsers({
@@ -60,8 +83,17 @@ const FamilyTree = () => {
     });
 
     const mutation = useMutation({
-        mutationFn: ({ id, currentStatus }) => deactivateUser(id, currentStatus),
-        onSuccess: () => queryClient.invalidateQueries(["agents"]),
+        mutationFn: ({ id, currentStatus }) => {
+            if (!canManageStatus) {
+                throw new Error("Access denied");
+            }
+
+            return deactivateUser(
+                id,
+                currentStatus
+            );
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agents"] }),
     });
 
     const formatDate = useCallback((dateStr) => {
@@ -82,26 +114,48 @@ const FamilyTree = () => {
     }, [navigate]);
 
     const handleApplyFilters = () => {
-        setAppliedFilters(tempFilters);
-        if (quickSearch !== tempFilters.search) {
-            setQuickSearch(tempFilters.search);
-        }
+        const search = tempFilters.search.trim();
+        const nextFilters = { ...tempFilters, search };
+        setQuickSearch(search);
+        submitSearch(search);
+        setAppliedFilters(nextFilters);
+        setTempFilters(nextFilters);
         setPage(1);
         setShowFilters(false);
     };
 
     const handleResetFilters = () => {
+        clearSearch();
         const reset = { search: "", phoneNumber: "" };
         setTempFilters(reset);
         setAppliedFilters(reset);
-        setQuickSearch("");
         setPage(1);
         setShowFilters(false);
     };
 
 
+    const rawData = apiResponse?.data || [];
+
+    const selection = useListingSelection(
+        rawData,
+
+        JSON.stringify([
+            page,
+            appliedFilters,
+            sortConfig,
+            activeStatus,
+        ]),
+
+        isLoading ||
+        isFetching ||
+        isError ||
+        !canExport
+    );
+
     const columns = useMemo(() => {
-        const cols = [{ render: () => <input type="checkbox" />, width: "40px" }];
+        const cols = [
+            selection.column,
+        ];
 
         Object.keys(MASTER_AGENT_COLUMNS).forEach((key) => {
             if (!visibleKeys.includes(key)) return; // Skip if not visible
@@ -143,7 +197,10 @@ const FamilyTree = () => {
                 <div className={commonStyles.actionBtns}>
                     <button
                         className={commonStyles.deleteBtn}
-                        onClick={() => mutation.mutate({ id: row._id?.$oid || row._id, currentStatus: row.isActive })}
+                        onClick={() => mutation.mutate({
+                            id: row._id?.$oid || row._id,
+                            currentStatus: row.isActive
+                        })}
                     >
                         {row.isActive ? (
                             <Trash2 size={16} color="#ee5d50" />
@@ -155,9 +212,30 @@ const FamilyTree = () => {
             ),
         });
         return cols;
-    }, [visibleKeys, mutation, handleUserClick, formatDate]);
+    }, [
+        visibleKeys,
+        mutation,
+        handleUserClick,
+        formatDate,
+        selection.column
+    ]);
 
-    const rawData = apiResponse?.data || [];
+    const handleExport = async () => {
+        if (
+            !canExport ||
+            selection.disabled
+        ) {
+            return;
+        }
+
+        await selection.runExport(
+            "/auth/export-users",
+
+            "userIds",
+
+            "Coordinators"
+        );
+    };
 
     return (
         <div className={commonStyles.pageContainer}>
@@ -166,22 +244,12 @@ const FamilyTree = () => {
             <div className={commonStyles.header}>
                 <h1 className={commonStyles.title}>Coordinators</h1>
                 <div className={commonStyles.actions}>
-                    <div className={commonStyles.searchContainer}>
-                        <input
-                            type="text"
-                            placeholder="Quick Search..."
-                            className={commonStyles.searchInput}
-                            value={quickSearch}
-                            onChange={(e) => setQuickSearch(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    setAppliedFilters((prev) => ({ ...prev, search: quickSearch }));
-                                    setTempFilters((prev) => ({ ...prev, search: quickSearch }));
-                                    setPage(1);
-                                }
-                            }}
-                        />
-                    </div>
+                    <SearchInput
+                        value={quickSearch}
+                        onChange={setQuickSearch}
+                        onSearch={submitSearch}
+                        ariaLabel="Search coordinators"
+                    />
                     {/* --- Filter Section with Outside Click --- */}
                     <div className={commonStyles.relative}>
                         <button
@@ -247,12 +315,29 @@ const FamilyTree = () => {
                         )}
                     </div>
 
-                    <button
-                        className={commonStyles.secondaryBtn}
-                        onClick={() => exportDataAPI("/auth/export-users", { userIds: rawData.map(extractExportId).filter(Boolean) }, "Coordinators")}
+                    <PermissionGuard
+                        capabilities={[
+                            "coordinator.read",
+                            "coordinator.export",
+                        ]}
+                        match="ALL"
                     >
-                        <Download size={14} /> Export
-                    </button>
+                        <button
+                            type="button"
+
+                            className={commonStyles.secondaryBtn}
+
+                            disabled={selection.disabled}
+
+                            title={selection.title}
+
+                            onClick={handleExport}
+                        >
+                            <Download size={14} />
+
+                            {selection.label}
+                        </button>
+                    </PermissionGuard>
 
                     {/* --- Settings Section with Outside Click --- */}
                     <div className={commonStyles.relative}>

@@ -34,6 +34,8 @@ import RichTextEditor from "../../components/UI/RichTextEditor";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Tier Name", key: "name", sortable: true },
@@ -54,20 +56,19 @@ const ManageTier = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [tempFilters, setTempFilters] = useState({ status: "" });
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
   // Diagnosis Modal states
   const [diagnosisModalOpen, setDiagnosisModalOpen] = useState(false);
   const [isCheckingDiagnosis, setIsCheckingDiagnosis] = useState(false);
   const [diagnosisData, setDiagnosisData] = useState(null);
   const [tierToDeactivate, setTierToDeactivate] = useState(null);
-
-  // Debounce Search Logic
-
-
-  // Inline Edit States
 
 
   const [visibleKeys, setVisibleKeys] = useState([
@@ -83,7 +84,7 @@ const ManageTier = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["tiers", appliedSearch, sortConfig, activeStatusFilter, currentPage],
     queryFn: async () => {
       const fetchPage = (page) => axiosInstance.get("/tier/admin", {
@@ -130,9 +131,22 @@ const ManageTier = () => {
     navigate(`/tiers/${id}`);
   }, [navigate]);
 
-  const handleApplyFilters = () => { setActiveStatusFilter(tempFilters.status || "All"); setCurrentPage(1); setShowFilters(false); };
-  const handleResetFilters = () => { setTempFilters({ status: "" }); setActiveStatusFilter("All"); setCurrentPage(1); setShowFilters(false); };
-  const selection = useListingSelection(tiers, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || !!isError);
+  const handleApplyFilters = () => {
+    setActiveStatusFilter(tempFilters.status || "All");
+    submitSearch(quickSearch);
+    setCurrentPage(1);
+    setShowFilters(false);
+  };
+
+  const handleResetFilters = () => {
+    setTempFilters({ status: "" });
+    setActiveStatusFilter("All");
+    clearSearch();
+    setCurrentPage(1);
+    setShowFilters(false);
+  };
+
+  const selection = useListingSelection(tiers, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isFetching || isError);
   const handleExport = () => selection.runExport("/tier/export", "tierIds", "Tiers_Report");
 
   const dynamicColumns = useMemo(() => {
@@ -243,21 +257,14 @@ const ManageTier = () => {
         <h1 className={commonStyles.title}>Tier Management</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Search tiers..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch.trim());
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search tiers"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
@@ -290,9 +297,10 @@ const ManageTier = () => {
             )}
           </div>
 
-          <PermissionGuard capability="tier.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard capability="tier.export">
+            <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           <div className={commonStyles.columnManagerContainer}>
             <button
@@ -416,165 +424,166 @@ const ManageTier = () => {
 
       {/* Diagnosis Modal */}
       {diagnosisModalOpen && tierToDeactivate && (
-        <PermissionGuard capability={selectedTier ? "tier.update" : "tier.create"}><Modal
-          isOpen={diagnosisModalOpen}
-          onClose={() => setDiagnosisModalOpen(false)}
-          title="Deactivation Impact Analysis"
-        >
-          <div style={{ padding: "16px 24px", maxWidth: "650px", width: "100%" }}>
-            <div style={{ display: "flex", gap: "16px", marginBottom: "20px", alignItems: "flex-start", background: "#fef2f2", padding: "16px", borderRadius: "12px", border: "1px solid #fee2e2" }}>
-              <div style={{ background: "#fee2e2", padding: "10px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <AlertTriangle size={24} color="#ef4444" />
+        <PermissionGuard capability="tier.status">
+          <Modal
+            isOpen={diagnosisModalOpen}
+            onClose={() => setDiagnosisModalOpen(false)}
+            title="Deactivation Impact Analysis"
+          >
+            <div style={{ padding: "16px 24px", maxWidth: "650px", width: "100%" }}>
+              <div style={{ display: "flex", gap: "16px", marginBottom: "20px", alignItems: "flex-start", background: "#fef2f2", padding: "16px", borderRadius: "12px", border: "1px solid #fee2e2" }}>
+                <div style={{ background: "#fee2e2", padding: "10px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <AlertTriangle size={24} color="#ef4444" />
+                </div>
+                <div>
+                  <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
+                    Warning: Action Required
+                  </h3>
+                  <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
+                    Deactivating this tier will affect other dependent records. Please review the impact below.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 style={{ color: "#b91c1c", fontSize: "16px", margin: 0, fontWeight: 600 }}>
-                  Warning: Action Required
-                </h3>
-                <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
-                  Deactivating this tier will affect other dependent records. Please review the impact below.
-                </p>
-              </div>
-            </div>
 
-            <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
-              <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
-                Dependency Impact Analysis
-              </h4>
+              <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
+                <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+                  Dependency Impact Analysis
+                </h4>
 
-              {diagnosisData ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  {Object.entries(diagnosisData)
-                    .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
-                    .map(([key, val]) => {
-                      const lowerKey = key.toLowerCase();
-                      if (lowerKey.includes("count")) return null;
+                {diagnosisData ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                    {Object.entries(diagnosisData)
+                      .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                      .map(([key, val]) => {
+                        const lowerKey = key.toLowerCase();
+                        if (lowerKey.includes("count")) return null;
 
-                      const renderItem = (item) => {
-                        if (typeof item === 'string' || typeof item === 'number') return item;
-                        if (typeof item === 'object' && item !== null) {
-                          return item.name || item.title || item.firstName || item.serviceName || item.packageName || item.tierName || item.city || item.location || item._id || JSON.stringify(item);
+                        const renderItem = (item) => {
+                          if (typeof item === 'string' || typeof item === 'number') return item;
+                          if (typeof item === 'object' && item !== null) {
+                            return item.name || item.title || item.firstName || item.serviceName || item.packageName || item.tierName || item.city || item.location || item._id || JSON.stringify(item);
+                          }
+                          return String(item);
+                        };
+
+                        let hasContent = false;
+                        if (Array.isArray(val)) {
+                          hasContent = val.length > 0;
+                        } else if (typeof val === 'object' && val !== null) {
+                          const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                          hasContent = objEntries.some(([, subVal]) => {
+                            if (Array.isArray(subVal)) return subVal.length > 0;
+                            return !!subVal;
+                          });
                         }
-                        return String(item);
-                      };
+                        if (!hasContent) return null;
 
-                      let hasContent = false;
-                      if (Array.isArray(val)) {
-                        hasContent = val.length > 0;
-                      } else if (typeof val === 'object' && val !== null) {
-                        const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
-                        hasContent = objEntries.some(([, subVal]) => {
-                          if (Array.isArray(subVal)) return subVal.length > 0;
-                          return !!subVal;
-                        });
-                      }
-                      if (!hasContent) return null;
-
-                      return (
-                        <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                          <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                            {!Array.isArray(val) && typeof val !== 'object' && (
-                              <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
-                            )}
-                          </div>
-
-                          {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                            <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
-                              {Array.isArray(val) ? (
-                                val.length > 0 ? (
-                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                    {val.map((item, i) => (
-                                      <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
-                                )
-                              ) : (
-                                <ul style={{ margin: 0, paddingLeft: "16px" }}>
-                                  {Object.entries(val).map(([subKey, subVal]) => {
-                                    const lk = subKey.toLowerCase();
-                                    if (lk.includes("count")) return null;
-
-                                    if (Array.isArray(subVal)) {
-                                      if (subVal.length === 0) return null;
-                                      return (
-                                        <li key={subKey} style={{ marginBottom: "8px" }}>
-                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                          <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
-                                            {subVal.map((item, i) => (
-                                              <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
-                                            ))}
-                                          </ul>
-                                        </li>
-                                      );
-                                    }
-                                    return (
-                                      <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
-                                        <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
-                                      </li>
-                                    );
-                                  })}
-                                </ul>
+                        return (
+                          <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                            <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                              {!Array.isArray(val) && typeof val !== 'object' && (
+                                <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
                               )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-              ) : (
-                <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
-                  <Loader2 className={usersStyles.spin} size={24} color="#94a3b8" />
-                </div>
-              )}
-            </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", borderTop: "1px solid #e2e8f0", paddingTop: "16px" }}>
-              <button
-                style={{
-                  padding: "8px 16px",
-                  borderRadius: "8px",
-                  border: "1px solid #cbd5e1",
-                  background: "#fff",
-                  color: "#475569",
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
-                onClick={() => setDiagnosisModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                style={{
-                  padding: "8px 16px",
-                  borderRadius: "8px",
-                  border: "none",
-                  background: (!diagnosisData) ? "#fca5a5" : "#ef4444",
-                  color: "#fff",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px"
-                }}
-                disabled={!diagnosisData || isCheckingDiagnosis}
-                onClick={async () => {
-                  try {
-                    const id = tierToDeactivate._id?.$oid || tierToDeactivate._id;
-                    await updateTierStatusAPI(id, { status: false, isActive: false, confirmed: true }, false);
-                    queryClient.invalidateQueries({ queryKey: ["tiers"] });
-                    setDiagnosisModalOpen(false);
-                  } catch (err) {
-                    console.error("Deactivation failed", err);
-                  }
-                }}
-              >
-                {isCheckingDiagnosis ? <Loader2 size={18} className={usersStyles.spin} /> : "Proceed with Deactivation"}
-              </button>
+                            {(Array.isArray(val) || typeof val === 'object') && val !== null && (
+                              <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                                {Array.isArray(val) ? (
+                                  val.length > 0 ? (
+                                    <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                      {val.map((item, i) => (
+                                        <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                  )
+                                ) : (
+                                  <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                                    {Object.entries(val).map(([subKey, subVal]) => {
+                                      const lk = subKey.toLowerCase();
+                                      if (lk.includes("count")) return null;
+
+                                      if (Array.isArray(subVal)) {
+                                        if (subVal.length === 0) return null;
+                                        return (
+                                          <li key={subKey} style={{ marginBottom: "8px" }}>
+                                            <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
+                                            <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
+                                              {subVal.map((item, i) => (
+                                                <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                              ))}
+                                            </ul>
+                                          </li>
+                                        );
+                                      }
+                                      return (
+                                        <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
+                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", justifyContent: "center", padding: "20px" }}>
+                    <Loader2 className={usersStyles.spin} size={24} color="#94a3b8" />
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", borderTop: "1px solid #e2e8f0", paddingTop: "16px" }}>
+                <button
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    background: "#fff",
+                    color: "#475569",
+                    fontWeight: 600,
+                    cursor: "pointer"
+                  }}
+                  onClick={() => setDiagnosisModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: "8px",
+                    border: "none",
+                    background: (!diagnosisData) ? "#fca5a5" : "#ef4444",
+                    color: "#fff",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px"
+                  }}
+                  disabled={!diagnosisData || isCheckingDiagnosis}
+                  onClick={async () => {
+                    try {
+                      const id = tierToDeactivate._id?.$oid || tierToDeactivate._id;
+                      await updateTierStatusAPI(id, { status: false, isActive: false, confirmed: true }, false);
+                      queryClient.invalidateQueries({ queryKey: ["tiers"] });
+                      setDiagnosisModalOpen(false);
+                    } catch (err) {
+                      console.error("Deactivation failed", err);
+                    }
+                  }}
+                >
+                  {isCheckingDiagnosis ? <Loader2 size={18} className={usersStyles.spin} /> : "Proceed with Deactivation"}
+                </button>
+              </div>
             </div>
-          </div>
-        </Modal></PermissionGuard>
+          </Modal></PermissionGuard>
       )}
     </div>
   );

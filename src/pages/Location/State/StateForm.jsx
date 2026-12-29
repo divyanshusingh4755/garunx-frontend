@@ -47,7 +47,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
     mutationFn: (data) =>
       editData?._id ? updateState(editData._id, data) : createState(data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["states"]);
+      queryClient.invalidateQueries({ queryKey: ["states"] });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
     },

@@ -1,8 +1,7 @@
 import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import { collectPages, sortRows } from "../listingBatch.mjs";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
@@ -26,6 +25,9 @@ import ErrorBoundary from "../../components/UI/ErrorBoundary/ErrorBoundary";
 import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./manageQuery.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   user: { header: "Requester", key: "user", sortable: true },
@@ -44,16 +46,21 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const [modalValue, setModalValue] = useState("");
   const [modalReason, setModalReason] = useState("");
 
-  const { data: detailData, isLoading, isError } = useQuery({
-    queryKey: ["queryDetails", queryId],
-    queryFn: () => fetchQueryDetails(queryId),
-    enabled: !!queryId,
-  });
+  const { data: detailData, isLoading, isError } =
+    useQuery({
+      queryKey: ["queryDetails", queryId],
+      queryFn: () => fetchQueryDetails(queryId),
+      enabled:
+        Boolean(queryId) &&
+        canAccess("user_query.read"),
+    });
 
   const replyMutation = useMutation({
     mutationFn: (payload) => replyToQuery(queryId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries(["queryDetails", queryId]);
+      queryClient.invalidateQueries({
+        queryKey: ["queryDetails", queryId],
+      });
       setReplyText("");
       toast.success("Reply sent successfully");
     },
@@ -66,8 +73,12 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const statusMutation = useMutation({
     mutationFn: ({ status, reason }) => updateQueryStatus(queryId, status, reason),
     onSuccess: () => {
-      queryClient.invalidateQueries(["queryDetails", queryId]);
-      queryClient.invalidateQueries(["queries"]);
+      queryClient.invalidateQueries({
+        queryKey: ["queryDetails", queryId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["queries"],
+      });
       setActiveModal(null);
       toast.success("Status updated successfully");
     },
@@ -79,8 +90,12 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const priorityMutation = useMutation({
     mutationFn: ({ priority, reason }) => updateQueryPriority(queryId, priority, reason),
     onSuccess: () => {
-      queryClient.invalidateQueries(["queryDetails", queryId]);
-      queryClient.invalidateQueries(["queries"]);
+      queryClient.invalidateQueries({
+        queryKey: ["queryDetails", queryId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["queries"],
+      });
       setActiveModal(null);
       toast.success("Priority updated successfully");
     },
@@ -92,8 +107,12 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const categoryMutation = useMutation({
     mutationFn: ({ category, reason }) => updateQueryCategory(queryId, category, reason),
     onSuccess: () => {
-      queryClient.invalidateQueries(["queryDetails", queryId]);
-      queryClient.invalidateQueries(["queries"]);
+      queryClient.invalidateQueries({
+        queryKey: ["queryDetails", queryId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["queries"],
+      });
       setActiveModal(null);
       toast.success("Category updated successfully");
     },
@@ -105,8 +124,12 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const assignMutation = useMutation({
     mutationFn: (adminId) => assignQuery(queryId, adminId),
     onSuccess: () => {
-      queryClient.invalidateQueries(["queryDetails", queryId]);
-      queryClient.invalidateQueries(["queries"]);
+      queryClient.invalidateQueries({
+        queryKey: ["queryDetails", queryId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["queries"],
+      });
       toast.success("Query assigned to you successfully");
     },
     onError: (err) => {
@@ -152,7 +175,11 @@ const QueryDetailView = ({ queryId, onBack }) => {
     const isCategory = activeModal === "CATEGORY";
 
     const title = isStatus ? "Update Status" : isPriority ? "Update Priority" : "Update Category";
-    const isLoading = isStatus ? statusMutation.isLoading : isPriority ? priorityMutation.isLoading : categoryMutation.isLoading;
+    const isLoading = isStatus
+      ? statusMutation.isPending
+      : isPriority
+        ? priorityMutation.isPending
+        : categoryMutation.isPending;
 
     const handleSubmit = () => {
       if (!modalValue) return toast.error("Please select a value");
@@ -509,7 +536,6 @@ const ManageQuery = () => {
   const [activeStatus, setActiveStatus] = useState("ALL"); // ALL, PENDING, RESOLVED
 
   // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
     searchTerm: "",
     priority: "",
@@ -519,24 +545,32 @@ const ManageQuery = () => {
     priority: "",
   });
 
-  // Debounce Search Logic
-
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setTempFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
+  });
 
   const handleApplyFilters = () => {
-    setAppliedFilters(tempFilters);
+    const searchTerm = tempFilters.searchTerm.trim();
+    const nextFilters = { ...tempFilters, searchTerm };
+    setQuickSearch(searchTerm);
+    submitSearch(searchTerm);
+    setAppliedFilters(nextFilters);
+    setTempFilters(nextFilters);
     setCurrentPage(1);
-    if (quickSearch !== tempFilters.searchTerm) {
-      setQuickSearch(tempFilters.searchTerm);
-    }
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
+    clearSearch();
     const reset = { searchTerm: "", priority: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
     setCurrentPage(1);
-    setQuickSearch("");
     setShowFilters(false);
   };
 
@@ -555,53 +589,99 @@ const ManageQuery = () => {
     "date",
   ]);
 
-  // --- Fetch Data ---
-  const { data: queriesRes, isLoading, refetch, isError: isQueriesError, error: queriesError } = useQuery({
-    queryKey: ["queries", "listing"],
-    queryFn: () => collectPages(fetchAllQueries),
-  });
-
-  if (isQueriesError) {
-    console.error("Queries API Error:", queriesError);
-  }
-
-  const filteredData = useMemo(() => {
-    const list = Array.isArray(queriesRes) ? queriesRes : (queriesRes?.data || []);
-    if (!Array.isArray(list)) return [];
-
-    let filtered = list;
-
-    // Status Filter (Tabs)
-    if (activeStatus !== "ALL") {
-      filtered = filtered.filter((q) => q.status === activeStatus);
-    }
-
-    // Client-side search & priority filter
-    if (appliedFilters.searchTerm) {
-      const lowerTerm = appliedFilters.searchTerm.toLowerCase();
-      filtered = filtered.filter(q =>
-        q.subject?.toLowerCase().includes(lowerTerm) ||
-        q.queryReference?.toLowerCase().includes(lowerTerm) ||
-        q.requesterId?.fullName?.toLowerCase().includes(lowerTerm)
-      );
-    }
-    if (appliedFilters.priority) {
-      filtered = filtered.filter(q => q.priority === appliedFilters.priority);
-    }
-
-    return sortRows(filtered, sortConfig, (row, key) => key === "date" ? row.createdAt : key === "user" ? row.requesterId?.fullName : row[key]);
-  }, [queriesRes, activeStatus, appliedFilters, sortConfig]);
-
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 17;
 
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
-  const pageToShow = Math.min(currentPage, totalPages);
+  const SORT_FIELD_MAP = {
+    user: "requesterName",
+    category: "category",
+    priority: "priority",
+    date: "createdAt",
+  };
 
-  const paginatedData = useMemo(() => {
-    const startIndex = (pageToShow - 1) * itemsPerPage;
-    return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, pageToShow]);
+  const requestParams = {
+    page: currentPage,
+    limit: itemsPerPage,
+
+    searchTerm:
+      appliedFilters.searchTerm || undefined,
+
+    priority:
+      appliedFilters.priority || undefined,
+
+    status:
+      activeStatus === "ALL"
+        ? undefined
+        : activeStatus,
+
+    isDeleted: false,
+
+    sortBy:
+      SORT_FIELD_MAP[sortConfig.key] ||
+      "createdAt",
+
+    sortOrder: sortConfig.direction,
+  };
+
+  // Server-side listing
+  const {
+    data: queriesRes,
+    isLoading,
+    isFetching,
+    refetch,
+    isError: isQueriesError,
+    error: queriesError,
+  } = useQuery({
+    queryKey: [
+      "queries",
+      "listing",
+      requestParams,
+    ],
+
+    queryFn: () =>
+      fetchAllQueries(requestParams),
+  });
+
+  const paginatedData = Array.isArray(
+    queriesRes?.data
+  )
+    ? queriesRes.data
+    : [];
+
+  const totalItems = Number(
+    queriesRes?.total ?? 0
+  );
+
+  const totalPages = Math.max(
+    1,
+    Number(queriesRes?.totalPages ?? 0)
+  );
+
+  const pageToShow = currentPage;
+
+  // Handle deletion or changes to total records.
+  useEffect(() => {
+    if (
+      queriesRes &&
+      !isFetching &&
+      currentPage > totalPages
+    ) {
+      setCurrentPage(totalPages);
+    }
+  }, [
+    queriesRes,
+    isFetching,
+    currentPage,
+    totalPages,
+  ]);
+
+  if (isQueriesError) {
+    console.error(
+      "Queries API Error:",
+      queriesError
+    );
+  }
 
   // Handlers
   const handleView = (item) => {
@@ -717,7 +797,17 @@ const ManageQuery = () => {
     return cols;
   }, [visibleKeys]);
 
-  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]), isLoading || isQueriesError);
+  const selection = useListingSelection(
+    paginatedData,
+    JSON.stringify([
+      pageToShow,
+      activeStatus,
+      appliedFilters,
+      sortConfig,
+    ]),
+    isLoading || isFetching || isQueriesError
+  );
+
   const handleExport = () => selection.runExport("/queries/export", "queryIds", "Queries_Report");
   if (view === "detail" && selectedQueryId) {
     return (
@@ -740,26 +830,24 @@ const ManageQuery = () => {
         <h1 className={commonStyles.title}>Queries Management</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Search by ID or Subject..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                  setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search queries by ID or subject"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
-              onClick={() => setShowFilters(!showFilters)}
+              onClick={() => {
+                if (!showFilters) {
+                  submitSearch(quickSearch);
+                }
+
+                setShowFilters(!showFilters);
+              }}
             >
               <Filter size={14} /> Filter
               {(appliedFilters.searchTerm || appliedFilters.priority) && (
@@ -827,9 +915,14 @@ const ManageQuery = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={["user_query.read", "user_query.export"]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -893,7 +986,7 @@ const ManageQuery = () => {
         {isQueriesError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading || isFetching} columns={[selection.column, ...dynamicColumns]}
             data={isQueriesError ? [] : paginatedData}
             sortConfig={sortConfig}
             onSort={(key) => {
@@ -910,7 +1003,7 @@ const ManageQuery = () => {
           <div className={listing.paginationShell}><Pagination
             currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={filteredData.length}
+            totalItems={totalItems}
             onPageChange={setCurrentPage}
             itemName="queries"
           /></div>

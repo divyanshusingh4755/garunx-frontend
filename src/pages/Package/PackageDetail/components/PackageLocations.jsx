@@ -4,10 +4,18 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
-import { fetchLocations } from "../../../../services/locationServices";
+import {
+  fetchAllLocationsForSelection,
+} from "../../../../services/locationServices";
+import {
+  matchesLocationSearch,
+  formatLocationOption,
+} from "../../../catalogueSelection.mjs";
 import { addPackageLocations, deletePackageLocation } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../../hooks/useDebouncedSearch";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -20,16 +28,27 @@ const PackageLocations = ({ pkg }) => {
   const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [locationSearch, setLocationSearch] = useState("");
+  const { search: locationSearch, debouncedSearch: appliedLocationSearch, setSearch: setLocationSearch, submitSearch: submitLocationSearch, clearSearch: clearLocationSearch, } = useDebouncedSearch({ delay: 400 });
   const [selectedLocIds, setSelectedLocIds] = useState([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
   const mappedLocations = pkg.locations || [];
 
-  const { data: allLocationsRes, isFetching: isFetchingLocations } = useQuery({
-    queryKey: ["allLocationsForSelection"],
-    queryFn: fetchLocations,
+  const {
+    data: allLocationsRes,
+    isFetching: isFetchingLocations,
+    isError: isLocationsError,
+    refetch: refetchLocations,
+  } = useQuery({
+    queryKey: [
+      "locations",
+      "selection",
+    ],
+
+    queryFn: fetchAllLocationsForSelection,
+
+    staleTime: 60 * 1000,
   });
 
   const allLocationsList = useMemo(
@@ -63,10 +82,15 @@ const PackageLocations = ({ pkg }) => {
       return addPackageLocations(pkgId, locationObjects, isDelete);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
+      queryClient.invalidateQueries({
+        queryKey: [
+          "packageDetail",
+          pkg._id || pkg.id
+        ],
+      });
       setIsModalOpen(false);
       setSelectedLocIds([]);
-      setLocationSearch("");
+      clearLocationSearch();
       setIsDropdownOpen(false);
     },
   });
@@ -78,7 +102,12 @@ const PackageLocations = ({ pkg }) => {
       return deletePackageLocation(pkgId, locId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
+      queryClient.invalidateQueries({
+        queryKey: [
+          "packageDetail",
+          pkg._id || pkg.id
+        ],
+      });
     },
   });
 
@@ -89,7 +118,7 @@ const PackageLocations = ({ pkg }) => {
       (l) => l.locationId || findId(l)
     ).filter(Boolean);
     setSelectedLocIds(currentIds);
-    setLocationSearch("");
+    clearLocationSearch();
     setIsDropdownOpen(false);
     setIsModalOpen(true);
   };
@@ -109,12 +138,17 @@ const PackageLocations = ({ pkg }) => {
 
   const filteredList = useMemo(
     () =>
-      allLocationsList.filter((loc) =>
-        (loc.name || loc.cityName || "")
-          .toLowerCase()
-          .includes(locationSearch.toLowerCase())
+      allLocationsList.filter(loc =>
+        matchesLocationSearch(
+          loc,
+          appliedLocationSearch
+        )
       ),
-    [allLocationsList, locationSearch]
+
+    [
+      allLocationsList,
+      appliedLocationSearch,
+    ]
   );
 
   return (
@@ -251,37 +285,41 @@ const PackageLocations = ({ pkg }) => {
                   }}
                 >
                   {/* Search inside dropdown */}
-                  <div style={{ position: "relative", marginBottom: "10px" }}>
-                    <Search
-                      size={16}
-                      style={{
-                        position: "absolute",
-                        left: "10px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "#a3aed0",
-                      }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Search locations..."
-                      style={{
-                        width: "100%",
-                        padding: "8px 10px 8px 34px",
-                        borderRadius: "8px",
-                        border: "1px solid #f1f5f9",
-                        outline: "none",
-                        fontSize: "13px",
-                        boxSizing: "border-box",
-                      }}
+                  <div
+                    style={{ marginBottom: "10px" }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <SearchInput
                       value={locationSearch}
-                      onChange={(e) => setLocationSearch(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
+                      onChange={setLocationSearch}
+                      onSearch={submitLocationSearch}
+                      ariaLabel="Search package locations"
+                      fullWidth
                     />
                   </div>
 
                   <div style={{ maxHeight: "220px", overflowY: "auto" }}>
-                    {isFetchingLocations ? (
+                    {isLocationsError ? (
+                      <div
+                        style={{
+                          padding: "15px",
+                          textAlign: "center",
+                          fontSize: "13px",
+                        }}
+                      >
+                        <p>Unable to load locations.</p>
+
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            refetchLocations();
+                          }}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : isFetchingLocations ? (
                       <div
                         style={{
                           display: "flex",
@@ -331,7 +369,7 @@ const PackageLocations = ({ pkg }) => {
                                 fontWeight: isSelected ? 600 : 400,
                               }}
                             >
-                              {loc.name || loc.cityName}
+                              {formatLocationOption(loc)}
                             </span>
                             {isSelected && <Check size={14} color="#1089cb" />}
                           </div>
@@ -405,7 +443,7 @@ const PackageLocations = ({ pkg }) => {
                   setIsModalOpen(false);
                   setIsDropdownOpen(false);
                   setSelectedLocIds([]);
-                  setLocationSearch("");
+                  clearLocationSearch();
                 }}
               >
                 Cancel

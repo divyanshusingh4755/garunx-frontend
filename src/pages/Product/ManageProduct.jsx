@@ -3,7 +3,6 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
-  Search,
   Trash2,
   Pencil,
   Loader2,
@@ -13,11 +12,11 @@ import {
   Check,
   ArrowLeft,
   Settings2,
-  ChevronLeft,
-  ChevronRight,
   Layers,
   Upload,
   UserCheck,
+  AlertTriangle,
+  CheckCircle,
 } from "lucide-react";
 import { fetchAdminComponents, updateComponent, updateProductStatusAPI } from "../../services/productServices";
 import { fetchCategories } from "../../services/categoryServices";
@@ -37,6 +36,8 @@ import usersStyles from "../Users/users.module.css";
 import listing from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -100,7 +101,6 @@ const ManageComponent = () => {
   const [activeStatus, setActiveStatus] = useState("All");
 
   // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
     searchTerm: "",
     category: "",
@@ -110,21 +110,30 @@ const ManageComponent = () => {
     category: "",
   });
 
-  // Debounce Search Logic
-
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setTempFilters((previous) => ({ ...previous, searchTerm: value }));
+      setPage(1);
+    },
+  });
 
   const handleApplyFilters = () => {
-    setAppliedFilters({ ...tempFilters, searchTerm: quickSearch.trim() });
-
+    const searchTerm = quickSearch.trim();
+    submitSearch(searchTerm);
+    const nextFilters = { ...tempFilters, searchTerm, };
+    setAppliedFilters(nextFilters);
+    setTempFilters(nextFilters);
     setPage(1);
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
-    const reset = { searchTerm: "", category: "" };
+    clearSearch();
+    const reset = { searchTerm: "", category: "", };
     setTempFilters(reset);
     setAppliedFilters(reset);
-    setQuickSearch("");
     setPage(1);
     setShowFilters(false);
   };
@@ -569,22 +578,14 @@ const ManageComponent = () => {
         <h1 className={commonStyles.title}>Products</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => { setQuickSearch(e.target.value); if (!e.target.value.trim()) { setAppliedFilters(prev => ({ ...prev, searchTerm: "" })); setTempFilters(prev => ({ ...prev, searchTerm: "" })); setPage(1); } }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedFilters(prev => ({ ...prev, searchTerm: quickSearch.trim() }));
-                  setTempFilters(prev => ({ ...prev, searchTerm: quickSearch.trim() }));
-                  setPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search products"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilters({ ...appliedFilters }); setShowFilters(!showFilters); setShowColManager(false); }}>
@@ -613,9 +614,16 @@ const ManageComponent = () => {
             )}
           </div>
 
-          <PermissionGuard capability="component.export"><button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "component.read",
+              "component.export",
+            ]}
+            match="ALL"
+          >
+            <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>

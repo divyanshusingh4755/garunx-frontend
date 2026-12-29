@@ -35,6 +35,9 @@ import RichTextEditor from "../../components/UI/RichTextEditor";
 import styles from "./policy.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   title: { header: "Title", key: "title", sortable: true },
@@ -55,12 +58,13 @@ const ManagePolicy = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
-  // Debounce Search Logic
-
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -80,7 +84,13 @@ const ManagePolicy = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["policies", activeStatusFilter],
     queryFn: () => collectListing(fetchPolicies, { isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined }),
   });
@@ -126,7 +136,7 @@ const ManagePolicy = () => {
     updateMutation.mutate({ [key]: editValue });
   };
 
-  const selection = useListingSelection(policies, JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]), isLoading || isError);
+  const selection = useListingSelection(policies, JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]), isLoading || isFetching || isError);
   const handleExport = () => selection.runExport("/policy/export", "policyIds", "Policies_Report");
 
   const dynamicColumns = useMemo(() => {
@@ -323,25 +333,22 @@ const ManagePolicy = () => {
         <h1 className={commonStyles.title}>Policy Management</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Search policies..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search policies"
+            className={listing.search}
+          />
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={["policy.read", "policy.export"]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button

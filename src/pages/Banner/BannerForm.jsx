@@ -128,6 +128,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     delete payload.redirectRefId;
 
     if (editData) {
+      delete payload.isActive;
       updateMutation.mutate(payload);
     } else {
       createMutation.mutate(payload);

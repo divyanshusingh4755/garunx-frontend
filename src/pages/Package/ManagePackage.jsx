@@ -24,6 +24,8 @@ import styles from "./packageList.module.css";
 import listing from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import usersStyles from "../Users/users.module.css";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "PACKAGE NAME", key: "name", sortable: false, width: "160px" },
@@ -40,8 +42,12 @@ const ManagePackage = () => {
   // UI States
   const [showColManager, setShowColManager] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const { search: searchTerm, debouncedSearch: appliedSearch, setSearch: setSearchTerm, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
   const [activeFilter, setActiveFilter] = useState("");
   const [tempFilter, setTempFilter] = useState(""); // "", "true", "false"
   const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "isActive"]);
@@ -239,16 +245,14 @@ const ManagePackage = () => {
         <h1 className={commonStyles.title}>Package Listings</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={searchTerm}
-              onChange={(e) => { setSearchTerm(e.target.value); if (!e.target.value.trim()) { setAppliedSearch(""); setCurrentPage(1); } }}
-              onKeyDown={(e) => { if (e.key === "Enter") { setAppliedSearch(searchTerm.trim()); setCurrentPage(1); } }}
-            />
-          </div>
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search services"
+            className={listing.search}
+          />
 
           {/* Filter */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -281,13 +285,26 @@ const ManagePackage = () => {
                     <button
                       className={commonStyles.resetBtn}
                       onClick={() => {
-                        setTempFilter(""); setActiveFilter(""); setCurrentPage(1);
-                        setSearchTerm(""); setAppliedSearch(""); setShowFilters(false);
+                        setTempFilter("");
+                        setActiveFilter("");
+                        clearSearch();
+                        setCurrentPage(1);
+                        setShowFilters(false);
                       }}
                     >
                       Reset
                     </button>
-                    <button className={commonStyles.applyBtn} onClick={() => { setActiveFilter(tempFilter); setAppliedSearch(searchTerm.trim()); setCurrentPage(1); setShowFilters(false); }}>Apply</button>
+                    <button
+                      className={commonStyles.applyBtn}
+                      onClick={() => {
+                        setActiveFilter(tempFilter);
+                        submitSearch(searchTerm);
+                        setCurrentPage(1);
+                        setShowFilters(false);
+                      }}
+                    >
+                      Apply
+                    </button>
                   </div>
                 </div>
               </>
@@ -295,9 +312,23 @@ const ManagePackage = () => {
           </div>
 
           {/* Export */}
-          <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={[
+              "package.read",
+              "package.export",
+            ]}
+            match="ALL"
+          >
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           {/* Settings / Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>

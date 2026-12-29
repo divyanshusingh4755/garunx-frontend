@@ -7,7 +7,7 @@ import {
   fetchServiceComponentsByTier,
   fetchServiceDetail
 } from "../services/serviceServices";
-import { fetchTiers } from "../services/tierServices";
+import { fetchAllTiersForSelection } from "../services/tierServices";
 import { findId } from "../utils/helpers";
 import Modal from "../components/UI/Modal/Modal";
 import { toast } from "react-hot-toast";
@@ -53,8 +53,9 @@ const ServicePricingResolve = () => {
 
   // 2. Fetch All Tiers (to resolve IDs)
   const { data: allTiersRes } = useQuery({
-    queryKey: ["allTiersForSelection"],
-    queryFn: fetchTiers,
+    queryKey: ["tiers", "selection"],
+    queryFn: fetchAllTiersForSelection,
+    staleTime: 60 * 1000,
   });
   const allTiersList = useMemo(
     () => allTiersRes?.data || allTiersRes || [],
@@ -203,12 +204,12 @@ const ServicePricingResolve = () => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 className={styles.title}>Service Pricing ({serviceData.name || "Loading..."})</h2>
       </div>
-      
+
       {/* Tier / Location Selection */}
       <div style={{ display: "flex", gap: "20px", marginBottom: "20px", background: "#f8fafc", padding: "16px", borderRadius: "8px" }}>
         <div style={{ flex: 1 }}>
           <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px", fontWeight: 600 }}>1. SELECT TIER</label>
-          <select 
+          <select
             style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
             value={selectedTierId}
             onChange={e => setTierSelection({ serviceId, id: e.target.value })}
@@ -222,7 +223,7 @@ const ServicePricingResolve = () => {
         </div>
         <div style={{ flex: 1 }}>
           <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px", fontWeight: 600 }}>2. SELECT LOCATION</label>
-          <select 
+          <select
             style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
             value={selectedLocId}
             onChange={e => setLocationSelection({ serviceId, id: e.target.value })}

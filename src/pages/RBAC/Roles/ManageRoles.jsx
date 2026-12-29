@@ -28,6 +28,9 @@ import RoleForm from "./RoleForm";
 import styles from "./roles.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Role Name", key: "name", sortable: true },
@@ -47,11 +50,14 @@ const ManageRoles = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
 
-  // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-
-  // Debounce Search Logic
+  // Search & Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
 
   const [sortConfig, setSortConfig] = useState({
@@ -72,7 +78,7 @@ const ManageRoles = () => {
   const [editValue, setEditValue] = useState("");
 
   // --- Fetch Data ---
-  const { data: rolesResponse, isLoading, isError } = useQuery({
+  const { data: rolesResponse, isLoading, isError, isFetching } = useQuery({
     queryKey: ["roles"],
     queryFn: () => collectListing(fetchAllRoles, {}),
   });
@@ -116,8 +122,6 @@ const ManageRoles = () => {
   });
 
   const filteredData = useMemo(() => searchSortListing(roles, appliedSearch, ["name", "key", "description", "module"], sortConfig), [roles, appliedSearch, sortConfig]);
-
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 17;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
@@ -130,7 +134,7 @@ const ManageRoles = () => {
   const pageToShow = Math.min(currentPage, totalPages);
 
   // Handlers
-  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, appliedSearch, sortConfig]), isLoading || isError);
+  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, appliedSearch, sortConfig]), isLoading || isError || isFetching);
   const handleExport = () => selection.runExport("/rbac/roles/export", "roleIds", "Roles_Report");
 
   const handleEdit = (item) => {
@@ -366,25 +370,22 @@ const ManageRoles = () => {
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Roles</h1>
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Search roles..."
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  setCurrentPage(1);
-                }
-              }}
-              className={commonStyles.searchInput}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search roles"
+            className={listing.search}
+          />
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={["rbac.read", "rbac.role_export"]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button

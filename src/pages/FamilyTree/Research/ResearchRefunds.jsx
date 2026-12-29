@@ -1,5 +1,8 @@
 import { usePermission } from "../../../hooks/usePermission";
-import React, { useState, useRef } from "react";
+import React, {
+    useState,
+    useRef,
+} from "react";
 import { Eye, Wallet, RefreshCw, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -12,6 +15,8 @@ import { formatStatus, formatDate, formatAmount, getEntityId, getEntityName } fr
 import styles from "../users.module.css";
 import listStyles from "../../../styles/listing.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
 
 const PAGE_LIMIT = 10;
 const REFUND_STATUSES = [
@@ -42,8 +47,33 @@ const ResearchRefunds = () => {
     const [page, setPage] = useState(1);
     const [activeStatus, setActiveStatus] = useState("REFUND_PENDING");
     const [processingRequestId, setProcessingRequestId] = useState(null);
+    const {
+        search,
+        debouncedSearch: appliedSearch,
+        setSearch,
+        submitSearch,
+    } = useDebouncedSearch({
+        delay: 400,
+
+        onSearch: () => {
+            setPage(1);
+        },
+    });
 
     // --- Fetch Refund Requests ---
+    const requestParams = {
+        page,
+        limit: PAGE_LIMIT,
+
+        // Refunds must belong to cancelled requests.
+        status: "CANCELLED",
+
+        paymentStatus: activeStatus,
+
+        searchTerm:
+            appliedSearch || undefined,
+    };
+
     const {
         data: apiResponse,
         isLoading,
@@ -52,26 +82,35 @@ const ResearchRefunds = () => {
         error,
         refetch,
     } = useQuery({
-        queryKey: ["familyResearchRefunds", page, activeStatus,],
-        queryFn: async () => {
-            const requestPage = (requestedPage) =>
-                fetchFamilyResearchRequests({
-                    page: requestedPage,
-                    limit: PAGE_LIMIT,
-                    status: "CANCELLED",
-                    paymentStatus: activeStatus,
-                });
-            const result = await requestPage(page);
-            const lastPage = Math.max(result?.data?.pagination?.totalPages ?? 1, 1);
-            return page > lastPage ? requestPage(lastPage) : result;
-        },
+        queryKey: [
+            "familyResearchRefunds",
+            page,
+            activeStatus,
+            appliedSearch,
+        ],
+
+        queryFn: () =>
+            fetchFamilyResearchRequests(requestParams),
+
         retry: false,
     });
 
-    const requests = apiResponse?.data?.requests || [];
-    const pagination = apiResponse?.data?.pagination;
-    const totalPages = Math.max(pagination?.totalPages ?? 1, 1);
-    const pageToShow = Math.min(page, totalPages);
+    const requests =
+        apiResponse?.data?.requests || [];
+
+    const pagination =
+        apiResponse?.data?.pagination;
+
+    const totalPages = Math.max(
+        pagination?.totalPages ?? 1,
+        1
+    );
+
+    const pageToShow = Math.min(
+        page,
+        totalPages
+    );
+
 
     // --- Refresh Related Queries ---
     const refreshResearchQueries = async (requestId) => {
@@ -316,6 +355,15 @@ const ResearchRefunds = () => {
                 </h1>
 
                 <div className={`${commonStyles.actions} ${listStyles.actions}`}>
+                    <SearchInput
+                        value={search}
+                        onChange={setSearch}
+                        onSearch={submitSearch}
+                        ariaLabel="Search research refunds"
+                        maxLength={120}
+                        disabled={refundMutation.isPending}
+                        className={listStyles.search}
+                    />
                     <button
                         type="button"
                         className={commonStyles.secondaryBtn}
@@ -372,7 +420,7 @@ const ResearchRefunds = () => {
                             <Table
                                 columns={columns}
                                 data={requests}
-                                loading={isLoading}
+                                loading={isLoading || isFetching}
                             />
                         </div>
 

@@ -1,0 +1,116 @@
+.searchContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 260px;
+  max-width: 100%;
+  min-width: 0;
+  height: 38px;
+  background: #ffffff;
+  border: 1px solid #e0e5f2;
+  border-radius: 8px;
+  box-sizing: border-box;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.searchContainer:hover {
+  border-color: #c4cde0;
+}
+
+.searchContainer:focus-within {
+  border-color: #05cd99;
+  box-shadow: 0 0 0 3px rgba(5, 205, 153, 0.1);
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  color: #a3aed1;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 34px 0 37px;
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  outline: none;
+  color: #1b2559;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.searchInput::placeholder {
+  color: #a3aed1;
+  opacity: 1;
+}
+
+/* Remove the browser's default search clear icon. */
+.searchInput::-webkit-search-cancel-button,
+.searchInput::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.clearButton {
+  position: absolute;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #a3aed1;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.clearButton:hover {
+  background: #f4f7fe;
+  color: #1b2559;
+}
+
+.clearButton:focus-visible {
+  outline: 2px solid #1089cb;
+  outline-offset: 1px;
+}
+
+.searchInput:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.clearButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.fullWidth {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .searchContainer {
+    width: 100%;
+    min-width: 0;
+  }
+}

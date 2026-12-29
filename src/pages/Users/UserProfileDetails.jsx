@@ -1,5 +1,5 @@
 import { usePermission } from "../../hooks/usePermission";
-import { useState } from "react";
+import { isValidElement, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle, XCircle, Landmark, FileCheck } from "lucide-react";
 import { verifyBankDocument, verifyUserDocuments } from "../../services/userServices";
@@ -12,7 +12,24 @@ const yesNo = (v) => typeof v === "boolean" ? (v ? "Yes" : "No") : "N/A";
 const date = (v) => v && !Number.isNaN(new Date(v).getTime()) ? new Date(v).toLocaleDateString("en-GB") : "N/A";
 const safeUrl = (v) => typeof v === "string" && /^https?:\/\//i.test(v) ? v : null;
 function Fields({ rows }) {
-  return <div className={styles.profileGrid}>{rows.map(([label, val]) => <div className={styles.field} key={label}><label>{label}</label><span>{value(val)}</span></div>)}</div>;
+  return (
+    <div className={styles.profileGrid}>
+      {rows.map(([label, val]) => (
+        <div
+          className={styles.field}
+          key={label}
+        >
+          <label>{label}</label>
+
+          <span>
+            {isValidElement(val)
+              ? val
+              : value(val)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
 function Document({ url, label }) {
   const href = safeUrl(url);
@@ -20,7 +37,17 @@ function Document({ url, label }) {
 }
 export default function UserProfileDetails({ id, user, extraRows = [] }) {
   const { canAccess } = usePermission();
-  const canVerify = canAccess("user.verify_documents");
+
+  const verificationCapability =
+    user.role === "COORDINATOR"
+      ? "coordinator.verify_documents"
+      : user.role === "USER"
+        ? "user.verify_documents"
+        : null;
+
+  const canVerify =
+    verificationCapability !== null &&
+    canAccess(verificationCapability);
   const client = useQueryClient();
   const [rejectType, setRejectType] = useState(null);
   const [reason, setReason] = useState("");

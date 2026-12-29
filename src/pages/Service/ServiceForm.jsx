@@ -4,14 +4,10 @@ import {
   X,
   Plus,
   Trash2,
-
-  MapPin,
   Layout,
-  FileText,
-  Tag,
   ChevronRight,
   Package,
-  GripVertical
+  Loader2,
 } from "lucide-react";
 import { createService, updateService } from "../../services/serviceServices";
 import { fetchComponents } from "../../services/productServices";
@@ -27,20 +23,20 @@ const ServiceForm = ({ initialData, onClose }) => {
   const [formData, setFormData] = useState(() =>
     initialData
       ? {
-          ...initialData,
-          locations: initialData.locations || [],
-          subServices: initialData.subServices || [],
-        }
+        ...initialData,
+        locations: initialData.locations || [],
+        subServices: initialData.subServices || [],
+      }
       : {
-          name: "",
-          category: "",
-          shortDescription: "",
-          fullDescription: "",
-          thumbnailImage: "",
-          bannerImage: "",
-          locations: [],
-          subServices: [],
-        },
+        name: "",
+        category: "",
+        shortDescription: "",
+        fullDescription: "",
+        thumbnailImage: "",
+        bannerImage: "",
+        locations: [],
+        subServices: [],
+      },
   );
 
   // --- UI State ---
@@ -52,7 +48,7 @@ const ServiceForm = ({ initialData, onClose }) => {
     queryKey: ["components"],
     queryFn: () => fetchComponents(),
   });
-  
+
   const componentsList = React.useMemo(() => {
     const res = componentsRes;
     if (Array.isArray(res)) return res;
@@ -76,7 +72,7 @@ const ServiceForm = ({ initialData, onClose }) => {
         ? updateService(initialData._id?.$oid || initialData._id, data)
         : createService(data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["services"]);
+      queryClient.invalidateQueries({ queryKey: ["services"] });
       onClose();
     },
   });
@@ -378,7 +374,7 @@ const ServiceForm = ({ initialData, onClose }) => {
                       {componentsList.length === 0 && (
                         <div className={styles.noProducts}>
                           No components found. Add components first.
-                          <br/><br/>
+                          <br /><br />
                           <small style={{ color: 'red', wordBreak: 'break-all' }}>
                             DEBUG: {JSON.stringify(componentsRes)}
                           </small>

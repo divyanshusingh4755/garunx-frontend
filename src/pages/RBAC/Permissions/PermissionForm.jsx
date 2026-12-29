@@ -20,7 +20,7 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
     mutationFn: (data) =>
       editData?._id ? updatePermission({ id: editData._id?.$oid || editData._id, payload: data }) : createPermission(data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["permissions"]);
+      queryClient.invalidateQueries({ queryKey: ["permissions"] });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
       toast.success(editData?._id ? "Permission updated successfully" : "Permission created successfully");

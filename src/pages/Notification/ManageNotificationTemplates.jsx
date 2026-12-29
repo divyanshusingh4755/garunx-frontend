@@ -1,7 +1,6 @@
 import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import local from "./notificationList.module.css";
-import { extractExportId } from "../../utils/exportUtils";
 import { collectPages, sortRows, matchesSearch } from "../listingBatch.mjs";
 import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +25,10 @@ import NotificationTemplateForm from "./NotificationTemplateForm";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   code: { header: "Code", key: "code", sortable: true },
@@ -39,7 +42,9 @@ const MASTER_COLUMN_CONFIGS = {
 
 const ManageNotificationTemplates = () => {
   const { canAccess } = usePermission();
-  const canManage = canAccess("notifications.manage_templates");
+  const canExportTemplates =
+    canAccess("notifications.manage_templates") &&
+    canAccess("notifications.template_export");
   const canSend = canAccess("notifications.send");
   const queryClient = useQueryClient();
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -47,12 +52,13 @@ const ManageNotificationTemplates = () => {
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
-  // Debounce Search Logic
-
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
   const [visibleKeys, setVisibleKeys] = useState([
     "code",
@@ -68,10 +74,19 @@ const ManageNotificationTemplates = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["notificationTemplates"],
-    queryFn: () => collectPages(fetchNotificationTemplates),
-    enabled: canManage,
+
+    queryFn: () =>
+      collectPages(fetchNotificationTemplates),
+
+    enabled: canExportTemplates,
   });
 
   const templates = useMemo(() => {
@@ -116,7 +131,7 @@ const ManageNotificationTemplates = () => {
           <span
             className={`${locationStyles.locationNameLink} ${local.code}`}
             onClick={() => {
-              if (!canManage) return;
+              if (!canExportTemplates) return;
               setSelectedTemplate(row);
               setIsModalOpen(true);
             }}
@@ -163,7 +178,7 @@ const ManageNotificationTemplates = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
-              if (!canManage) return;
+              if (!canExportTemplates) return;
               setSelectedTemplate(row);
               setIsModalOpen(true);
             }}
@@ -204,34 +219,72 @@ const ManageNotificationTemplates = () => {
     });
 
     return cols;
-  }, [visibleKeys, canManage, canSend]);
+  }, [visibleKeys, canExportTemplates, canSend]);
 
-  const scope = JSON.stringify([currentPage, appliedSearch, sortConfig]);
-  const [selected, setSelected] = useState({ scope: "", ids: [] });
-  const ids = pageRows.map(extractExportId).filter(Boolean);
-  const selectedIds = selected.scope === scope ? selected.ids.filter(id => ids.includes(id)) : [];
-  const allSelected = ids.length > 0 && selectedIds.length === ids.length;
-  const disabled = isLoading || isError || !pageRows.length;
-  const selection = {
-    disabled,
-    title: selectedIds.length ? "Export selected records" : "Export current page",
-    label: selectedIds.length ? `Export (${selectedIds.length})` : "Export",
-    column: {
-      key: "__selection", width: "40px",
-      header: <input type="checkbox" aria-label="Select all templates on this page" checked={allSelected}
-        disabled={disabled || !ids.length} ref={el => { if (el) el.indeterminate = selectedIds.length > 0 && !allSelected; }}
-        onChange={e => setSelected({ scope, ids: e.target.checked ? ids : [] })} />,
-      render: row => {
-        const id = extractExportId(row); return <input type="checkbox" aria-label={`Select ${row.code || "template"}`}
-          checked={!!id && selectedIds.includes(id)} disabled={disabled || !id}
-          onChange={e => setSelected({ scope, ids: e.target.checked ? [...new Set([...selectedIds, id])] : selectedIds.filter(value => value !== id) })} />;
-      }
-    }
-  };
+  const selection = useListingSelection(
+    pageRows,
+
+    JSON.stringify([
+      currentPage,
+      appliedSearch,
+      sortConfig,
+    ]),
+
+    isLoading ||
+    isFetching ||
+    isError ||
+    !canExportTemplates
+  );
+
+  const exportColumns =
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter(key => visibleKeys.includes(key));
+
   const handleExport = () => {
-    if (canManage && !disabled) exportToCSV(selectedIds.length ? pageRows.filter(row => selectedIds.includes(extractExportId(row))) : pageRows, "Notification_Templates_Report", visibleKeys);
+    if (
+      !canExportTemplates ||
+      selection.disabled ||
+      !exportColumns.length
+    ) {
+      return;
+    }
+
+    const dataToExport =
+      selection.exportRows.map(row => ({
+        code:
+          row.code,
+
+        title:
+          row.title,
+
+        type:
+          row.type,
+
+        category:
+          row.category,
+
+        preferenceMode:
+          row.preferenceMode ||
+          "OPTIONAL",
+
+        isActive:
+          row.isActive
+            ? "Active"
+            : "Inactive",
+
+        createdAt:
+          row.createdAt,
+      }));
+
+    return exportToCSV(
+      dataToExport,
+
+      "Notification_Templates_Report",
+
+      exportColumns
+    );
   };
-  useEffect(() => { setSelected({ scope, ids: [] }); }, [scope]);
+
   useEffect(() => { if (!isLoading && !isError && currentPage > Math.max(1, totalPages)) setCurrentPage(Math.max(1, totalPages)); }, [currentPage, totalPages, isLoading, isError]);
   useEffect(() => { setCurrentPage(1); }, [appliedSearch, sortConfig]);
 
@@ -243,31 +296,48 @@ const ManageNotificationTemplates = () => {
         <h1 className={commonStyles.title}>Notification Templates</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              aria-label="Search notification templates"
-              title="Press Enter to search"
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search query reasons"
+            className={listing.search}
+          />
 
-          <button className={commonStyles.primaryBtn} onClick={() => { if (!canManage) return; setSelectedTemplate(null); setIsModalOpen(true); }}>
+          <button className={commonStyles.primaryBtn} onClick={() => { if (!canExportTemplates) return; setSelectedTemplate(null); setIsModalOpen(true); }}>
             <Plus size={14} /> Create Template
           </button>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={[
+              "notifications.manage_templates",
+              "notifications.template_export",
+            ]}
+            match="ALL"
+          >
+            <button
+              type="button"
+
+              className={commonStyles.secondaryBtn}
+
+              disabled={
+                selection.disabled ||
+                !exportColumns.length
+              }
+
+              title={
+                !exportColumns.length
+                  ? "Select at least one export column"
+                  : selection.title
+              }
+
+              onClick={handleExport}
+            >
+              <Download size={14} />
+
+              {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -343,7 +413,7 @@ const ManageNotificationTemplates = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen && canManage}
+        isOpen={isModalOpen && canExportTemplates}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedTemplate(null);

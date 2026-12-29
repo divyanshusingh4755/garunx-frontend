@@ -1,13 +1,20 @@
 import { usePermission } from "../../../../hooks/usePermission";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "lucide-react";
+import { PlusCircle, Trash2, Loader2, X, Check, ChevronRight } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
-import { fetchTiers } from "../../../../services/tierServices";
+import {
+  fetchAllTiersForSelection,
+} from "../../../../services/tierServices";
+import {
+  matchesTierSearch,
+} from "../../../catalogueSelection.mjs";
 import { addPackageTiers, deletePackageTier } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../../hooks/useDebouncedSearch";
 
 const findId = (obj) => {
   if (!obj) return null;
@@ -21,15 +28,26 @@ const PackageTiers = ({ pkg }) => {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTierIds, setSelectedTierIds] = useState([]);
-  const [tierSearch, setTierSearch] = useState("");
+  const { search: tierSearch, debouncedSearch: appliedTierSearch, setSearch: setTierSearch, submitSearch: submitTierSearch, clearSearch: clearTierSearch } = useDebouncedSearch({ delay: 400 });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
   const mappedTiers = pkg.tiers || [];
 
-  const { data: allTiersRes, isFetching: isFetchingTiers } = useQuery({
-    queryKey: ["allTiersForSelection"],
-    queryFn: fetchTiers,
+  const {
+    data: allTiersRes,
+    isFetching: isFetchingTiers,
+    isError: isTiersError,
+    refetch: refetchTiers,
+  } = useQuery({
+    queryKey: [
+      "tiers",
+      "selection",
+    ],
+
+    queryFn: fetchAllTiersForSelection,
+
+    staleTime: 60 * 1000,
   });
 
   const allTiersList = useMemo(
@@ -62,10 +80,15 @@ const PackageTiers = ({ pkg }) => {
       return addPackageTiers(pkgId, tierObjects, isDelete);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
+      queryClient.invalidateQueries({
+        queryKey: [
+          "packageDetail",
+          pkg._id || pkg.id
+        ],
+      });
       setIsModalOpen(false);
       setSelectedTierIds([]);
-      setTierSearch("");
+      clearTierSearch();
       setIsDropdownOpen(false);
     },
   });
@@ -77,7 +100,12 @@ const PackageTiers = ({ pkg }) => {
       return deletePackageTier(pkgId, tierId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["packageDetail", pkg._id || pkg.id]);
+      queryClient.invalidateQueries({
+        queryKey: [
+          "packageDetail",
+          pkg._id || pkg.id
+        ],
+      });
     },
   });
 
@@ -88,7 +116,7 @@ const PackageTiers = ({ pkg }) => {
       .map((t) => t.tierId || findId(t))
       .filter(Boolean);
     setSelectedTierIds(currentIds);
-    setTierSearch("");
+    clearTierSearch();
     setIsDropdownOpen(false);
     setIsModalOpen(true);
   };
@@ -108,12 +136,17 @@ const PackageTiers = ({ pkg }) => {
 
   const filteredList = useMemo(
     () =>
-      allTiersList.filter((tier) =>
-        (tier.name || tier.tierName || "")
-          .toLowerCase()
-          .includes(tierSearch.toLowerCase())
+      allTiersList.filter(tier =>
+        matchesTierSearch(
+          tier,
+          appliedTierSearch
+        )
       ),
-    [allTiersList, tierSearch]
+
+    [
+      allTiersList,
+      appliedTierSearch,
+    ]
   );
 
   return (
@@ -258,37 +291,41 @@ const PackageTiers = ({ pkg }) => {
                   }}
                 >
                   {/* Search inside dropdown */}
-                  <div style={{ position: "relative", marginBottom: "10px" }}>
-                    <Search
-                      size={16}
-                      style={{
-                        position: "absolute",
-                        left: "10px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        color: "#a3aed0",
-                      }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Search tiers..."
-                      style={{
-                        width: "100%",
-                        padding: "8px 10px 8px 34px",
-                        borderRadius: "8px",
-                        border: "1px solid #f1f5f9",
-                        outline: "none",
-                        fontSize: "13px",
-                        boxSizing: "border-box",
-                      }}
+                  <div
+                    style={{ marginBottom: "10px" }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <SearchInput
                       value={tierSearch}
-                      onChange={(e) => setTierSearch(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
+                      onChange={setTierSearch}
+                      onSearch={submitTierSearch}
+                      ariaLabel="Search package tiers"
+                      fullWidth
                     />
                   </div>
 
                   <div style={{ maxHeight: "220px", overflowY: "auto" }}>
-                    {isFetchingTiers ? (
+                    {isTiersError ? (
+                      <div
+                        style={{
+                          padding: "15px",
+                          textAlign: "center",
+                          fontSize: "13px",
+                        }}
+                      >
+                        <p>Unable to load tiers.</p>
+
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            refetchTiers();
+                          }}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : isFetchingTiers ? (
                       <div
                         style={{
                           display: "flex",
@@ -410,7 +447,7 @@ const PackageTiers = ({ pkg }) => {
                   setIsModalOpen(false);
                   setIsDropdownOpen(false);
                   setSelectedTierIds([]);
-                  setTierSearch("");
+                  clearTierSearch();
                 }}
               >
                 Cancel

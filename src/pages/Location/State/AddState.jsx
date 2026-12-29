@@ -35,6 +35,8 @@ import Pagination from "../../../components/UI/Pagination/Pagination";
 import styles from "./addState.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../../hooks/useDebouncedSearch";
 
 const MASTER_COLUMN_CONFIGS = {
   image: { header: "IMG", key: "image", width: "80px", minWidth: "80px" },
@@ -60,7 +62,6 @@ const AddState = () => {
   const itemsPerPage = 10;
 
   // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
     searchTerm: "",
     state: "",
@@ -70,26 +71,34 @@ const AddState = () => {
     state: "",
   });
 
-  // Debounce Search Logic
-
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setTempFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
+  });
 
   const handleApplyFilters = () => {
-    setAppliedFilters(tempFilters);
+    const searchTerm = quickSearch.trim();
+    submitSearch(searchTerm);
+    const nextFilters = { ...tempFilters, searchTerm };
+    setAppliedFilters(nextFilters);
+    setTempFilters(nextFilters);
     setCurrentPage(1);
-    if (quickSearch !== tempFilters.searchTerm) {
-      setQuickSearch(tempFilters.searchTerm);
-    }
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
+    clearSearch();
     const reset = { searchTerm: "", state: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
     setCurrentPage(1);
-    setQuickSearch("");
     setShowFilters(false);
   };
+
   const [sortConfig, setSortConfig] = useState({
     key: "name",
     direction: "asc",
@@ -111,7 +120,7 @@ const AddState = () => {
 
   // --- Fetch Data ---
   // NOTE: Backend uses 'isActive' not 'status', and sortBy must use actual field names
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["states", appliedFilters, sortConfig, activeStatus, currentPage],
     queryFn: async () => {
       const fetchPage = (page) => axiosInstance.get("/state/admin", {
@@ -185,7 +194,7 @@ const AddState = () => {
     setEditingField(null);
   };
 
-  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isError);
+  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isError || isFetching);
   const handleExport = () => selection.runExport("/state/export", "stateIds", "States_Report");
 
   const toggleColumn = (key) => {
@@ -468,23 +477,14 @@ const AddState = () => {
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Bar grouped with buttons */}
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <Search className={commonStyles.searchIcon} size={16} />
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setCurrentPage(1);
-                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                  setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            placeholder="Search..."
+            ariaLabel="Search states"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -543,9 +543,16 @@ const AddState = () => {
             )}
           </div>
 
-          <PermissionGuard capability="state.export"><button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
-            <Download size={14} /> {selection.label}
-          </button></PermissionGuard>
+          <PermissionGuard
+            capabilities={[
+              "state.read",
+              "state.export",
+            ]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+              <Download size={14} /> {selection.label}
+            </button></PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>

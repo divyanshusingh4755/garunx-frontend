@@ -2,8 +2,16 @@ import { usePermission } from "../../hooks/usePermission";
 import detailUI from "../../styles/adminDetail.module.css";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import { collectPages } from "../listingBatch.mjs";
-import React, { useState, useMemo } from "react";
+import React, {
+  useState,
+  useMemo,
+} from "react";
+import {
+  FAQ_LIST_QUERY_KEY,
+  fetchCompleteFAQList,
+  isQueryReason,
+  filterFAQList,
+} from "../faqListing.mjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
@@ -17,7 +25,6 @@ import {
   Check,
 } from "lucide-react";
 import {
-  fetchFAQs,
   updateFAQ,
   toggleFAQStatus,
 } from "../../services/faqServices";
@@ -31,6 +38,9 @@ import styles from "../Coupon/coupon.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   name: { header: "Query Reason", key: "name", sortable: true },
@@ -51,12 +61,13 @@ const ManageQueryReason = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
-  const [quickSearch, setQuickSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
-  // Debounce Search Logic
-
+  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: () => {
+      setCurrentPage(1);
+    },
+  });
 
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
@@ -75,40 +86,68 @@ const ManageQueryReason = () => {
   });
 
   // --- Fetch Data ---
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["faqs", "listing", appliedSearch, sortConfig, activeStatusFilter],
-    queryFn: () =>
-      collectPages(fetchFAQs, {
-        searchTerm: appliedSearch || undefined,
-        sortBy: sortConfig.key,
-        sortOrder: sortConfig.direction,
-        isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: FAQ_LIST_QUERY_KEY,
 
-      }),
+    queryFn: fetchCompleteFAQList,
+
+    staleTime: 30 * 1000,
   });
 
+  // Complete Query Reasons dataset.
+  const allQueryReasons = useMemo(() => {
+    const rows = Array.isArray(data)
+      ? data
+      : [];
+
+    return rows.filter(isQueryReason);
+  }, [data]);
+
+  // Filtered and sorted display dataset.
   const faqs = useMemo(() => {
-    const list = Array.isArray(data) ? data : (data?.data || []);
-    // Only show Query Reasons
-    let filteredList = list.filter(item => item.faqType === "User_Query" || item.faqType === "Coordinator_Query");
+    return filterFAQList(
+      allQueryReasons,
+      {
+        searchTerm: appliedSearch,
+        status: activeStatusFilter,
+        sortConfig,
+      }
+    );
+  }, [
+    allQueryReasons,
+    appliedSearch,
+    activeStatusFilter,
+    sortConfig,
+  ]);
 
-    if (activeStatusFilter === "Active") {
-      return filteredList.filter(c => c.isActive !== false);
-    }
-    if (activeStatusFilter === "Inactive") {
-      return filteredList.filter(c => c.isActive === false);
-    }
-    return filteredList;
-  }, [data, activeStatusFilter]);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(faqs.length / 17)
+  );
 
-  const totalPages = Math.max(1, Math.ceil(faqs.length / 17));
-  const pageToShow = Math.min(currentPage, totalPages);
-  const pageRows = faqs.slice((pageToShow - 1) * 17, pageToShow * 17);
+  const pageToShow = Math.min(
+    currentPage,
+    totalPages
+  );
+
+  const pageRows = faqs.slice(
+    (pageToShow - 1) * 17,
+    pageToShow * 17
+  );
+
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateFAQ(selectedFAQ._id?.$oid || selectedFAQ._id, payload),
     onSuccess: (updatedData) => {
-      queryClient.invalidateQueries({ queryKey: ["faqs"] });
+      queryClient.invalidateQueries({
+        queryKey: ["faqs"]
+      });
       const newData = updatedData.data || updatedData;
       setSelectedFAQ(newData);
       setEditingField(null);
@@ -118,7 +157,9 @@ const ManageQueryReason = () => {
   const statusMutation = useMutation({
     mutationFn: ({ id, currentStatus }) => toggleFAQStatus(id, currentStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["faqs"] });
+      queryClient.invalidateQueries({
+        queryKey: ["faqs"]
+      });
     },
   });
 
@@ -141,7 +182,7 @@ const ManageQueryReason = () => {
       const orderNum = Number(editValue);
       if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
       const currentFaqType = selectedFAQ.faqType || "User";
-      const isDuplicate = faqs.some(
+      const isDuplicate = allQueryReasons.some(
         (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id)
       );
       if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned for ${currentFaqType} FAQs.`);
@@ -270,7 +311,20 @@ const ManageQueryReason = () => {
     return cols;
   }, [visibleKeys, statusMutation, canAccess]);
 
-  const selection = useListingSelection(pageRows, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isError);
+  const selection = useListingSelection(
+    pageRows,
+
+    JSON.stringify([
+      pageToShow,
+      activeStatusFilter,
+      appliedSearch,
+      sortConfig,
+    ]),
+
+    isLoading ||
+    isFetching ||
+    isError
+  );
   const handleExport = () => selection.runExport("/faq/export", "faqIds", "Query_Reasons_Report", { format: "queryReasons" });
 
   if (view === "detail" && selectedFAQ) {
@@ -397,7 +451,7 @@ const ManageQueryReason = () => {
         <div className={commonStyles.content}>
           <QueryReasonForm
             editData={selectedFAQ}
-            existingData={faqs}
+            existingData={allQueryReasons}
             onClose={() => setView("list")}
             onSuccess={() => {
               setView("list");
@@ -417,25 +471,23 @@ const ManageQueryReason = () => {
         <h1 className={commonStyles.title}>Manage Query Reasons</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Quick Search..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedSearch(quickSearch);
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search query reasons"
+            maxLength={200}
+            className={listing.search}
+          />
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={["faq.read", "faq.export"]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -515,7 +567,8 @@ const ManageQueryReason = () => {
         {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading || isFetching}
+            columns={[selection.column, ...dynamicColumns]}
             data={isError ? [] : pageRows}
             sortConfig={sortConfig}
             onSort={(key) => {
@@ -549,7 +602,7 @@ const ManageQueryReason = () => {
       >
         <QueryReasonForm
           editData={selectedFAQ}
-          existingData={faqs}
+          existingData={allQueryReasons}
           onClose={() => {
             setIsModalOpen(false);
             setSelectedFAQ(null);

@@ -1,8 +1,11 @@
 import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import { collectPages, sortRows } from "../listingBatch.mjs";
-import React, { useState, useMemo } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+} from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
@@ -27,6 +30,9 @@ import Pagination from "../../components/UI/Pagination/Pagination";
 import styles from "./manageReview.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import { toast } from "react-hot-toast";
+import SearchInput from "../../components/UI/SearchInput/SearchInput";
+import useDebouncedSearch from "../../hooks/useDebouncedSearch";
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
 const MASTER_COLUMN_CONFIGS = {
   user: { header: "User", key: "user", sortable: true },
@@ -68,7 +74,6 @@ const ManageReview = () => {
   });
 
   // Search & Filter States
-  const [quickSearch, setQuickSearch] = useState("");
   const [tempFilters, setTempFilters] = useState({
     searchTerm: "",
     rating: "",
@@ -78,24 +83,32 @@ const ManageReview = () => {
     rating: "",
   });
 
-  // Debounce Search Logic
-
+  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+    delay: 400,
+    onSearch: (value) => {
+      setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
+      setTempFilters((previous) => ({ ...previous, searchTerm: value }));
+      setCurrentPage(1);
+    },
+  });
 
   const handleApplyFilters = () => {
-    setAppliedFilters(tempFilters);
+    const searchTerm = tempFilters.searchTerm.trim();
+    const nextFilters = { ...tempFilters, searchTerm };
+    setQuickSearch(searchTerm);
+    submitSearch(searchTerm);
+    setAppliedFilters(nextFilters);
+    setTempFilters(nextFilters);
     setCurrentPage(1);
-    if (quickSearch !== tempFilters.searchTerm) {
-      setQuickSearch(tempFilters.searchTerm);
-    }
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
+    clearSearch();
     const reset = { searchTerm: "", rating: "" };
     setTempFilters(reset);
     setAppliedFilters(reset);
     setCurrentPage(1);
-    setQuickSearch("");
     setShowFilters(false);
   };
 
@@ -114,52 +127,102 @@ const ManageReview = () => {
   ]);
 
   // --- Fetch Data ---
-  const { data: reviewsRes, isLoading, refetch, isError: isReviewsError, error: reviewsError } = useQuery({
-    queryKey: ["reviews", "listing"],
-    queryFn: () => collectPages(fetchAllReviews, { isDeleted: false }),
-  });
-
-  if (isReviewsError) {
-    console.error("Reviews API Error:", reviewsError);
-  }
-
-  const filteredData = useMemo(() => {
-    const list = Array.isArray(reviewsRes) ? reviewsRes : (reviewsRes?.data || []);
-    if (!Array.isArray(list)) return [];
-
-    // Apply Role Filter
-    let filtered = list;
-    if (activeStatus === "USER") {
-      filtered = filtered.filter((r) => r.reviewerId?.role === "USER");
-    } else if (activeStatus === "COORDINATOR") {
-      filtered = filtered.filter((r) => r.reviewerId?.role === "COORDINATOR");
-    }
-
-    // Client-side search & rating filter (optional)
-    if (appliedFilters.searchTerm) {
-      const lowerTerm = appliedFilters.searchTerm.toLowerCase();
-      filtered = filtered.filter(r =>
-        r.review?.toLowerCase().includes(lowerTerm) ||
-        r.reviewerId?.fullName?.toLowerCase().includes(lowerTerm)
-      );
-    }
-    if (appliedFilters.rating) {
-      filtered = filtered.filter(r => String(r.rating) === String(appliedFilters.rating));
-    }
-
-    return sortRows(filtered, sortConfig, (row, key) => key === "date" ? row.createdAt : key === "user" ? row.reviewerId?.fullName : row[key]);
-  }, [reviewsRes, activeStatus, appliedFilters, sortConfig]);
-
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 17;
 
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
-  const pageToShow = Math.min(currentPage, totalPages);
+  const SORT_FIELD_MAP = {
+    user: "reviewerName",
+    rating: "rating",
+    date: "createdAt",
+  };
 
-  const paginatedData = useMemo(() => {
-    const startIndex = (pageToShow - 1) * itemsPerPage;
-    return filteredData.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredData, pageToShow]);
+  const DIRECTION_MAP = {
+    USER: "CUSTOMER_TO_COORDINATOR",
+    COORDINATOR: "COORDINATOR_TO_CUSTOMER",
+  };
+
+  const requestParams = {
+    page: currentPage,
+    limit: itemsPerPage,
+
+    isDeleted: false,
+
+    searchTerm:
+      appliedFilters.searchTerm || undefined,
+
+    rating:
+      appliedFilters.rating
+        ? Number(appliedFilters.rating)
+        : undefined,
+
+    direction:
+      DIRECTION_MAP[activeStatus] ||
+      undefined,
+
+    sortBy:
+      SORT_FIELD_MAP[sortConfig.key] ||
+      "createdAt",
+
+    sortOrder: sortConfig.direction,
+  };
+
+  const {
+    data: reviewsRes,
+    isLoading,
+    isFetching,
+    refetch,
+    isError: isReviewsError,
+    error: reviewsError,
+  } = useQuery({
+    queryKey: [
+      "reviews",
+      "listing",
+      requestParams,
+    ],
+
+    queryFn: () =>
+      fetchAllReviews(requestParams),
+  });
+
+  const paginatedData = Array.isArray(
+    reviewsRes?.data
+  )
+    ? reviewsRes.data
+    : [];
+
+  const totalItems = Number(
+    reviewsRes?.total ?? 0
+  );
+
+  const totalPages = Math.max(
+    1,
+    Number(reviewsRes?.totalPages ?? 0)
+  );
+
+  const pageToShow = currentPage;
+
+  useEffect(() => {
+    if (
+      reviewsRes &&
+      !isFetching &&
+      currentPage > totalPages
+    ) {
+      setCurrentPage(totalPages);
+    }
+  }, [
+    reviewsRes,
+    isFetching,
+    currentPage,
+    totalPages,
+  ]);
+
+  if (isReviewsError) {
+    console.error(
+      "Reviews API Error:",
+      reviewsError
+    );
+  }
 
   // Handlers
   const handleView = (item) => {
@@ -297,7 +360,19 @@ const ManageReview = () => {
     return cols;
   }, [visibleKeys, canAccess]);
 
-  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]), isLoading || isReviewsError);
+  const selection = useListingSelection(
+    paginatedData,
+
+    JSON.stringify([
+      pageToShow,
+      activeStatus,
+      appliedFilters,
+      sortConfig,
+    ]),
+
+    isLoading || isFetching || isReviewsError
+  );
+
   const handleExport = () => selection.runExport("/review/export", "reviewIds", "Reviews_Report");
 
   if (view === "detail" && selectedReview) {
@@ -370,27 +445,24 @@ const ManageReview = () => {
         <h1 className={commonStyles.title}>Review Management</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <div className={`${commonStyles.searchContainer} ${listing.search}`}>
-            <input
-              type="text"
-              placeholder="Search reviews..."
-              className={commonStyles.searchInput}
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  setAppliedFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                  setTempFilters((prev) => ({ ...prev, searchTerm: quickSearch }));
-                  setCurrentPage(1);
-                }
-              }}
-            />
-          </div>
+          <SearchInput
+            value={quickSearch}
+            onChange={setQuickSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search reviews"
+            className={listing.search}
+          />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
-              onClick={() => setShowFilters(!showFilters)}
+              onClick={() => {
+                if (!showFilters) {
+                  submitSearch(quickSearch);
+                }
+
+                setShowFilters(!showFilters);
+              }}
             >
               <Filter size={14} /> Filter
               {(appliedFilters.searchTerm || appliedFilters.rating) && (
@@ -460,9 +532,14 @@ const ManageReview = () => {
             )}
           </div>
 
-          <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
-            <Download size={14} /> {selection.label}
-          </button>
+          <PermissionGuard
+            capabilities={["review.read_all", "review.export"]}
+            match="ALL"
+          >
+            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+              <Download size={14} /> {selection.label}
+            </button>
+          </PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -525,23 +602,29 @@ const ManageReview = () => {
         {isReviewsError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading || isFetching} columns={[selection.column, ...dynamicColumns]}
             data={isReviewsError ? [] : paginatedData}
             sortConfig={sortConfig}
-            onSort={(key) =>
+            onSort={(key) => {
+              setCurrentPage(1);
+
               setSortConfig((prev) => ({
                 key,
+
                 direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
+                  prev.key === key &&
+                    prev.direction === "asc"
+                    ? "desc"
+                    : "asc",
+              }));
+            }}
           />
         </div>
         {totalPages >= 1 && (
           <div className={listing.paginationShell}><Pagination
             currentPage={pageToShow}
             totalPages={totalPages}
-            totalItems={filteredData.length}
+            totalItems={totalItems}
             onPageChange={setCurrentPage}
             itemName="reviews"
           /></div>

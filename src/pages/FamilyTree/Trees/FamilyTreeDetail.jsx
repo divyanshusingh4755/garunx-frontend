@@ -1,5 +1,10 @@
 import { usePermission } from "../../../hooks/usePermission";
-import React, { useMemo, useCallback } from "react";
+import React, {
+    useMemo,
+    useCallback,
+    useState,
+    useRef,
+} from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw, Download } from "lucide-react";
@@ -14,6 +19,7 @@ import FamilyTreeLinkedUsers from "./tabs/FamilyTreeLinkedUsers";
 import FamilyTreeResearch from "./tabs/FamilyTreeResearch";
 import styles from "../../Service/serviceDetail.module.css";
 import commonStyles from "../../../styles/manageLayout.module.css";
+import PermissionGuard from "../../../components/RBAC/PermissionGuard";
 
 const formatDate = (value) => {
     if (!value) return "—";
@@ -67,6 +73,14 @@ const FAMILY_TREE_TABS = [
 
 const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
     const { canAccess } = usePermission();
+    const [isExporting, setIsExporting] =
+        useState(false);
+
+    const exportLock = useRef(false);
+
+    const canExport =
+        canAccess("family_tree.read_any") &&
+        canAccess("family_tree.export_any");
     const visibleTabs = FAMILY_TREE_TABS.filter(tab => tab.value === "owner" ? canAccess("user.read") : tab.value === "research" ? canAccess("family_research.read") : true);
     const navigate = useNavigate();
     const { treeOwnerId: routeOwnerId } = useParams();
@@ -90,6 +104,46 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
     });
 
     const familyTree = apiResponse?.familyTree;
+
+    const exportableMemberIds = useMemo(() => {
+        const nodes = familyTree?.nodes || [];
+
+        return [
+            ...new Set(
+                nodes
+                    .filter(
+                        node =>
+                            !node.hidden &&
+                            !node.data?.hidden
+                    )
+
+                    .map(extractExportId)
+
+                    .filter(
+                        id =>
+                            typeof id === "string" &&
+                            /^[a-fA-F0-9]{24}$/.test(id)
+                    )
+
+                    .map(
+                        id => id.toLowerCase()
+                    )
+            ),
+        ];
+    }, [familyTree]);
+
+    const exportLimitExceeded =
+        exportableMemberIds.length > 1000;
+
+    const exportDisabled =
+        !canExport ||
+        !treeOwnerId ||
+        isLoading ||
+        isFetching ||
+        isError ||
+        isExporting ||
+        exportLimitExceeded ||
+        exportableMemberIds.length === 0;
 
     // SELECTED FAMILY MEMBER
     const selectedMember = useMemo(() => {
@@ -191,6 +245,36 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
         );
     }
 
+    const handleExport = async () => {
+        if (
+            exportDisabled ||
+            exportLock.current
+        ) {
+            return false;
+        }
+
+        exportLock.current = true;
+
+        setIsExporting(true);
+
+        try {
+            return await exportDataAPI(
+                `/family-tree/users/${treeOwnerId}/export`,
+
+                {
+                    memberIds: exportableMemberIds,
+                },
+
+                "Family_Tree_Export"
+            );
+
+        } finally {
+            exportLock.current = false;
+
+            setIsExporting(false);
+        }
+    };
+
     return (
         <div className={styles.container}>
             {/* Back Navigation */}
@@ -268,18 +352,39 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
 
                         {/* Graph Toolbar */}
                         <div className={commonStyles.actions}>
-                            <button
-                                type="button"
-                                className={commonStyles.secondaryBtn}
-                                disabled={!familyTree.nodes?.some((node) => !node.hidden && !node.data?.hidden)}
-                                onClick={() => exportDataAPI(
-                                    `/family-tree/users/${treeOwnerId}/export`,
-                                    { memberIds: (familyTree.nodes || []).filter((node) => !node.hidden && !node.data?.hidden).map(extractExportId).filter(Boolean) },
-                                    "Family_Tree_Export",
-                                )}
+                            <PermissionGuard
+                                capabilities={[
+                                    "family_tree.read_any",
+                                    "family_tree.export_any",
+                                ]}
+                                match="ALL"
                             >
-                                <Download size={16} /> Export
-                            </button>
+                                <button
+                                    type="button"
+
+                                    className={commonStyles.secondaryBtn}
+
+                                    disabled={exportDisabled}
+
+                                    title={
+                                        exportLimitExceeded
+                                            ? "A maximum of 1000 family members can be exported at once"
+                                            : isExporting
+                                                ? "Export in progress"
+                                                : exportableMemberIds.length === 0
+                                                    ? "No family members available for export"
+                                                    : `Export ${exportableMemberIds.length} family members`
+                                    }
+
+                                    onClick={handleExport}
+                                >
+                                    <Download size={16} />
+
+                                    {isExporting
+                                        ? "Exporting..."
+                                        : "Export"}
+                                </button>
+                            </PermissionGuard>
 
                             <button
                                 type="button"
@@ -328,6 +433,21 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
                                 ● Hidden Structural Connector
                             </span>
                         </div>
+
+                        {exportLimitExceeded && (
+                            <div
+                                className="gx-form-card"
+                                role="status"
+                            >
+                                <p>
+                                    This family tree contains{" "}
+                                    {exportableMemberIds.length}{" "}
+                                    exportable members.
+                                    A maximum of 1000 members can
+                                    be exported at once.
+                                </p>
+                            </div>
+                        )}
 
                         {/* Missing Selected Member */}
                         {selectedMemberId && !selectedMember && (

@@ -3719,3 +3719,25 @@ html:has(.page) {
     scale: 1;
   }
 }
+
+/* Legal routes use the public navigation, but Home is not the current page. */
+.header[data-policy-page] .nav a:first-child {
+  color: inherit;
+  font-weight: 400;
+}
+
+.footer[data-policy-page] nav a:first-child {
+  font-weight: 400;
+}
+
+/* The third legal link may wrap; avoid a dangling separator on mobile. */
+@media (max-width: 700px) {
+  .footerBottom nav {
+    gap: 12px 18px;
+  }
+
+  .footerBottom nav a+a {
+    border-left: 0;
+    padding-left: 0;
+  }
+}

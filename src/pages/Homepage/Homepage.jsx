@@ -28,7 +28,9 @@ import {
   submitHomepageEnquiry,
 } from "../../services/homepageServices";
 import styles from "./homepage.module.css";
+import { withPublicPolicyLinks } from "../PublicPolicy/policyConfig";
 import defaultHomepageContent from "./defaultHomepageContent.json";
+import { mergeHomepageContent } from "./homepageContent";
 import heroPhone from "./assets/hero-phone.png";
 import aboutRitual from "./assets/about-ritual.png";
 import downloadPhone from "./assets/download-phone.png";
@@ -103,9 +105,9 @@ function Action({ action, variant = "" }) {
   );
 }
 
-function Logo({ data, fallback = logo }) {
+function Logo({ data, fallback = logo, homeHref = "#home" }) {
   return (
-    <a className={styles.logo} href="#home" aria-label={data.logoAlt}>
+    <a className={styles.logo} href={homeHref} aria-label={data.logoAlt}>
       <img
         src={data.logoUrl || fallback}
         alt={data.logoAlt}
@@ -423,12 +425,13 @@ function Pager({ count, active, onChange, label, dotsOnly = false }) {
   );
 }
 
-function Header({ data }) {
+export function Header({ data, fromPolicy = false }) {
+  const resolveHref = (href) => (fromPolicy && href?.startsWith("#") ? `/${href}` : href);
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-policy-page={fromPolicy || undefined}>
       <div className={`${styles.container} ${styles.headerInner}`}>
-        <Logo data={data} />
+        <Logo data={data} homeHref={fromPolicy ? "/" : "#home"} />
         <button
           className={styles.menuToggle}
           type="button"
@@ -445,13 +448,17 @@ function Header({ data }) {
           aria-label="Main navigation"
         >
           {data.links.map((link, i) => (
-            <a key={i} href={link.href || undefined} onClick={() => setMenuOpen(false)}>
+            <a
+              key={i}
+              href={resolveHref(link.href) || undefined}
+              onClick={() => setMenuOpen(false)}
+            >
               {link.label}
             </a>
           ))}
         </nav>
         <div className={styles.headerAction}>
-          <Action action={data.action} />
+          <Action action={{ ...data.action, href: resolveHref(data.action?.href) }} />
         </div>
       </div>
     </header>
@@ -1047,17 +1054,18 @@ function FAQ({ data }) {
   );
 }
 
-function Footer({ data }) {
+export function Footer({ data, fromPolicy = false }) {
+  const resolveHref = (href) => (fromPolicy && href?.startsWith("#") ? `/${href}` : href);
   return (
-    <footer id="footer" className={styles.footer}>
+    <footer id="footer" className={styles.footer} data-policy-page={fromPolicy || undefined}>
       <div className={`${styles.container} ${styles.footerInner}`}>
         <div>
-          <Logo data={data} fallback={footerLogo} />
+          <Logo data={data} fallback={footerLogo} homeHref={fromPolicy ? "/" : "#home"} />
           <p>{data.tagline}</p>
         </div>
         <nav aria-label="Footer navigation">
           {data.links.map((link, i) => (
-            <a key={i} href={link.href || undefined}>
+            <a key={i} href={resolveHref(link.href) || undefined}>
               {link.label}
             </a>
           ))}
@@ -1065,8 +1073,8 @@ function Footer({ data }) {
         <div className={styles.footerBottom}>
           <span>{data.copyright}</span>
           <nav aria-label="Legal links">
-            {data.legalLinks.map((link, i) => (
-              <a key={i} href={link.href || undefined}>
+            {withPublicPolicyLinks(data.legalLinks).map((link, i) => (
+              <a key={i} href={resolveHref(link.href) || undefined}>
                 {link.label}
               </a>
             ))}
@@ -1113,26 +1121,6 @@ function useHomepageMotion(root, data) {
     const frame = requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
     return () => cancelAnimationFrame(frame);
   }, [ready, root]);
-}
-
-// Preserve local defaults for any unavailable or incomplete API section.
-// API arrays replace defaults only when they contain records.
-function mergeHomepageContent(fallback, incoming) {
-  // Use bundled content for missing/unavailable data, not for explicit admin edits.
-  if (incoming === null || incoming === undefined) return fallback;
-  if (Array.isArray(fallback)) {
-    return Array.isArray(incoming) ? incoming : fallback;
-  }
-  if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
-    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return fallback;
-    return Object.fromEntries(
-      Object.entries(fallback).map(([key, value]) => [
-        key,
-        mergeHomepageContent(value, incoming[key]),
-      ]),
-    );
-  }
-  return incoming;
 }
 
 export default function Homepage() {

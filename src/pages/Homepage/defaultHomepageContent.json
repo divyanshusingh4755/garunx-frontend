@@ -227,10 +227,7 @@
       {
         "title": "Haridwar",
         "description": "Asthi Visarjan, Ganga Pooja & Havan",
-        "tags": [
-          "Har Ki Pauri",
-          "Kushavart Ghat"
-        ],
+        "tags": ["Har Ki Pauri", "Kushavart Ghat"],
         "imageUrl": "",
         "imageAlt": "Haridwar",
         "action": {
@@ -241,10 +238,7 @@
       {
         "title": "Prayagraj",
         "description": "Pind-Daan, Kalpvas & Triveni Sangam Rituals",
-        "tags": [
-          "Triveni Sangam",
-          "Phaphamau Ghat"
-        ],
+        "tags": ["Triveni Sangam", "Phaphamau Ghat"],
         "imageUrl": "",
         "imageAlt": "Prayagraj",
         "action": {
@@ -255,10 +249,7 @@
       {
         "title": "Haridwar",
         "description": "Asthi Visarjan, Ganga Pooja & Havan",
-        "tags": [
-          "Har Ki Pauri",
-          "Kushavart Ghat"
-        ],
+        "tags": ["Har Ki Pauri", "Kushavart Ghat"],
         "imageUrl": "",
         "imageAlt": "Haridwar",
         "action": {
@@ -269,10 +260,7 @@
       {
         "title": "Kashi (Varanasi)",
         "description": "Pind-Daan, Asthi Visarjan, Ganga Aarti & Brahman Bhoj",
-        "tags": [
-          "Dashashwamedh Ghat",
-          "Manikarnika Ghat"
-        ],
+        "tags": ["Dashashwamedh Ghat", "Manikarnika Ghat"],
         "imageUrl": "",
         "imageAlt": "Kashi (Varanasi)",
         "action": {
@@ -401,11 +389,15 @@
     "legalLinks": [
       {
         "label": "Privacy Policy",
-        "href": ""
+        "href": "/privacy-policy"
       },
       {
         "label": "Terms & Conditions",
-        "href": ""
+        "href": "/terms-and-conditions"
+      },
+      {
+        "label": "Refund Policy",
+        "href": "/refund-policy"
       }
     ],
     "copyright": "© 2026 Garunx. All rights reserved."

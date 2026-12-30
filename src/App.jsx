@@ -12,6 +12,8 @@ import { useAuth } from "./hooks/useAuth";
 import Layout from "./layout/DashboardLayout/Layout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Homepage from "./pages/Homepage/Homepage";
+import PublicPolicy from "./pages/PublicPolicy/PublicPolicy";
+import { PUBLIC_POLICIES } from "./pages/PublicPolicy/policyConfig";
 import HomepageAdmin from "./pages/HomepageAdmin/HomepageAdmin";
 import Users from "./pages/Users/Users";
 import UserDetail from "./pages/Users/UserDetail";
@@ -111,6 +113,9 @@ function App() {
         {/* Public Routes */}
         <Route path="/" element={<Homepage />} />
         <Route path="/home" element={<LegacyHomeRedirect />} />
+        {PUBLIC_POLICIES.map((policy) => (
+          <Route key={policy.type} path={policy.href} element={<PublicPolicy policy={policy} />} />
+        ))}
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />

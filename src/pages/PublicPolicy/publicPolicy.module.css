@@ -1,0 +1,152 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.main { flex: 1; }
+.hero {
+  background: #edf7fc;
+  border-block: 1px solid #dcecf5;
+  padding: clamp(35px, 4.5vw, 70px) 0;
+}
+.heroInner, .layout {
+  width: 84.6%;
+  max-width: 1380px;
+  margin: 0 auto;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--deep-blue) !important;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 30px;
+}
+.back:hover { text-decoration: underline; }
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.hero h1 {
+  margin: 10px 0 0;
+  font-size: clamp(32px, 4.3vw, 65px);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.metadata {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 14px;
+  color: #476174;
+  margin-top: 18px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(24px, 4vw, 64px);
+  padding: clamp(35px, 4.5vw, 72px) 0 clamp(60px, 6vw, 100px);
+}
+.sidebar { min-width: 0; }
+.navigation {
+  display: grid;
+  gap: 5px;
+  background: #f4f9fc;
+  border: 1px solid #e1edf5;
+  border-radius: 18px;
+  padding: 12px;
+}
+.navigation a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  border-radius: 10px;
+  color: #325265;
+  transition: background .18s, color .18s;
+}
+.navigation a svg { flex: none; }
+.navigation a:hover { background: #e5f1f8; }
+.navigation a[aria-current="page"] {
+  background: var(--blue);
+  color: white;
+  font-weight: 600;
+}
+.document {
+  min-width: 0;
+  background: white;
+  border: 1px solid #dfeaf1;
+  border-radius: 24px;
+  padding: clamp(24px, 3.4vw, 52px);
+  box-shadow: 0 6px 26px #10354a08;
+}
+.prose {
+  color: #182c39;
+  font-size: clamp(15px, 1.1vw, 17px);
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.prose [data-plain-text="true"] { white-space: pre-wrap; }
+.prose :is(h1,h2,h3,h4,h5,h6) {
+  color: #0b314a;
+  line-height: 1.35;
+  font-weight: 700;
+  margin: 1.5em 0 .65em;
+}
+.prose h2 { font-size: 1.5em; }
+.prose h3 { font-size: 1.25em; }
+.prose h4, .prose h5, .prose h6 { font-size: 1.08em; }
+.prose p { margin: 0 0 1.1em; }
+.prose ul, .prose ol { padding-inline-start: 1.6em; margin: .65em 0 1.25em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li { margin: .35em 0; }
+.prose a { color: #006da9 !important; text-decoration: underline; text-underline-offset: 3px; }
+.prose blockquote { border-inline-start: 3px solid #abd6ed; margin: 1em 0; padding: .8em 1em; background: #f4f9fc; }
+.prose pre, .prose table { max-width: 100%; overflow-x: auto; }
+.prose pre { white-space: pre-wrap; padding: 1em; background: #f4f9fc; }
+.prose table { display: block; width: max-content; border-collapse: collapse; margin: 1em 0; }
+.prose th, .prose td { border: 1px solid #d8e5ed; padding: .65em 1em; text-align: start; }
+.prose th { background: #edf7fc; }
+.prose img { max-width: 100%; height: auto; }
+.prose hr { border: 0; border-top: 1px solid #d8e5ed; margin: 2em 0; }
+.prose > div > :first-child { margin-top: 0; }
+.prose > div > :last-child { margin-bottom: 0; }
+.state {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  color: #476174;
+}
+.state > svg { color: var(--blue); }
+.state h2 { color: #0b314a; font-size: 1.3em; margin: 0; }
+.state p { margin: 0; }
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 800px) {
+  .heroInner, .layout { width: 88%; }
+  .layout { grid-template-columns: 1fr; gap: 20px; }
+  .navigation { display: flex; flex-wrap: wrap; padding: 8px; }
+  .navigation a { flex: 1 1 auto; padding: 10px; }
+  .navigation a svg { width: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+  .navigation a { transition: none; }
+}

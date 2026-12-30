@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import {
@@ -194,13 +194,13 @@ const fmtDate = (value) =>
   value && !Number.isNaN(new Date(value).valueOf())
     ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
     : "—";
-function useGuard(guard, dirty, busy) {
+function useGuard(guardRef, dirty, busy) {
   useEffect(() => {
-    guard.current = { dirty, busy };
+    guardRef.current = { dirty, busy };
     return () => {
-      guard.current = { dirty: false, busy: false };
+      guardRef.current = { dirty: false, busy: false };
     };
-  }, [guard, dirty, busy]);
+  }, [guardRef, dirty, busy]);
   useEffect(() => {
     if (!dirty && !busy) return;
     const fn = (e) => {
@@ -960,7 +960,7 @@ function RecordPicker({ config, value, onChange, disabled }) {
     staleTime: 60000,
     ...queryDefaults,
   });
-  const records = query.data || [];
+  const records = useMemo(() => query.data || [], [query.data]);
   const byId = useMemo(() => new Map(records.map((r) => [recordId(r), r])), [records]);
   const selected = new Set(value.map((r) => selectionId(config.key, r)));
   const available = records.filter(
@@ -1385,18 +1385,18 @@ function EnquiryDetail({ id, onClose, canEdit, guard }) {
   useEffect(() => {
     if (record && !dirty && !saving) setDraft({ status: actual, note: record.statusNote || "" });
   }, [record, actual, dirty, saving]);
-  const close = () => {
+  const close = useCallback(() => {
     if (saving) return;
     if (dirty && !window.confirm("Discard the enquiry changes?")) return;
     onClose();
-  };
+  }, [saving, dirty, onClose]);
   useEffect(() => {
     const fn = (e) => {
       if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
-  }, [dirty, saving]);
+  }, [close]);
   const update = async () => {
     if (!draft || !record || draft.status === actual || saving) return;
     setSaving(true);

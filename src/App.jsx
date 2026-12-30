@@ -12,6 +12,7 @@ import { useAuth } from "./hooks/useAuth";
 import Layout from "./layout/DashboardLayout/Layout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Homepage from "./pages/Homepage/Homepage";
+import HomepageAdmin from "./pages/HomepageAdmin/HomepageAdmin";
 import Users from "./pages/Users/Users";
 import UserDetail from "./pages/Users/UserDetail";
 import Login from "./pages/Auth/Login/Login";
@@ -117,6 +118,14 @@ function App() {
         {/* Protected Group */}
         <Route element={getAuth() ? <Layout /> : <Navigate to="/login" replace />}>
           <Route path="/admin" element={<AuthorizedLanding />} />
+          <Route
+            path="/homepage-management"
+            element={
+              <ProtectedPage path="/homepage-management">
+                <HomepageAdmin />
+              </ProtectedPage>
+            }
+          />
           <Route
             path="/dashboard"
             element={

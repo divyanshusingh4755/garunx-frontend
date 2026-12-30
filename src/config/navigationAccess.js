@@ -27,6 +27,7 @@ export const navigationAccess = Object.freeze({
   "/packages": ["package.read"],
   "/bookings": ["booking.read"],
   "/banner": ["banner.read"],
+  "/homepage-management": ["branding.read"],
   "/policy": ["policy.read"],
   "/rbac/roles": ["rbac.read"],
   "/rbac/permissions": ["rbac.read"],

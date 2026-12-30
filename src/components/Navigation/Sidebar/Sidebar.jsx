@@ -57,7 +57,15 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
     UserCheck: <UserCheck size={20} />,
     UsersIcon: <UsersIcon size={20} />,
   };
-  const menuItems = buildMenus(menus.isSuccess ? menus.data : defaults, access, iconMap);
+  // This new route may not yet exist in older server-managed RBAC menu records.
+  // Add only the local homepage entry, preserving every server-defined menu.
+  const menuRows = menus.isSuccess ? menus.data : defaults;
+  const homepageEntry = defaults.find((item) => item.id === "/homepage-management");
+  const effectiveMenus =
+    homepageEntry && !menuRows.some((item) => item.id === homepageEntry.id)
+      ? [...menuRows, homepageEntry]
+      : menuRows;
+  const menuItems = buildMenus(effectiveMenus, access, iconMap);
   const visibleItems = filterNavigation(menuItems, access);
   const matchesPath = (path) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);

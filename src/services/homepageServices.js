@@ -23,3 +23,22 @@ export async function getHomepageEnquiries(params) {
   const { data } = await axiosInstance.get(HOMEPAGE_ENDPOINTS.ENQUIRIES, { params });
   return data;
 }
+
+export async function getHomepageCities(signal) {
+  const { data } = await publicApi.get("/homepage/cities", { signal });
+  if (!data.success || !Array.isArray(data.data?.items))
+    throw new Error("Homepage cities unavailable");
+  return data.data.items;
+}
+
+export async function getHomepageSocial(signal) {
+  const { data } = await publicApi.get("/homepage/social", { signal });
+  if (!data.success || !data.data) throw new Error("Homepage social content unavailable");
+  return data.data;
+}
+
+export async function getHomepageFeatured(signal) {
+  const { data } = await publicApi.get("/homepage/featured", { signal });
+  if (!data.success || !data.data) throw new Error("Featured content unavailable");
+  return data.data;
+}

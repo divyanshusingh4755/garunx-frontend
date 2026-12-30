@@ -20,7 +20,13 @@ import {
   Flame,
 } from "lucide-react";
 import logo from "../../assets/images/gx-logo.png";
-import { getHomepage, submitHomepageEnquiry } from "../../services/homepageServices";
+import {
+  getHomepage,
+  getHomepageCities,
+  getHomepageSocial,
+  getHomepageFeatured,
+  submitHomepageEnquiry,
+} from "../../services/homepageServices";
 import styles from "./homepage.module.css";
 import defaultHomepageContent from "./defaultHomepageContent.json";
 import heroPhone from "./assets/hero-phone.png";
@@ -1043,7 +1049,7 @@ function FAQ({ data }) {
 
 function Footer({ data }) {
   return (
-    <footer className={styles.footer}>
+    <footer id="footer" className={styles.footer}>
       <div className={`${styles.container} ${styles.footerInner}`}>
         <div>
           <Logo data={data} fallback={footerLogo} />
@@ -1112,9 +1118,10 @@ function useHomepageMotion(root, data) {
 // Preserve local defaults for any unavailable or incomplete API section.
 // API arrays replace defaults only when they contain records.
 function mergeHomepageContent(fallback, incoming) {
-  if (incoming === null || incoming === undefined || incoming === "") return fallback;
+  // Use bundled content for missing/unavailable data, not for explicit admin edits.
+  if (incoming === null || incoming === undefined) return fallback;
   if (Array.isArray(fallback)) {
-    return Array.isArray(incoming) && incoming.length ? incoming : fallback;
+    return Array.isArray(incoming) ? incoming : fallback;
   }
   if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
     if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return fallback;
@@ -1136,7 +1143,64 @@ export default function Homepage() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const data = mergeHomepageContent(defaultHomepageContent, query.data?.content ?? query.data);
+  const citiesQuery = useQuery({
+    queryKey: ["public-homepage-cities"],
+    queryFn: ({ signal }) => getHomepageCities(signal),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const socialQuery = useQuery({
+    queryKey: ["public-homepage-social"],
+    queryFn: ({ signal }) => getHomepageSocial(signal),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const featuredQuery = useQuery({
+    queryKey: ["public-homepage-featured"],
+    queryFn: ({ signal }) => getHomepageFeatured(signal),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const baseData = mergeHomepageContent(defaultHomepageContent, query.data?.content ?? query.data);
+  const featuredData = featuredQuery.data;
+  const serviceItems = featuredData?.services?.map((item) => ({
+    title: item.name,
+    description: item.shortDescription,
+    imageUrl: item.thumbnailImage || item.bannerImage || "",
+    imageAlt: item.name,
+    action: { label: "Book Now", href: "#package" },
+  }));
+  const packageItems = featuredData?.packages?.map((item) => ({
+    title: item.name,
+    description: item.shortDescription,
+    imageUrl: item.bannerImage || item.thumbnailImage || "",
+    imageAlt: item.name,
+    highlights: [],
+    action: { label: "Book Now", href: "#package" },
+  }));
+  const data = {
+    ...baseData,
+    services: {
+      ...baseData.services,
+      items: serviceItems?.length ? serviceItems : baseData.services.items,
+    },
+    featured: {
+      ...baseData.featured,
+      items: packageItems?.length ? packageItems : baseData.featured.items,
+    },
+  };
+  const testimonials = socialQuery.data?.testimonials?.length
+    ? { ...data.testimonials, items: socialQuery.data.testimonials }
+    : data.testimonials;
+  const faq = socialQuery.data?.faq?.length
+    ? { ...data.faq, items: socialQuery.data.faq }
+    : data.faq;
+  const locations = citiesQuery.data?.length
+    ? { ...data.locations, items: citiesQuery.data }
+    : data.locations;
   const pageRef = useRef(null);
   useHomepageMotion(pageRef, data);
   return (
@@ -1147,11 +1211,11 @@ export default function Homepage() {
         <About data={data.about} />
         <StepsAndDownload steps={data.steps} stats={data.stats} download={data.download} />
         <Services data={data.services} featured={data.featured} />
-        <Locations data={data.locations} />
+        <Locations data={locations} />
         <PackageEnquiry data={data.package} />
         <FamilyTree data={data.familyTree} />
-        <Testimonials data={data.testimonials} />
-        <FAQ data={data.faq} />
+        <Testimonials data={testimonials} />
+        <FAQ data={faq} />
       </main>
       <Footer data={data.footer} />
     </div>

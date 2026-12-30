@@ -22,6 +22,7 @@ import {
 import logo from "../../assets/images/gx-logo.png";
 import { getHomepage, submitHomepageEnquiry } from "../../services/homepageServices";
 import styles from "./homepage.module.css";
+import defaultHomepageContent from "./defaultHomepageContent.json";
 import heroPhone from "./assets/hero-phone.png";
 import aboutRitual from "./assets/about-ritual.png";
 import downloadPhone from "./assets/download-phone.png";
@@ -1108,32 +1109,36 @@ function useHomepageMotion(root, data) {
   }, [ready, root]);
 }
 
+// Preserve local defaults for any unavailable or incomplete API section.
+// API arrays replace defaults only when they contain records.
+function mergeHomepageContent(fallback, incoming) {
+  if (incoming === null || incoming === undefined || incoming === "") return fallback;
+  if (Array.isArray(fallback)) {
+    return Array.isArray(incoming) && incoming.length ? incoming : fallback;
+  }
+  if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
+    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return fallback;
+    return Object.fromEntries(
+      Object.entries(fallback).map(([key, value]) => [
+        key,
+        mergeHomepageContent(value, incoming[key]),
+      ]),
+    );
+  }
+  return incoming;
+}
+
 export default function Homepage() {
   const query = useQuery({
     queryKey: ["public-homepage"],
     queryFn: ({ signal }) => getHomepage(signal),
-    staleTime: 60000,
-    retry: 1,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
-  const data = query.data;
+  const data = mergeHomepageContent(defaultHomepageContent, query.data?.content ?? query.data);
   const pageRef = useRef(null);
   useHomepageMotion(pageRef, data);
-  if (!data)
-    return (
-      <main className={`${styles.page} ${styles.status}`} aria-live="polite">
-        {query.isError ? (
-          <>
-            <h1>Unable to load homepage</h1>
-            <p>Please try again.</p>
-            <button className={styles.button} onClick={() => query.refetch()}>
-              Retry
-            </button>
-          </>
-        ) : (
-          <p>Loading Garunx…</p>
-        )}
-      </main>
-    );
   return (
     <div className={styles.page} id="home" ref={pageRef}>
       <Header data={data.header} />

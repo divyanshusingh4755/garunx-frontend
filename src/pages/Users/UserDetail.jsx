@@ -22,8 +22,10 @@ const UserDetail = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("userTab");
-  const activeTab = ((requestedTab === "FamilyTree" && canTree) || (requestedTab === "Bookings" && canBookings))
-    ? requestedTab : "Details";
+  const activeTab =
+    (requestedTab === "FamilyTree" && canTree) || (requestedTab === "Bookings" && canBookings)
+      ? requestedTab
+      : "Details";
 
   const setActiveTab = (tab) => {
     setSearchParams((previous) => {
@@ -42,21 +44,32 @@ const UserDetail = () => {
   const [bookingPage, setBookingPage] = useState(1);
   const [bookingSort, setBookingSort] = useState({ key: "createdAt", direction: "desc" });
 
-  const { data: apiResponse, isLoading, isError, refetch } = useQuery({
+  const {
+    data: apiResponse,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["user", id],
     queryFn: () => getUserById(id),
     enabled: !!id,
   });
 
-  const { data: bookingsResponse, isLoading: isLoadingBookings, isError: isBookingsError, refetch: refetchBookings } = useQuery({
+  const {
+    data: bookingsResponse,
+    isLoading: isLoadingBookings,
+    isError: isBookingsError,
+    refetch: refetchBookings,
+  } = useQuery({
     queryKey: ["userBookings", id, bookingPage, bookingSort.key, bookingSort.direction],
-    queryFn: () => fetchBookings({
-      userId: id,
-      page: bookingPage,
-      limit: 17,
-      sortBy: bookingSort.key,
-      sortOrder: bookingSort.direction
-    }),
+    queryFn: () =>
+      fetchBookings({
+        userId: id,
+        page: bookingPage,
+        limit: 17,
+        sortBy: bookingSort.key,
+        sortOrder: bookingSort.direction,
+      }),
     enabled: !!id && activeTab === "Bookings",
   });
 
@@ -74,7 +87,9 @@ const UserDetail = () => {
             role="link"
             tabIndex={0}
             onClick={() => {
-              if (bookingId) { navigate(`/booking/${bookingId}`); }
+              if (bookingId) {
+                navigate(`/booking/${bookingId}`);
+              }
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && bookingId) {
@@ -92,11 +107,13 @@ const UserDetail = () => {
       key: "createdAt",
       render: (row) => (
         <span className={commonStyles.cellText}>
-          {row.createdAt && !Number.isNaN(Date.parse(row.createdAt)) ? new Date(row.createdAt).toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }) : "—"}
+          {row.createdAt && !Number.isNaN(Date.parse(row.createdAt))
+            ? new Date(row.createdAt).toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "—"}
         </span>
       ),
     },
@@ -105,8 +122,10 @@ const UserDetail = () => {
       key: "status",
       render: (row) => {
         const val = row.status || "N/A";
-        const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
-        const isOngoing = val === "ACCEPTED" || val === "IN_PROGRESS" || val === "ASSIGNED" || val === "STARTED";
+        const isSuccess =
+          val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
+        const isOngoing =
+          val === "ACCEPTED" || val === "IN_PROGRESS" || val === "ASSIGNED" || val === "STARTED";
 
         const className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
         let displayVal = val;
@@ -118,25 +137,25 @@ const UserDetail = () => {
 
         return (
           <div title={displayVal}>
-            <span className={className}>
-              {displayVal.replace(/_/g, " ")}
-            </span>
+            <span className={className}>{displayVal.replace(/_/g, " ")}</span>
           </div>
         );
-      }
+      },
     },
     {
       header: "SCHEDULED FOR",
       key: "scheduledAt",
       render: (row) => (
         <span className={commonStyles.cellText}>
-          {row.scheduledAt && !Number.isNaN(Date.parse(row.scheduledAt)) ? new Date(row.scheduledAt).toLocaleString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          }) : "—"}
+          {row.scheduledAt && !Number.isNaN(Date.parse(row.scheduledAt))
+            ? new Date(row.scheduledAt).toLocaleString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : "—"}
         </span>
       ),
     },
@@ -144,7 +163,12 @@ const UserDetail = () => {
 
   if (isLoading) return <Loader fullPage={true} text="Loading User Details..." />;
 
-  if (isError || !userData) return <div className={styles.container}>Unable to load user details. <button onClick={() => refetch()}>Retry</button></div>;
+  if (isError || !userData)
+    return (
+      <div className={styles.container}>
+        Unable to load user details. <button onClick={() => refetch()}>Retry</button>
+      </div>
+    );
 
   return (
     <div className={styles.container}>
@@ -153,7 +177,9 @@ const UserDetail = () => {
           <button className={commonStyles.backBtn} onClick={() => navigate(-1)}>
             Back
           </button>
-          <h1 className={styles.pageTitle} style={{ margin: 0 }}>User Detail</h1>
+          <h1 className={styles.pageTitle} style={{ margin: 0 }}>
+            User Detail
+          </h1>
         </div>
       </div>
 
@@ -170,32 +196,37 @@ const UserDetail = () => {
         >
           Details
         </button>
-        {canTree && <button
-          className={activeTab === "FamilyTree" ? styles.tabActive : styles.tab}
-          onClick={() => setActiveTab("FamilyTree")}
-        >
-          Family Tree
-        </button>}
-        {canBookings && <button
-          className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
-          onClick={() => setActiveTab("Bookings")}
-        >
-          All My Bookings
-        </button>}
+        {canTree && (
+          <button
+            className={activeTab === "FamilyTree" ? styles.tabActive : styles.tab}
+            onClick={() => setActiveTab("FamilyTree")}
+          >
+            Family Tree
+          </button>
+        )}
+        {canBookings && (
+          <button
+            className={activeTab === "Bookings" ? styles.tabActive : styles.tab}
+            onClick={() => setActiveTab("Bookings")}
+          >
+            All My Bookings
+          </button>
+        )}
       </div>
 
       <div className={styles.mainContent}>
-        {activeTab === "Details" && (
-          <UserProfileDetails key={id} id={id} user={userData} />
-        )}
-        {activeTab === "FamilyTree" && (
-          <FamilyTreeDetail key={id} ownerId={id} embedded />
-        )}
+        {activeTab === "Details" && <UserProfileDetails key={id} id={id} user={userData} />}
+        {activeTab === "FamilyTree" && <FamilyTreeDetail key={id} ownerId={id} embedded />}
 
         {activeTab === "Bookings" && (
           <div className={styles.userBookingsCard}>
             {isBookingsError ? (
-              <div className={styles.userBookingsError} role="alert">Unable to load bookings. <button type="button" onClick={() => refetchBookings()}>Retry</button></div>
+              <div className={styles.userBookingsError} role="alert">
+                Unable to load bookings.{" "}
+                <button type="button" onClick={() => refetchBookings()}>
+                  Retry
+                </button>
+              </div>
             ) : (
               <>
                 <div className={styles.userBookingsTable}>
@@ -207,20 +238,21 @@ const UserDetail = () => {
                     onSort={(key) =>
                       setBookingSort((p) => ({
                         key,
-                        direction:
-                          p.key === key && p.direction === "asc" ? "desc" : "asc",
+                        direction: p.key === key && p.direction === "asc" ? "desc" : "asc",
                       }))
                     }
                   />
                 </div>
                 {!isLoadingBookings && (
-                  <div className={styles.userBookingsPagination}><Pagination
-                    currentPage={bookingPage}
-                    totalPages={bookingsResponse?.totalPages || 1}
-                    totalItems={bookingsResponse?.total || (bookingsResponse?.data || []).length}
-                    onPageChange={setBookingPage}
-                    itemName="bookings"
-                  /></div>
+                  <div className={styles.userBookingsPagination}>
+                    <Pagination
+                      currentPage={bookingPage}
+                      totalPages={bookingsResponse?.totalPages || 1}
+                      totalItems={bookingsResponse?.total || (bookingsResponse?.data || []).length}
+                      onPageChange={setBookingPage}
+                      itemName="bookings"
+                    />
+                  </div>
                 )}
               </>
             )}

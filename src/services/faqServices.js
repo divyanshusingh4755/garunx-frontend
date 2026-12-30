@@ -10,10 +10,7 @@ const handleError = (error, defaultMsg) => {
 export const createFAQ = async (faqData) => {
   const tid = toast.loading("Creating new FAQ...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_FAQ,
-      faqData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_FAQ, faqData);
     toast.success("FAQ created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -48,10 +45,7 @@ export const updateFAQ = async (id, data) => {
       isActive: _isActive,
       ...restOfData
     } = data;
-    const response = await axiosInstance.put(
-      API_ENDPOINTS.UPDATE_FAQ(id),
-      restOfData,
-    );
+    const response = await axiosInstance.put(API_ENDPOINTS.UPDATE_FAQ(id), restOfData);
     toast.success("FAQ updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -63,20 +57,14 @@ export const updateFAQ = async (id, data) => {
 // 4. Toggle FAQ Status
 export const toggleFAQStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating FAQ..." : "Deactivating FAQ...",
-  );
+  const tid = toast.loading(newStatus ? "Activating FAQ..." : "Deactivating FAQ...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_FAQ_STATUS(id),
-      { isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_FAQ_STATUS(id), {
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `FAQ ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`FAQ ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update FAQ status");

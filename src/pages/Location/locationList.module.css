@@ -55,7 +55,7 @@
 }
 
 .pageNumber b {
-  color: #4318FF;
+  color: #4318ff;
   /* Dashboard ka theme color */
 }
 
@@ -65,8 +65,6 @@
   padding: 20px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.05);
 } */
-
-
 
 /* --- Modal (Popup) Fix --- */
 .modalOverlay {
@@ -266,7 +264,7 @@
 }
 
 .pinIcon {
-  background: #108ACC;
+  background: #108acc;
   /* Primary Branding Color */
   padding: 6px;
   border-radius: 8px;
@@ -400,7 +398,6 @@
   transition: all 0.2s ease;
 }
 
-
 /* Label aur Value ke beech spacing */
 .inlineRowWrapper {
   display: flex;
@@ -446,7 +443,7 @@
 }
 
 .searchInput:focus {
-  border-color: #015F9D;
+  border-color: #015f9d;
   width: 200px;
   /* Focus hone par smooth lamba hoga */
   box-shadow: 0 0 0 2px rgba(1, 95, 157, 0.1);
@@ -536,7 +533,7 @@
 
 .inlineSelect {
   padding: 8px 12px;
-  border: 1px solid #015F9D;
+  border: 1px solid #015f9d;
   border-radius: 6px;
   font-size: 14px;
   outline: none;
@@ -564,7 +561,7 @@
 
 /* Focus state */
 .inlineSelect:focus {
-  border-color: #4318FF;
+  border-color: #4318ff;
   background-color: #ffffff !important;
   color: #000000 !important;
 }
@@ -680,7 +677,7 @@
 }
 
 .applyBtn {
-  background: #0E87C9;
+  background: #0e87c9;
   color: white;
   border: none;
   padding: 6px 14px;

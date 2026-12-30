@@ -14,8 +14,7 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
   });
 
   const mutation = useMutation({
-    mutationFn: (data) =>
-      editData?._id ? updateTier(editData._id, data) : createTier(data),
+    mutationFn: (data) => (editData?._id ? updateTier(editData._id, data) : createTier(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["tiers"],
@@ -48,7 +47,7 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
                 const name = e.target.value;
                 // Auto-generate reference logic
                 const ref = name.trim()
-                  ? name.trim().toUpperCase().replace(/\s+/g, '_') + "_PLAN"
+                  ? name.trim().toUpperCase().replace(/\s+/g, "_") + "_PLAN"
                   : "";
                 setFormData({ ...formData, name, tierReference: ref });
               }}
@@ -65,7 +64,10 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
               type="text"
               value={formData.tierReference}
               onChange={(e) =>
-                setFormData({ ...formData, tierReference: e.target.value.toUpperCase().replace(/\s+/g, '_') })
+                setFormData({
+                  ...formData,
+                  tierReference: e.target.value.toUpperCase().replace(/\s+/g, "_"),
+                })
               }
               placeholder="e.g. PREMIUM_PLAN"
               required
@@ -78,9 +80,7 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
             </label>
             <select
               value={formData.isActive}
-              onChange={(e) =>
-                setFormData({ ...formData, isActive: e.target.value === "true" })
-              }
+              onChange={(e) => setFormData({ ...formData, isActive: e.target.value === "true" })}
             >
               <option value="true">Active</option>
               <option value="false">Inactive</option>
@@ -92,11 +92,7 @@ const TierForm = ({ editData, onClose, onSuccess }) => {
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className={styles.submitBtn}
-          >
+          <button type="submit" disabled={mutation.isPending} className={styles.submitBtn}>
             {mutation.isPending ? (
               <>
                 <Loader2 size={16} className="gx-spin" /> Saving...

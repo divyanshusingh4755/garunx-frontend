@@ -11,10 +11,7 @@ const handleError = (error, defaultMsg) => {
 export const createCategory = async (categoryData) => {
   const tid = toast.loading("Creating new category...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_CATEGORY,
-      categoryData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_CATEGORY, categoryData);
     toast.success("Category created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -46,10 +43,7 @@ export const updateCategory = async (id, data) => {
   try {
     // Remove metadata fields if present
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
-    const response = await axiosInstance.put(
-      API_ENDPOINTS.UPDATE_CATEGORY(id),
-      restOfData,
-    );
+    const response = await axiosInstance.put(API_ENDPOINTS.UPDATE_CATEGORY(id), restOfData);
     toast.success("Category updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -62,9 +56,7 @@ export const updateCategory = async (id, data) => {
 export const removeCategory = async (id) => {
   const tid = toast.loading("Removing category...");
   try {
-    const response = await axiosInstance.delete(
-      API_ENDPOINTS.DELETE_CATEGORY(id),
-    );
+    const response = await axiosInstance.delete(API_ENDPOINTS.DELETE_CATEGORY(id));
     toast.success("Category removed successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -76,20 +68,14 @@ export const removeCategory = async (id) => {
 // 5. Toggle Category Status (Active/Inactive)
 export const toggleCategoryStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating category..." : "Deactivating category...",
-  );
+  const tid = toast.loading(newStatus ? "Activating category..." : "Deactivating category...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_CATEGORY_STATUS(id),
-      { isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_CATEGORY_STATUS(id), {
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `Category ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`Category ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update category status");
@@ -99,18 +85,15 @@ export const toggleCategoryStatus = async (id, currentStatus) => {
 };
 
 export const updateCategoryStatusAPI = async (id, payload, isChecking = false) => {
-  const tid = isChecking 
-    ? toast.loading("Checking impact...") 
+  const tid = isChecking
+    ? toast.loading("Checking impact...")
     : toast.loading("Updating category status...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_CATEGORY_STATUS(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_CATEGORY_STATUS(id), payload);
 
     if (isChecking) {
-       toast.dismiss(tid);
+      toast.dismiss(tid);
     } else {
       toast.success("Category status updated successfully", { id: tid });
     }

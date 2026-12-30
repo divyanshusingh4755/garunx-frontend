@@ -24,10 +24,16 @@ export function buildUserListParams({ page, limit = USERS_PAGE_SIZE, status, fil
 
 export function readUserPage(response) {
   const p = response?.pagination;
-  if (response?.success !== true || !Array.isArray(response.data) ||
-    !Number.isInteger(p?.total) || p.total < 0 ||
-    !Number.isInteger(p.page) || p.page < 1 ||
-    !Number.isInteger(p.pages) || p.pages < 0) {
+  if (
+    response?.success !== true ||
+    !Array.isArray(response.data) ||
+    !Number.isInteger(p?.total) ||
+    p.total < 0 ||
+    !Number.isInteger(p.page) ||
+    p.page < 1 ||
+    !Number.isInteger(p.pages) ||
+    p.pages < 0
+  ) {
     throw new Error(response?.message || "Invalid users response");
   }
   return { users: response.data, total: p.total, page: p.page, pages: Math.max(1, p.pages) };
@@ -51,9 +57,13 @@ export async function loadUserPage(options, { fetchUsers, lookupPhone }) {
     const row = response.data;
     const term = filters.search.toLowerCase();
     const searchable = [row.fullName, row.email, row.phoneNumber, row.userReference];
-    const matches = row.phoneNumber === filters.phoneNumber &&
+    const matches =
+      row.phoneNumber === filters.phoneNumber &&
       (options.status === "All" || row.isActive === (options.status === "Active")) &&
-      (!term || searchable.some(value => typeof value === "string" && value.toLowerCase().includes(term)));
+      (!term ||
+        searchable.some(
+          (value) => typeof value === "string" && value.toLowerCase().includes(term),
+        ));
     return { users: matches ? [row] : [], total: matches ? 1 : 0, page: 1, pages: 1 };
   }
   const params = buildUserListParams(options);
@@ -70,7 +80,7 @@ export function pageUserIds(rows) {
 }
 
 export function selectedPageIds(rows, selectedIds) {
-  return pageUserIds(rows).filter(id => selectedIds.includes(id));
+  return pageUserIds(rows).filter((id) => selectedIds.includes(id));
 }
 
 export function exportUserIds(rows, selectedIds) {

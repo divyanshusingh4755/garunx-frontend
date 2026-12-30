@@ -11,15 +11,11 @@ const handleError = (error, defaultMsg) => {
 export const createComponent = async (componentData) => {
   const tid = toast.loading("Creating new component...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_PRODUCT,
-      componentData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_PRODUCT, componentData);
     toast.success("Component created successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    const errorMsg =
-      error.response?.data?.message || "Failed to create component";
+    const errorMsg = error.response?.data?.message || "Failed to create component";
     toast.error(errorMsg, { id: tid });
     throw error;
   }
@@ -64,11 +60,11 @@ export const fetchSingleComponent = async (id) => {
 // 2.3 Get Component Details by Location (Backward Compatibility for Services)
 export const fetchComponentDetailsByLocation = async (id, location) => {
   try {
-    // If the backend still supports this endpoint, use it. 
+    // If the backend still supports this endpoint, use it.
     // Otherwise, fallback to single component fetch.
     const normalizedLoc = String(location).toLowerCase();
     const response = await axiosInstance.get(API_ENDPOINTS.GET_SINGLE_PRODUCT(id), {
-      params: { location: normalizedLoc }
+      params: { location: normalizedLoc },
     });
     return response.data;
   } catch (error) {
@@ -93,10 +89,7 @@ export const updateComponent = async (id, data) => {
   const tid = toast.loading("Updating component details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_PRODUCT(id),
-      restOfData,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_PRODUCT(id), restOfData);
     toast.success("Component updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -109,9 +102,7 @@ export const updateComponent = async (id, data) => {
 export const removeComponent = async (id) => {
   const tid = toast.loading("Removing component...");
   try {
-    const response = await axiosInstance.delete(
-      API_ENDPOINTS.DELETE_PRODUCT(id),
-    );
+    const response = await axiosInstance.delete(API_ENDPOINTS.DELETE_PRODUCT(id));
     toast.success("Component removed successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -123,21 +114,15 @@ export const removeComponent = async (id) => {
 // 5. Toggle Component Status (Active/Inactive)
 export const toggleComponentStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating component..." : "Deactivating component...",
-  );
+  const tid = toast.loading(newStatus ? "Activating component..." : "Deactivating component...");
 
   try {
-    const productId = typeof id === "object" ? (id?.$oid || id?._id || id) : id;
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_PRODUCT_STATUS(productId),
-      { isActive: newStatus },
-    );
+    const productId = typeof id === "object" ? id?.$oid || id?._id || id : id;
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_PRODUCT_STATUS(productId), {
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `Component ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`Component ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update component status");
@@ -152,7 +137,7 @@ export const updateProductStatusAPI = async (id, payload, isChecking = false) =>
     : toast.loading("Updating product status...");
 
   try {
-    const productId = typeof id === "object" ? (id?.$oid || id?._id || id) : id;
+    const productId = typeof id === "object" ? id?.$oid || id?._id || id : id;
     const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_PRODUCT_STATUS(productId),
       payload,
@@ -174,10 +159,7 @@ export const updateProductStatusAPI = async (id, payload, isChecking = false) =>
 // 6. Create Component Item (For Bundles)
 export const createComponentItem = async (itemData) => {
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_COMPONENT_ITEM,
-      itemData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_COMPONENT_ITEM, itemData);
     return response.data;
   } catch (error) {
     console.error("Create Component Item Error:", error);
@@ -201,4 +183,5 @@ export const fetchProductsByLocation = fetchComponentsByLocation;
 export const fetchSingleProduct = fetchSingleComponent;
 // Duplicate re-export removed – function already exported above
 
-export const fetchAdminComponents = async (params = {}) => (await axiosInstance.get("/component/admin", { params })).data;
+export const fetchAdminComponents = async (params = {}) =>
+  (await axiosInstance.get("/component/admin", { params })).data;

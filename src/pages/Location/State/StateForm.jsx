@@ -1,19 +1,7 @@
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Loader2,
-  Upload,
-  X,
-  MapPin,
-  Globe,
-  AlignLeft,
-  Hash,
-} from "lucide-react";
-import {
-  uploadLocationImage,
-  createState,
-  updateState,
-} from "../../../services/locationServices";
+import { Loader2, Upload, X, MapPin, Globe, AlignLeft, Hash } from "lucide-react";
+import { uploadLocationImage, createState, updateState } from "../../../services/locationServices";
 import styles from "./addState.module.css";
 import { toast } from "react-hot-toast";
 
@@ -44,8 +32,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
   };
 
   const mutation = useMutation({
-    mutationFn: (data) =>
-      editData?._id ? updateState(editData._id, data) : createState(data),
+    mutationFn: (data) => (editData?._id ? updateState(editData._id, data) : createState(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["states"] });
       if (onSuccess) onSuccess();
@@ -73,9 +60,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
                 <input
                   type="text"
                   value={formData.state}
-                  onChange={(e) =>
-                    setFormData({ ...formData, state: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                   placeholder="e.g. Karnataka"
                   required
                 />
@@ -87,14 +72,12 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
                 <input
                   type="text"
                   value={formData.country}
-                  onChange={(e) =>
-                    setFormData({ ...formData, country: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                   required
                 />
               </div>
             </div>
-            
+
             <div className={styles.fieldRow}>
               <div className={styles.field}>
                 <label>
@@ -103,9 +86,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
                 <input
                   type="text"
                   value={formData.gstCode}
-                  onChange={(e) =>
-                    setFormData({ ...formData, gstCode: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, gstCode: e.target.value })}
                   placeholder="e.g. 08"
                 />
               </div>
@@ -118,9 +99,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
               <textarea
                 rows="4"
                 value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 required
                 placeholder="Enter state description..."
               />
@@ -138,11 +117,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
                   <Loader2 className="gx-spin" size={24} />
                 ) : formData.image ? (
                   <div className={styles.previewContainer}>
-                    <img
-                      src={formData.image}
-                      alt="State Preview"
-                      className={styles.previewImage}
-                    />
+                    <img src={formData.image} alt="State Preview" className={styles.previewImage} />
                     <div className={styles.reuploadOverlay}>
                       <Upload size={20} />
                       <span>Change Image</span>
@@ -165,12 +140,7 @@ const StateForm = ({ editData, onClose, onSuccess }) => {
                     <span>Upload Image</span>
                   </div>
                 )}
-                <input
-                  type="file"
-                  onChange={handleImageUpload}
-                  hidden
-                  accept="image/*"
-                />
+                <input type="file" onChange={handleImageUpload} hidden accept="image/*" />
               </label>
             </div>
           </div>

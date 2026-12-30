@@ -38,7 +38,7 @@
 }
 
 .selectionBox:focus-within {
-  border-color: #1089CB;
+  border-color: #1089cb;
   background: #fff;
 }
 
@@ -48,7 +48,7 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 700;
-  color: #707EAE;
+  color: #707eae;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -65,7 +65,7 @@
   cursor: pointer;
   color: #1b2559;
   transition: border-color 0.2s;
-  
+
   /* Custom Icon Spacing */
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23707eae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -76,7 +76,7 @@
 }
 
 .dropdownSelector:focus {
-  border-color: #1089CB;
+  border-color: #1089cb;
 }
 
 /* Selected Items List */
@@ -105,7 +105,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
-  background: #1089CB;
+  background: #1089cb;
   color: #fff;
   border-radius: 30px;
   font-size: 13px;
@@ -114,8 +114,14 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .removeChip {
@@ -165,7 +171,7 @@
   background: transparent;
   border-radius: 6px;
   cursor: pointer;
-  color: #707EAE;
+  color: #707eae;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -174,7 +180,7 @@
 
 .rteToolbar button:hover {
   background: #edf2f7;
-  color: #1089CB;
+  color: #1089cb;
   border-color: #e2e8f0;
 }
 
@@ -199,7 +205,8 @@
   color: #2b3674;
 }
 
-.rteEditor ul, .rteEditor ol {
+.rteEditor ul,
+.rteEditor ol {
   padding-left: 20px;
   margin: 10px 0;
 }
@@ -322,7 +329,8 @@
 }
 
 @media (max-width: 650px) {
-  .inputGrid, .selectionGrid {
+  .inputGrid,
+  .selectionGrid {
     grid-template-columns: 1fr;
   }
 }

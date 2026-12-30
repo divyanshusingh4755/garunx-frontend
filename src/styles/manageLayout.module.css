@@ -194,7 +194,7 @@
 }
 
 .editBtn {
-  color: #1089CB;
+  color: #1089cb;
   background: none;
 }
 
@@ -263,8 +263,6 @@
     transform: rotate(360deg);
   }
 }
-
-
 
 /* --- Column Manager / Dropdown --- */
 .columnManagerContainer {
@@ -368,7 +366,7 @@
 }
 
 .colOption input[type="checkbox"] {
-  accent-color: #1089CB;
+  accent-color: #1089cb;
   cursor: pointer;
   width: 14px;
   height: 14px;
@@ -522,7 +520,7 @@
 
 .inputBox input:focus,
 .inputBox select:focus {
-  border-color: #1089CB;
+  border-color: #1089cb;
 }
 
 .popupFooter {
@@ -544,7 +542,7 @@
 }
 
 .applyBtn {
-  background: #1089CB;
+  background: #1089cb;
   color: #fff;
   border: none;
   padding: 6px 14px;

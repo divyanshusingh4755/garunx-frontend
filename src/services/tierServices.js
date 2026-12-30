@@ -12,10 +12,7 @@ const handleError = (error, defaultMsg) => {
 export const createTier = async (tierData) => {
   const tid = toast.loading("Creating new tier...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_TIER,
-      tierData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_TIER, tierData);
     toast.success("Tier created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -39,13 +36,10 @@ export const fetchTiers = async (params = {}) => {
 
 // Fetch every active tier for catalogue selection.
 export const fetchAllTiersForSelection = async () => {
-  return collectPages(
-    fetchTiers,
-    {
-      sortBy: "createdAt",
-      sortOrder: "asc",
-    }
-  );
+  return collectPages(fetchTiers, {
+    sortBy: "createdAt",
+    sortOrder: "asc",
+  });
 };
 
 // 3. Update Tier
@@ -53,10 +47,7 @@ export const updateTier = async (id, data) => {
   const tid = toast.loading("Updating tier details...");
   try {
     const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
-    const response = await axiosInstance.put(
-      API_ENDPOINTS.UPDATE_TIER(id),
-      restOfData,
-    );
+    const response = await axiosInstance.put(API_ENDPOINTS.UPDATE_TIER(id), restOfData);
     toast.success("Tier updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -68,20 +59,14 @@ export const updateTier = async (id, data) => {
 // 4. Toggle Tier Status
 export const toggleTierStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating tier..." : "Deactivating tier...",
-  );
+  const tid = toast.loading(newStatus ? "Activating tier..." : "Deactivating tier...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_TIER_STATUS(id),
-      { isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_TIER_STATUS(id), {
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `Tier ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`Tier ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update tier status");
@@ -110,10 +95,7 @@ export const updateTierStatusAPI = async (id, payload, isChecking = false) => {
     : toast.loading("Updating tier status...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_TIER_STATUS(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_TIER_STATUS(id), payload);
 
     if (response.data && response.data.success === false) {
       throw new Error(response.data.message || "Failed to update tier status");

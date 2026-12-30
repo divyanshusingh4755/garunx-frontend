@@ -22,12 +22,9 @@ import {
   LayoutGrid,
   Upload,
   UserCheck,
-  AlertTriangle
+  AlertTriangle,
 } from "lucide-react";
-import {
-  updateCategory,
-  updateCategoryStatusAPI
-} from "../../services/categoryServices";
+import { updateCategory, updateCategoryStatusAPI } from "../../services/categoryServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import Loader from "../../components/UI/Loader/Loader";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
@@ -48,13 +45,14 @@ const MASTER_COLUMN_CONFIGS = {
   image: {
     header: "IMG",
     key: "image",
-    render: (row) => (
+    render: (row) =>
       row.image ? (
         <img src={row.image} alt="" className={styles.categoryCircleImg} />
       ) : (
-        <div className={styles.categoryFallbackIcon}><Tag size={18} /></div>
-      )
-    )
+        <div className={styles.categoryFallbackIcon}>
+          <Tag size={18} />
+        </div>
+      ),
   },
   label: { header: "LABEL", key: "label", sortable: true },
   value: { header: "VALUE", key: "value", sortable: true },
@@ -91,7 +89,12 @@ const ManageCategory = () => {
     type: "",
   });
 
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
@@ -105,13 +108,7 @@ const ManageCategory = () => {
   const [uploadingDetailImage, setUploadingDetailImage] = useState(false);
   const [editValue, setEditValue] = useState("");
 
-  const [visibleKeys, setVisibleKeys] = useState([
-    "image",
-    "label",
-    "value",
-    "type",
-    "status",
-  ]);
+  const [visibleKeys, setVisibleKeys] = useState(["image", "label", "value", "type", "status"]);
 
   const handleApplyFilters = () => {
     const searchTerm = quickSearch.trim();
@@ -145,29 +142,34 @@ const ManageCategory = () => {
       appliedFilters.searchTerm,
       activeStatus,
       page,
-      limit
+      limit,
     ],
     queryFn: () =>
-      axiosInstance.get("/category/admin", {
-        params: {
-          searchTerm: appliedFilters.searchTerm || undefined,
-          type: appliedFilters.type || undefined,
-          isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-          page,
-          limit,
-        }
-      }).then(({ data }) => data),
+      axiosInstance
+        .get("/category/admin", {
+          params: {
+            searchTerm: appliedFilters.searchTerm || undefined,
+            type: appliedFilters.type || undefined,
+            isActive:
+              activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+            page,
+            limit,
+          },
+        })
+        .then(({ data }) => data),
   });
 
   // Handle various API return structures
   const categories = useMemo(() => {
     // Filter locally if backend doesn't filter
-    const list = Array.isArray(apiResponse) ? apiResponse : (apiResponse?.categories || apiResponse?.data || []);
+    const list = Array.isArray(apiResponse)
+      ? apiResponse
+      : apiResponse?.categories || apiResponse?.data || [];
     if (activeStatus === "Active") {
-      return list.filter(c => c.isActive !== false);
+      return list.filter((c) => c.isActive !== false);
     }
     if (activeStatus === "Inactive") {
-      return list.filter(c => c.isActive === false);
+      return list.filter((c) => c.isActive === false);
     }
     return list;
   }, [apiResponse, activeStatus]);
@@ -177,7 +179,9 @@ const ManageCategory = () => {
   }, [apiResponse]);
 
   const totalPages = Math.max(1, apiResponse?.totalPages ?? 1);
-  useEffect(() => { if (!isLoading && page > totalPages) setPage(totalPages); }, [isLoading, page, totalPages]);
+  useEffect(() => {
+    if (!isLoading && page > totalPages) setPage(totalPages);
+  }, [isLoading, page, totalPages]);
 
   // Mutations
   const statusMutation = useMutation({
@@ -187,7 +191,7 @@ const ManageCategory = () => {
     },
     onError: (err) => {
       console.error("Status update failed:", err);
-    }
+    },
   });
 
   const updateMutation = useMutation({
@@ -222,7 +226,11 @@ const ManageCategory = () => {
     setUploadingDetailImage(true);
     try {
       const res = await uploadLocationImage(file);
-      const url = res?.url || res?.data?.url || res?.imageUrl || (typeof res?.data === "string" ? res.data : "");
+      const url =
+        res?.url ||
+        res?.data?.url ||
+        res?.imageUrl ||
+        (typeof res?.data === "string" ? res.data : "");
       if (!url) return toast.error("Upload did not return an image URL");
       if (url && selectedCategory) {
         await updateMutation.mutateAsync({ image: url });
@@ -234,69 +242,71 @@ const ManageCategory = () => {
     }
   };
 
-  const selection = useListingSelection(categories, JSON.stringify([page, activeStatus, appliedFilters]), isLoading || isFetching || error);
-  const handleExport = () => selection.runExport("/category/export", "categoryIds", "Categories_Report");
+  const selection = useListingSelection(
+    categories,
+    JSON.stringify([page, activeStatus, appliedFilters]),
+    isLoading || isFetching || error,
+  );
+  const handleExport = () =>
+    selection.runExport("/category/export", "categoryIds", "Categories_Report");
 
   const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    );
+    setVisibleKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter((key) => visibleKeys.includes(key))
+      .forEach((key) => {
+        const config = { ...MASTER_COLUMN_CONFIGS[key] };
+        if (!config.key) return;
 
-      if (key === "image") {
-        config.render = (row) => (
-          row.image ? (
-            <img src={row.image} alt="" className={commonStyles.categoryCircleImg} />
-          ) : (
-            <div className={commonStyles.categoryFallbackIcon}><Tag size={18} /></div>
-          )
-        );
-      } else if (key === "label") {
-        config.render = (row) => (
-          <span
-            className={usersStyles.clickableName}
-            onClick={() => {
-              setSelectedCategory(row);
-              setView("detail");
-            }}
-          >
-            {row.label}
-          </span>
-        );
-      } else if (key === "name") {
-        config.render = (row) => (
-          <div className={styles.nameCell}>
-            <span className={commonStyles.cellText}>{row.name}</span>
-          </div>
-        );
-      } else if (key === "type") {
-        config.render = (row) => (
-          <span className={commonStyles.cellText} style={{ textTransform: 'capitalize' }}>
-            {row.type}
-          </span>
-        );
-      } else if (key === "status") {
-        config.render = (row) => (
-          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-            {row.isActive ? "Active" : "Inactive"}
-          </span>
-        );
-      } else {
-        config.render = (row) => (
-          <span className={commonStyles.cellText}>
-            {row[key]}
-          </span>
-        );
-      }
-      cols.push(config);
-    });
+        if (key === "image") {
+          config.render = (row) =>
+            row.image ? (
+              <img src={row.image} alt="" className={commonStyles.categoryCircleImg} />
+            ) : (
+              <div className={commonStyles.categoryFallbackIcon}>
+                <Tag size={18} />
+              </div>
+            );
+        } else if (key === "label") {
+          config.render = (row) => (
+            <span
+              className={usersStyles.clickableName}
+              onClick={() => {
+                setSelectedCategory(row);
+                setView("detail");
+              }}
+            >
+              {row.label}
+            </span>
+          );
+        } else if (key === "name") {
+          config.render = (row) => (
+            <div className={styles.nameCell}>
+              <span className={commonStyles.cellText}>{row.name}</span>
+            </div>
+          );
+        } else if (key === "type") {
+          config.render = (row) => (
+            <span className={commonStyles.cellText} style={{ textTransform: "capitalize" }}>
+              {row.type}
+            </span>
+          );
+        } else if (key === "status") {
+          config.render = (row) => (
+            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {row.isActive ? "Active" : "Inactive"}
+            </span>
+          );
+        } else {
+          config.render = (row) => <span className={commonStyles.cellText}>{row[key]}</span>;
+        }
+        cols.push(config);
+      });
 
     cols.push({
       header: "ACTIONS",
@@ -312,38 +322,44 @@ const ManageCategory = () => {
           >
             <Pencil size={16} />
           </button>
-          <PermissionGuard capability="category.status"><button
-            className={commonStyles.deleteBtn}
-            onClick={async () => {
-              if (row.isActive) {
-                // Deactivating -> Needs diagnosis
-                setCategoryToDeactivate(row);
-                setIsCheckingDiagnosis(true);
-                try {
-                  const res = await updateCategoryStatusAPI(row._id, { isActive: false, confirmed: false }, true);
-                  setDiagnosisData(res.data || res);
-                  setDiagnosisModalOpen(true);
-                } catch (err) {
-                  console.error("Diagnosis failed", err);
-                } finally {
-                  setIsCheckingDiagnosis(false);
+          <PermissionGuard capability="category.status">
+            <button
+              className={commonStyles.deleteBtn}
+              onClick={async () => {
+                if (row.isActive) {
+                  // Deactivating -> Needs diagnosis
+                  setCategoryToDeactivate(row);
+                  setIsCheckingDiagnosis(true);
+                  try {
+                    const res = await updateCategoryStatusAPI(
+                      row._id,
+                      { isActive: false, confirmed: false },
+                      true,
+                    );
+                    setDiagnosisData(res.data || res);
+                    setDiagnosisModalOpen(true);
+                  } catch (err) {
+                    console.error("Diagnosis failed", err);
+                  } finally {
+                    setIsCheckingDiagnosis(false);
+                  }
+                } else {
+                  // Activating -> Direct confirm
+                  if (window.confirm("Are you sure you want to activate this category?")) {
+                    statusMutation.mutate({ id: row._id, payload: { isActive: true } });
+                  }
                 }
-              } else {
-                // Activating -> Direct confirm
-                if (window.confirm("Are you sure you want to activate this category?")) {
-                  statusMutation.mutate({ id: row._id, payload: { isActive: true } });
-                }
-              }
-            }}
-          >
-            {statusMutation.isPending && statusMutation.variables?.id === row._id ? (
-              <Loader2 size={16} className={commonStyles.spin} />
-            ) : row.isActive ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
-          </button></PermissionGuard>
+              }}
+            >
+              {statusMutation.isPending && statusMutation.variables?.id === row._id ? (
+                <Loader2 size={16} className={commonStyles.spin} />
+              ) : row.isActive ? (
+                <Trash2 size={16} />
+              ) : (
+                <UserCheck size={16} color="#1089CB" />
+              )}
+            </button>
+          </PermissionGuard>
         </div>
       ),
     });
@@ -356,12 +372,22 @@ const ManageCategory = () => {
       <div className={locationStyles.container}>
         <div className={locationStyles.tableCard}>
           <div className={locationStyles.tableHeaderSection}>
-            <button type="button" className={locationStyles.back} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => { setEditingField(null); setView("list"); }}>
+            <button
+              type="button"
+              className={locationStyles.back}
+              disabled={updateMutation.isPending || uploadingDetailImage}
+              onClick={() => {
+                setEditingField(null);
+                setView("list");
+              }}
+            >
               <ArrowLeft size={16} /> Back
             </button>
             <h1 className={locationStyles.tableTitle}>Category Detail</h1>
           </div>
-          <div className={locationStyles.tabNav}><span className={locationStyles.activeTab}>Details</span></div>
+          <div className={locationStyles.tabNav}>
+            <span className={locationStyles.activeTab}>Details</span>
+          </div>
           <div className={locationStyles.detailsContentWrapper}>
             <div className={locationStyles.detailViewContainer}>
               {[
@@ -372,9 +398,9 @@ const ManageCategory = () => {
                   value:
                     editingField === "label"
                       ? editValue
-                        .toLowerCase()
-                        .replace(/\s+/g, "-")
-                        .replace(/[^a-z0-9-]/g, "")
+                          .toLowerCase()
+                          .replace(/\s+/g, "-")
+                          .replace(/[^a-z0-9-]/g, "")
                       : selectedCategory?.value,
                   canEdit: false,
                 },
@@ -420,8 +446,26 @@ const ManageCategory = () => {
                             />
                           )}
                           <div className={locationStyles.editActions}>
-                            <PermissionGuard capability="category.update"><button type="button" aria-label={`Save ${field.label}`} className={locationStyles.saveIcon} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => handleInlineSave(field.key)}><Check size={16} /></button></PermissionGuard>
-                            <button type="button" aria-label={`Cancel ${field.label}`} className={locationStyles.cancelIcon} disabled={updateMutation.isPending} onClick={() => setEditingField(null)}><X size={16} /></button>
+                            <PermissionGuard capability="category.update">
+                              <button
+                                type="button"
+                                aria-label={`Save ${field.label}`}
+                                className={locationStyles.saveIcon}
+                                disabled={updateMutation.isPending || uploadingDetailImage}
+                                onClick={() => handleInlineSave(field.key)}
+                              >
+                                <Check size={16} />
+                              </button>
+                            </PermissionGuard>
+                            <button
+                              type="button"
+                              aria-label={`Cancel ${field.label}`}
+                              className={locationStyles.cancelIcon}
+                              disabled={updateMutation.isPending}
+                              onClick={() => setEditingField(null)}
+                            >
+                              <X size={16} />
+                            </button>
                           </div>
                         </div>
                       ) : (
@@ -438,7 +482,20 @@ const ManageCategory = () => {
                             </span>
                           )}
                           {field.canEdit !== false && (
-                            <PermissionGuard capability="category.update"><button type="button" aria-label={`Edit ${field.label}`} className={locationStyles.editIconSmall} disabled={updateMutation.isPending || uploadingDetailImage} onClick={() => { setEditingField(field.key); setEditValue(selectedCategory[field.key] ?? ""); }}><Pencil size={14} /></button></PermissionGuard>
+                            <PermissionGuard capability="category.update">
+                              <button
+                                type="button"
+                                aria-label={`Edit ${field.label}`}
+                                className={locationStyles.editIconSmall}
+                                disabled={updateMutation.isPending || uploadingDetailImage}
+                                onClick={() => {
+                                  setEditingField(field.key);
+                                  setEditValue(selectedCategory[field.key] ?? "");
+                                }}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            </PermissionGuard>
                           )}
                         </div>
                       )}
@@ -451,12 +508,41 @@ const ManageCategory = () => {
                 <div className={locationStyles.inlineRowWrapper}>
                   <span className={locationStyles.fieldLabel}>Preview Image</span>
                   <div className={locationStyles.fieldValueWrapper}>
-                    <button type="button" aria-label="Change category image" className={locationStyles.detailImageContainer} disabled={uploadingDetailImage || updateMutation.isPending || !!editingField} onClick={() => document.getElementById("catDetailImageInput").click()}>
-                      {uploadingDetailImage ? <span className={locationStyles.detailImageFallback}>Uploading...</span> : selectedCategory.image ? (
-                        <span className={locationStyles.detailImageWrapper}><img src={selectedCategory.image} alt="Category preview" className={locationStyles.detailPreviewImg} /><span className={locationStyles.imageEditOverlay}><Upload size={20} />Change Image</span></span>
-                      ) : <span className={locationStyles.detailImageFallback}><Tag size={40} />Upload Image</span>}
+                    <button
+                      type="button"
+                      aria-label="Change category image"
+                      className={locationStyles.detailImageContainer}
+                      disabled={uploadingDetailImage || updateMutation.isPending || !!editingField}
+                      onClick={() => document.getElementById("catDetailImageInput").click()}
+                    >
+                      {uploadingDetailImage ? (
+                        <span className={locationStyles.detailImageFallback}>Uploading...</span>
+                      ) : selectedCategory.image ? (
+                        <span className={locationStyles.detailImageWrapper}>
+                          <img
+                            src={selectedCategory.image}
+                            alt="Category preview"
+                            className={locationStyles.detailPreviewImg}
+                          />
+                          <span className={locationStyles.imageEditOverlay}>
+                            <Upload size={20} />
+                            Change Image
+                          </span>
+                        </span>
+                      ) : (
+                        <span className={locationStyles.detailImageFallback}>
+                          <Tag size={40} />
+                          Upload Image
+                        </span>
+                      )}
                     </button>
-                    <input id="catDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
+                    <input
+                      id="catDetailImageInput"
+                      type="file"
+                      hidden
+                      accept="image/*"
+                      onChange={handleImageUpdate}
+                    />
                   </div>
                 </div>
               </div>
@@ -494,18 +580,27 @@ const ManageCategory = () => {
             </button>
             {showFilters && (
               <>
-                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowFilters(false)}
+                />
                 <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Filter By Type</span>
-                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowFilters(false)}
+                    />
                   </div>
                   <div className={commonStyles.popupBody}>
                     <div className={commonStyles.inputBox}>
                       <label>Category Type</label>
                       <select
                         value={tempFilters.type}
-                        onChange={(e) => setTempFilters(prev => ({ ...prev, type: e.target.value }))}
+                        onChange={(e) =>
+                          setTempFilters((prev) => ({ ...prev, type: e.target.value }))
+                        }
                       >
                         <option value="">All Types</option>
                         <option value="service">Service</option>
@@ -514,24 +609,28 @@ const ManageCategory = () => {
                     </div>
                   </div>
                   <div className={commonStyles.popupFooter}>
-                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
-                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>
+                      Reset
+                    </button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>
+                      Apply
+                    </button>
                   </div>
                 </div>
               </>
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={[
-              "category.read",
-              "category.export",
-            ]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capabilities={["category.read", "category.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={handleExport}
+              disabled={selection.disabled}
+              title="Select records to export"
+            >
               <Download size={14} /> {selection.label}
-            </button></PermissionGuard>
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -542,18 +641,25 @@ const ManageCategory = () => {
             </button>
             {showColManager && (
               <>
-                <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
                 <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
-                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
                   </div>
                   <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
                       <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
-                          style={{ accentColor: '#ee5d50' }}
+                          style={{ accentColor: "#ee5d50" }}
                           checked={visibleKeys.includes(key)}
                           onChange={() => toggleColumn(key)}
                         />
@@ -566,15 +672,17 @@ const ManageCategory = () => {
             )}
           </div>
 
-          <PermissionGuard capability="category.create"><button
-            className={commonStyles.secondaryBtn}
-            onClick={() => {
-              setSelectedCategory(null);
-              setIsModalOpen(true);
-            }}
-          >
-            <Plus size={16} /> Add Category
-          </button></PermissionGuard>
+          <PermissionGuard capability="category.create">
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => {
+                setSelectedCategory(null);
+                setIsModalOpen(true);
+              }}
+            >
+              <Plus size={16} /> Add Category
+            </button>
+          </PermissionGuard>
         </div>
       </div>
 
@@ -594,39 +702,54 @@ const ManageCategory = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {error && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {error && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
-          <Table columns={[selection.column, ...dynamicColumns]} loading={isLoading} data={categories} />
+          <Table
+            columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading}
+            data={categories}
+          />
         </div>
 
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            totalItems={pagination.total}
-            onPageChange={setPage}
-            itemName="categories"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={pagination.total}
+              onPageChange={setPage}
+              itemName="categories"
+            />
+          </div>
         )}
       </div>
 
-      <PermissionGuard capability="category.create"><Modal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedCategory(null);
-        }}
-        title="Add New Category"
-        compact
-      >
-        <CategoryForm
+      <PermissionGuard capability="category.create">
+        <Modal
+          isOpen={isModalOpen}
           onClose={() => {
             setIsModalOpen(false);
             setSelectedCategory(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["categories"] })}
-        />
-      </Modal></PermissionGuard>
+          title="Add New Category"
+          compact
+        >
+          <CategoryForm
+            onClose={() => {
+              setIsModalOpen(false);
+              setSelectedCategory(null);
+            }}
+            onSuccess={() => queryClient.invalidateQueries({ queryKey: ["categories"] })}
+          />
+        </Modal>
+      </PermissionGuard>
 
       {/* Diagnosis Modal */}
       {diagnosisModalOpen && categoryToDeactivate && (
@@ -637,8 +760,28 @@ const ManageCategory = () => {
             title="Deactivation Impact Analysis"
           >
             <div style={{ padding: "16px 24px", maxWidth: "650px", width: "100%" }}>
-              <div style={{ display: "flex", gap: "16px", marginBottom: "20px", alignItems: "flex-start", background: "#fef2f2", padding: "16px", borderRadius: "12px", border: "1px solid #fee2e2" }}>
-                <div style={{ background: "#fee2e2", padding: "10px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "16px",
+                  marginBottom: "20px",
+                  alignItems: "flex-start",
+                  background: "#fef2f2",
+                  padding: "16px",
+                  borderRadius: "12px",
+                  border: "1px solid #fee2e2",
+                }}
+              >
+                <div
+                  style={{
+                    background: "#fee2e2",
+                    padding: "10px",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
                   <AlertTriangle size={24} color="#ef4444" />
                 </div>
                 <div>
@@ -646,28 +789,59 @@ const ManageCategory = () => {
                     Warning: Action Required
                   </h3>
                   <p style={{ color: "#991b1b", fontSize: "14px", margin: "4px 0 0 0" }}>
-                    Deactivating this category will affect other dependent records. Please review the impact below.
+                    Deactivating this category will affect other dependent records. Please review
+                    the impact below.
                   </p>
                 </div>
               </div>
 
-              <div style={{ background: "#f8fafc", padding: "20px", borderRadius: "12px", marginBottom: "24px", border: "1px solid #e2e8f0", maxHeight: "400px", overflowY: "auto" }}>
-                <h4 style={{ fontSize: "15px", fontWeight: 600, color: "#334155", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid #e2e8f0" }}>
+              <div
+                style={{
+                  background: "#f8fafc",
+                  padding: "20px",
+                  borderRadius: "12px",
+                  marginBottom: "24px",
+                  border: "1px solid #e2e8f0",
+                  maxHeight: "400px",
+                  overflowY: "auto",
+                }}
+              >
+                <h4
+                  style={{
+                    fontSize: "15px",
+                    fontWeight: 600,
+                    color: "#334155",
+                    marginBottom: "16px",
+                    paddingBottom: "10px",
+                    borderBottom: "1px solid #e2e8f0",
+                  }}
+                >
                   Dependency Impact Analysis
                 </h4>
 
                 {diagnosisData ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                     {Object.entries(diagnosisData)
-                      .filter(([k]) => k !== 'success' && k !== 'message' && k !== 'status')
+                      .filter(([k]) => k !== "success" && k !== "message" && k !== "status")
                       .map(([key, val]) => {
                         const lowerKey = key.toLowerCase();
                         if (lowerKey.includes("count")) return null;
 
                         const renderItem = (item) => {
-                          if (typeof item === 'string' || typeof item === 'number') return item;
-                          if (typeof item === 'object' && item !== null) {
-                            return item.name || item.title || item.firstName || item.serviceName || item.packageName || item.tierName || item.city || item.location || item._id || JSON.stringify(item);
+                          if (typeof item === "string" || typeof item === "number") return item;
+                          if (typeof item === "object" && item !== null) {
+                            return (
+                              item.name ||
+                              item.title ||
+                              item.firstName ||
+                              item.serviceName ||
+                              item.packageName ||
+                              item.tierName ||
+                              item.city ||
+                              item.location ||
+                              item._id ||
+                              JSON.stringify(item)
+                            );
                           }
                           return String(item);
                         };
@@ -675,8 +849,10 @@ const ManageCategory = () => {
                         let hasContent = false;
                         if (Array.isArray(val)) {
                           hasContent = val.length > 0;
-                        } else if (typeof val === 'object' && val !== null) {
-                          const objEntries = Object.entries(val).filter(([subKey]) => !subKey.toLowerCase().includes("count"));
+                        } else if (typeof val === "object" && val !== null) {
+                          const objEntries = Object.entries(val).filter(
+                            ([subKey]) => !subKey.toLowerCase().includes("count"),
+                          );
                           hasContent = objEntries.some(([, subVal]) => {
                             if (Array.isArray(subVal)) return subVal.length > 0;
                             return !!subVal;
@@ -685,25 +861,70 @@ const ManageCategory = () => {
                         if (!hasContent) return null;
 
                         return (
-                          <div key={key} style={{ background: "#fff", padding: "12px 16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
-                            <div style={{ fontWeight: 600, color: "#475569", textTransform: "capitalize", marginBottom: Array.isArray(val) || typeof val === 'object' ? "8px" : "0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <span>{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                              {!Array.isArray(val) && typeof val !== 'object' && (
-                                <span style={{ color: "#ef4444", fontWeight: 700, background: "#fef2f2", padding: "2px 8px", borderRadius: "12px", fontSize: "13px" }}>{String(val)}</span>
+                          <div
+                            key={key}
+                            style={{
+                              background: "#fff",
+                              padding: "12px 16px",
+                              borderRadius: "8px",
+                              border: "1px solid #cbd5e1",
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                color: "#475569",
+                                textTransform: "capitalize",
+                                marginBottom:
+                                  Array.isArray(val) || typeof val === "object" ? "8px" : "0",
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                              }}
+                            >
+                              <span>{key.replace(/([A-Z])/g, " $1").trim()}</span>
+                              {!Array.isArray(val) && typeof val !== "object" && (
+                                <span
+                                  style={{
+                                    color: "#ef4444",
+                                    fontWeight: 700,
+                                    background: "#fef2f2",
+                                    padding: "2px 8px",
+                                    borderRadius: "12px",
+                                    fontSize: "13px",
+                                  }}
+                                >
+                                  {String(val)}
+                                </span>
                               )}
                             </div>
 
-                            {(Array.isArray(val) || typeof val === 'object') && val !== null && (
-                              <div style={{ padding: "10px", background: "#f1f5f9", borderRadius: "6px", fontSize: "13px", color: "#334155" }}>
+                            {(Array.isArray(val) || typeof val === "object") && val !== null && (
+                              <div
+                                style={{
+                                  padding: "10px",
+                                  background: "#f1f5f9",
+                                  borderRadius: "6px",
+                                  fontSize: "13px",
+                                  color: "#334155",
+                                }}
+                              >
                                 {Array.isArray(val) ? (
                                   val.length > 0 ? (
                                     <ul style={{ margin: 0, paddingLeft: "16px" }}>
                                       {val.map((item, i) => (
-                                        <li key={i} style={{ marginBottom: "4px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                        <li
+                                          key={i}
+                                          style={{ marginBottom: "4px", wordBreak: "break-word" }}
+                                        >
+                                          {renderItem(item)}
+                                        </li>
                                       ))}
                                     </ul>
                                   ) : (
-                                    <span style={{ color: "#94a3b8", fontStyle: "italic" }}>None</span>
+                                    <span style={{ color: "#94a3b8", fontStyle: "italic" }}>
+                                      None
+                                    </span>
                                   )
                                 ) : (
                                   <ul style={{ margin: 0, paddingLeft: "16px" }}>
@@ -715,18 +936,46 @@ const ManageCategory = () => {
                                         if (subVal.length === 0) return null;
                                         return (
                                           <li key={subKey} style={{ marginBottom: "8px" }}>
-                                            <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong>
-                                            <ul style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}>
+                                            <strong
+                                              style={{
+                                                textTransform: "capitalize",
+                                                color: "#475569",
+                                              }}
+                                            >
+                                              {subKey.replace(/([A-Z])/g, " $1").trim()}:
+                                            </strong>
+                                            <ul
+                                              style={{ margin: "4px 0 0 0", paddingLeft: "16px" }}
+                                            >
                                               {subVal.map((item, i) => (
-                                                <li key={i} style={{ marginBottom: "2px", wordBreak: "break-word" }}>{renderItem(item)}</li>
+                                                <li
+                                                  key={i}
+                                                  style={{
+                                                    marginBottom: "2px",
+                                                    wordBreak: "break-word",
+                                                  }}
+                                                >
+                                                  {renderItem(item)}
+                                                </li>
                                               ))}
                                             </ul>
                                           </li>
                                         );
                                       }
                                       return (
-                                        <li key={subKey} style={{ marginBottom: "4px", wordBreak: "break-word" }}>
-                                          <strong style={{ textTransform: "capitalize", color: "#475569" }}>{subKey.replace(/([A-Z])/g, ' $1').trim()}:</strong> {renderItem(subVal)}
+                                        <li
+                                          key={subKey}
+                                          style={{ marginBottom: "4px", wordBreak: "break-word" }}
+                                        >
+                                          <strong
+                                            style={{
+                                              textTransform: "capitalize",
+                                              color: "#475569",
+                                            }}
+                                          >
+                                            {subKey.replace(/([A-Z])/g, " $1").trim()}:
+                                          </strong>{" "}
+                                          {renderItem(subVal)}
                                         </li>
                                       );
                                     })}
@@ -745,7 +994,15 @@ const ManageCategory = () => {
                 )}
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", borderTop: "1px solid #e2e8f0", paddingTop: "16px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: "12px",
+                  borderTop: "1px solid #e2e8f0",
+                  paddingTop: "16px",
+                }}
+              >
                 <button
                   style={{
                     padding: "8px 16px",
@@ -754,7 +1011,7 @@ const ManageCategory = () => {
                     background: "#fff",
                     color: "#475569",
                     fontWeight: 600,
-                    cursor: "pointer"
+                    cursor: "pointer",
                   }}
                   onClick={() => setDiagnosisModalOpen(false)}
                 >
@@ -765,18 +1022,22 @@ const ManageCategory = () => {
                     padding: "8px 16px",
                     borderRadius: "8px",
                     border: "none",
-                    background: (!diagnosisData) ? "#fca5a5" : "#ef4444",
+                    background: !diagnosisData ? "#fca5a5" : "#ef4444",
                     color: "#fff",
                     fontWeight: 600,
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
-                    gap: "8px"
+                    gap: "8px",
                   }}
                   disabled={!diagnosisData || isCheckingDiagnosis}
                   onClick={async () => {
                     try {
-                      await updateCategoryStatusAPI(categoryToDeactivate._id, { isActive: false, confirmed: true }, false);
+                      await updateCategoryStatusAPI(
+                        categoryToDeactivate._id,
+                        { isActive: false, confirmed: true },
+                        false,
+                      );
                       queryClient.invalidateQueries({ queryKey: ["categories"] });
                       setDiagnosisModalOpen(false);
                     } catch (err) {
@@ -784,11 +1045,16 @@ const ManageCategory = () => {
                     }
                   }}
                 >
-                  {isCheckingDiagnosis ? <Loader2 size={18} className={usersStyles.spin} /> : "Proceed with Deactivation"}
+                  {isCheckingDiagnosis ? (
+                    <Loader2 size={18} className={usersStyles.spin} />
+                  ) : (
+                    "Proceed with Deactivation"
+                  )}
                 </button>
               </div>
             </div>
-          </Modal></PermissionGuard>
+          </Modal>
+        </PermissionGuard>
       )}
     </div>
   );

@@ -2,15 +2,7 @@ import useListingSelection from "../../../components/UI/Table/useListingSelectio
 import listing from "../../../styles/listing.module.css";
 import React, { useState, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  RefreshCw,
-  Eye,
-  Download,
-  Settings2,
-  X,
-  Pencil,
-  Power,
-} from "lucide-react";
+import { RefreshCw, Eye, Download, Settings2, X, Pencil, Power } from "lucide-react";
 import { fetchAdminUsers } from "../../../services/userServices";
 import { fetchAllRoles } from "../../../services/rbacServices";
 import PermissionGuard from "../../../components/RBAC/PermissionGuard";
@@ -77,7 +69,7 @@ const getEntityId = (entity) => {
     return entity;
   }
 
-  return (entity._id?.$oid || entity._id || entity.$oid || entity.id || "");
+  return entity._id?.$oid || entity._id || entity.$oid || entity.id || "";
 };
 
 const getTokenUserId = (token) => {
@@ -140,9 +132,7 @@ const DetailField = ({ label, children }) => (
       fontSize: "13px",
     }}
   >
-    <span style={{ color: "#64748b" }}>
-      {label}
-    </span>
+    <span style={{ color: "#64748b" }}>{label}</span>
 
     <span
       style={{
@@ -158,31 +148,18 @@ const DetailField = ({ label, children }) => (
 );
 
 const ManageAdminUsers = () => {
-  const {
-    canAccess,
-    isSuperAdmin,
-  } = usePermission();
+  const { canAccess, isSuperAdmin } = usePermission();
 
-  const canReadAdmins =
-    canAccess("admin.read");
+  const canReadAdmins = canAccess("admin.read");
 
-  const canExportAdmins =
-    canReadAdmins &&
-    canAccess("admin.export");
+  const canExportAdmins = canReadAdmins && canAccess("admin.export");
 
-  const canReadRoles =
-    canAccess("rbac.read");
+  const canReadRoles = canAccess("rbac.read");
 
-  const canManageAccess =
-    isSuperAdmin &&
-    canAccess("rbac.manage");
-  const canUpdateAdmins =
-    canReadAdmins &&
-    canAccess("admin.update");
+  const canManageAccess = isSuperAdmin && canAccess("rbac.manage");
+  const canUpdateAdmins = canReadAdmins && canAccess("admin.update");
 
-  const canChangeAdminStatus =
-    canReadAdmins &&
-    canAccess("admin.status");
+  const canChangeAdminStatus = canReadAdmins && canAccess("admin.status");
   const [status, setStatus] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const { search, debouncedSearch, setSearch, submitSearch } = useDebouncedSearch({
@@ -193,7 +170,14 @@ const ManageAdminUsers = () => {
   });
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [showColManager, setShowColManager] = useState(false);
-  const [visibleKeys, setVisibleKeys] = useState(["fullName", "email", "phoneNumber", "rbacRoles", "isActive", "createdAt"]);
+  const [visibleKeys, setVisibleKeys] = useState([
+    "fullName",
+    "email",
+    "phoneNumber",
+    "rbacRoles",
+    "isActive",
+    "createdAt",
+  ]);
   const [sortConfig, setSortConfig] = useState({ key: "fullName", direction: "asc" });
   const { token } = useContext(AuthContext);
   const actorId = getTokenUserId(token);
@@ -221,12 +205,7 @@ const ManageAdminUsers = () => {
       const params = {
         limit: PAGE_LIMIT,
         search: debouncedSearch || undefined,
-        isActive:
-          status === "ACTIVE"
-            ? true
-            : status === "INACTIVE"
-              ? false
-              : undefined,
+        isActive: status === "ACTIVE" ? true : status === "INACTIVE" ? false : undefined,
         sortBy: sortConfig.key,
         sortOrder: sortConfig.direction,
       };
@@ -236,10 +215,7 @@ const ManageAdminUsers = () => {
         page: currentPage,
       });
 
-      const resultTotalPages = Math.max(
-        result?.pagination?.pages || 1,
-        1
-      );
+      const resultTotalPages = Math.max(result?.pagination?.pages || 1, 1);
 
       if (currentPage > resultTotalPages) {
         return fetchAdminUsers({
@@ -256,10 +232,7 @@ const ManageAdminUsers = () => {
   });
 
   // Fetch role definitions for display.
-  const {
-    data: roles,
-    isError: rolesError,
-  } = useQuery({
+  const { data: roles, isError: rolesError } = useQuery({
     queryKey: ["admin_role_directory"],
 
     queryFn: async () => {
@@ -273,16 +246,9 @@ const ManageAdminUsers = () => {
           limit: 100,
         });
 
-        result.push(
-          ...(Array.isArray(response?.data)
-            ? response.data
-            : [])
-        );
+        result.push(...(Array.isArray(response?.data) ? response.data : []));
 
-        totalPages =
-          response?.pagination?.totalPages ??
-          response?.pagination?.pages ??
-          1;
+        totalPages = response?.pagination?.totalPages ?? response?.pagination?.pages ?? 1;
 
         page += 1;
       } while (page <= totalPages);
@@ -392,36 +358,19 @@ const ManageAdminUsers = () => {
   const selection = useListingSelection(
     admins,
 
-    JSON.stringify([
-      pageToFetch,
-      debouncedSearch,
-      sortConfig,
-      status,
-    ]),
+    JSON.stringify([pageToFetch, debouncedSearch, sortConfig, status]),
 
-    isLoading ||
-    isFetching ||
-    isError ||
-    !canExportAdmins
+    isLoading || isFetching || isError || !canExportAdmins,
   );
 
   const handleExport = async () => {
-    if (
-      !canExportAdmins ||
-      selection.disabled ||
-      !visibleKeys.length
-    ) {
+    if (!canExportAdmins || selection.disabled || !visibleKeys.length) {
       return;
     }
 
-    await selection.runExport(
-      "/auth/export-admin-users",
-      "userIds",
-      "Admin_Users",
-      {
-        columns: visibleKeys,
-      }
-    );
+    await selection.runExport("/auth/export-admin-users", "userIds", "Admin_Users", {
+      columns: visibleKeys,
+    });
   };
 
   const columns = visibleKeys.map((key) => {
@@ -454,21 +403,15 @@ const ManageAdminUsers = () => {
         break;
 
       case "isActive":
-        config.render = (row) => (
-          <AccountStatus
-            isActive={row.isActive}
-          />
-        );
+        config.render = (row) => <AccountStatus isActive={row.isActive} />;
         break;
 
       case "createdAt":
-        config.render = (row) =>
-          formatDate(row.createdAt);
+        config.render = (row) => formatDate(row.createdAt);
         break;
 
       default:
-        config.render = (row) =>
-          row[key] || "—";
+        config.render = (row) => row[key] || "—";
     }
 
     return config;
@@ -479,25 +422,16 @@ const ManageAdminUsers = () => {
     key: "actions",
 
     render: (row) => {
-      const adminId = String(
-        getEntityId(row)
-      );
+      const adminId = String(getEntityId(row));
 
-      const isProtected =
-        row.isProtectedAdmin !== false;
+      const isProtected = row.isProtectedAdmin !== false;
 
-      const isSelf =
-        String(actorId || "") === adminId;
+      const isSelf = String(actorId || "") === adminId;
 
-      const canEdit =
-        canUpdateAdmins &&
-        !isProtected;
+      const canEdit = canUpdateAdmins && !isProtected;
 
       const canToggleStatus =
-        canChangeAdminStatus &&
-        !isProtected &&
-        !isSelf &&
-        typeof row.isActive === "boolean";
+        canChangeAdminStatus && !isProtected && !isSelf && typeof row.isActive === "boolean";
 
       return (
         <div className={commonStyles.actionBtns}>
@@ -532,20 +466,10 @@ const ManageAdminUsers = () => {
             <button
               type="button"
               className={commonStyles.viewBtn}
-              title={
-                row.isActive
-                  ? "Deactivate Administrator"
-                  : "Activate Administrator"
-              }
-              aria-label={
-                row.isActive
-                  ? "Deactivate Administrator"
-                  : "Activate Administrator"
-              }
+              title={row.isActive ? "Deactivate Administrator" : "Activate Administrator"}
+              aria-label={row.isActive ? "Deactivate Administrator" : "Activate Administrator"}
               style={{
-                color: row.isActive
-                  ? "#dc2626"
-                  : "#16a34a",
+                color: row.isActive ? "#dc2626" : "#16a34a",
               }}
               onClick={() =>
                 setAccountModal({
@@ -574,13 +498,10 @@ const ManageAdminUsers = () => {
     },
   });
 
-
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>
-        <h1 className={commonStyles.title}>
-          Admin Users
-        </h1>
+        <h1 className={commonStyles.title}>Admin Users</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           <SearchInput
@@ -605,20 +526,11 @@ const ManageAdminUsers = () => {
             Refresh
           </button>
 
-          <PermissionGuard
-            capabilities={[
-              "admin.read",
-              "admin.export",
-            ]}
-            match="ALL"
-          >
+          <PermissionGuard capabilities={["admin.read", "admin.export"]} match="ALL">
             <button
               type="button"
               className={commonStyles.secondaryBtn}
-              disabled={
-                selection.disabled ||
-                !visibleKeys.length
-              }
+              disabled={selection.disabled || !visibleKeys.length}
               title={selection.title}
               onClick={handleExport}
             >
@@ -658,10 +570,7 @@ const ManageAdminUsers = () => {
 
                   <div className={commonStyles.optionsList}>
                     {Object.entries(COLUMN_CONFIG).map(([key, config]) => (
-                      <label
-                        key={key}
-                        className={commonStyles.colOption}
-                      >
+                      <label key={key} className={commonStyles.colOption}>
                         <input
                           type="checkbox"
                           checked={visibleKeys.includes(key)}
@@ -709,12 +618,11 @@ const ManageAdminUsers = () => {
           {isLoading ? (
             <Loader text="Loading Administrators..." />
           ) : isError ? (
-            <div
-              className={commonStyles.errorState}
-              role="alert"
-            >
+            <div className={commonStyles.errorState} role="alert">
               <p>
-                {error?.response?.data?.message || error?.message || "Failed to load administrators."}
+                {error?.response?.data?.message ||
+                  error?.message ||
+                  "Failed to load administrators."}
               </p>
 
               <button
@@ -742,13 +650,15 @@ const ManageAdminUsers = () => {
         </div>
 
         {!isLoading && !isError && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToFetch}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            onPageChange={setCurrentPage}
-            itemName="administrators"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToFetch}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              onPageChange={setCurrentPage}
+              itemName="administrators"
+            />
+          </div>
         )}
       </div>
 
@@ -774,56 +684,33 @@ const ManageAdminUsers = () => {
                   color: "#1b2559",
                 }}
               >
-                {selectedAdmin.fullName ||
-                  "Administrator"}
+                {selectedAdmin.fullName || "Administrator"}
               </h3>
 
-              <AccountStatus
-                isActive={selectedAdmin.isActive}
-              />
+              <AccountStatus isActive={selectedAdmin.isActive} />
             </div>
 
-            <DetailField label="Administrator ID">
-              {getEntityId(selectedAdmin)}
-            </DetailField>
+            <DetailField label="Administrator ID">{getEntityId(selectedAdmin)}</DetailField>
 
-            <DetailField label="Full Name">
-              {selectedAdmin.fullName || "—"}
-            </DetailField>
+            <DetailField label="Full Name">{selectedAdmin.fullName || "—"}</DetailField>
 
-            <DetailField label="Email Address">
-              {selectedAdmin.email || "—"}
-            </DetailField>
+            <DetailField label="Email Address">{selectedAdmin.email || "—"}</DetailField>
 
-            <DetailField label="Phone Number">
-              {selectedAdmin.phoneNumber || "—"}
-            </DetailField>
+            <DetailField label="Phone Number">{selectedAdmin.phoneNumber || "—"}</DetailField>
 
-            <DetailField label="User Reference">
-              {selectedAdmin.userReference || "—"}
-            </DetailField>
+            <DetailField label="User Reference">{selectedAdmin.userReference || "—"}</DetailField>
 
-            <DetailField label="Account Type">
-              {selectedAdmin.role || "—"}
-            </DetailField>
+            <DetailField label="Account Type">{selectedAdmin.role || "—"}</DetailField>
 
             <DetailField label="Account Status">
-              <AccountStatus
-                isActive={selectedAdmin.isActive}
-              />
+              <AccountStatus isActive={selectedAdmin.isActive} />
             </DetailField>
 
-            <DetailField label="Assigned RBAC Roles">
-              {renderRoles(selectedAdmin)}
-            </DetailField>
+            <DetailField label="Assigned RBAC Roles">{renderRoles(selectedAdmin)}</DetailField>
 
-            <DetailField label="Created On">
-              {formatDate(selectedAdmin.createdAt)}
-            </DetailField>
+            <DetailField label="Created On">{formatDate(selectedAdmin.createdAt)}</DetailField>
 
-            <DetailField label="Last Updated">
-              {formatDate(selectedAdmin.updatedAt)}
-            </DetailField>
+            <DetailField label="Last Updated">{formatDate(selectedAdmin.updatedAt)}</DetailField>
 
             <div
               style={{
@@ -855,9 +742,7 @@ const ManageAdminUsers = () => {
 
       {accountModal && (
         <AdminAccountModal
-          key={
-            `${getEntityId(accountModal.admin)}-${accountModal.mode}`
-          }
+          key={`${getEntityId(accountModal.admin)}-${accountModal.mode}`}
           admin={accountModal.admin}
           mode={accountModal.mode}
           actorId={actorId}

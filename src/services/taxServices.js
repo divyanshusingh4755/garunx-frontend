@@ -21,15 +21,11 @@ export const fetchAllTaxes = async (params = {}) => {
 export const createTax = async (taxData) => {
   const tid = toast.loading("Creating tax profile...");
   try {
-    const response = await axiosInstance.post(
-      TAX_ENDPOINTS.CREATE_TAX,
-      taxData
-    );
+    const response = await axiosInstance.post(TAX_ENDPOINTS.CREATE_TAX, taxData);
     toast.success("Tax profile created successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    const errorMsg =
-      error.response?.data?.message || "Failed to create tax profile";
+    const errorMsg = error.response?.data?.message || "Failed to create tax profile";
     toast.error(errorMsg, { id: tid });
     throw error;
   }
@@ -40,15 +36,11 @@ export const updateTax = async (id, data) => {
   const tid = toast.loading("Updating tax profile...");
   try {
     const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = data;
-    const response = await axiosInstance.patch(
-      TAX_ENDPOINTS.UPDATE_TAX(id),
-      rest
-    );
+    const response = await axiosInstance.patch(TAX_ENDPOINTS.UPDATE_TAX(id), rest);
     toast.success("Tax profile updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    const errorMsg =
-      error.response?.data?.message || "Failed to update tax profile";
+    const errorMsg = error.response?.data?.message || "Failed to update tax profile";
     toast.error(errorMsg, { id: tid });
     throw error;
   }
@@ -58,19 +50,16 @@ export const updateTax = async (id, data) => {
 export const toggleTaxStatus = async ({ id, isActive }) => {
   const tid = toast.loading("Updating status...");
   try {
-    const response = await axiosInstance.patch(
-      TAX_ENDPOINTS.TOGGLE_STATUS(id),
-      { isActive }
-    );
+    const response = await axiosInstance.patch(TAX_ENDPOINTS.TOGGLE_STATUS(id), { isActive });
     toast.success("Status updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
-    const errorMsg =
-      error.response?.data?.message || "Failed to update status";
+    const errorMsg = error.response?.data?.message || "Failed to update status";
     toast.error(errorMsg, { id: tid });
     throw error;
   }
 };
 
 // Listing-only API preserving pagination metadata.
-export const fetchTaxPage = async (params = {}) => (await axiosInstance.get(TAX_ENDPOINTS.GET_ALL_TAXES, { params })).data;
+export const fetchTaxPage = async (params = {}) =>
+  (await axiosInstance.get(TAX_ENDPOINTS.GET_ALL_TAXES, { params })).data;

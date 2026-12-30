@@ -38,11 +38,33 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
   const [openDropdown, setOpenDropdown] = useState(null);
 
   const menus = useMenus(access);
-  const iconMap = { Bell: <Bell size={20} />, BookOpen: <BookOpen size={20} />, CreditCard: <CreditCard size={20} />, HelpCircle: <HelpCircle size={20} />, Image: <Image size={20} />, Layers: <Layers size={20} />, LayoutDashboard: <LayoutDashboard size={20} />, MapPin: <MapPin size={20} />, Package: <Package size={20} />, Settings: <Settings size={20} />, Shield: <Shield size={20} />, ShieldCheck: <ShieldCheck size={20} />, Star: <Star size={20} />, Tag: <Tag size={20} />, TreeDeciduous: <TreeDeciduous size={20} />, UserCheck: <UserCheck size={20} />, UsersIcon: <UsersIcon size={20} /> };
+  const iconMap = {
+    Bell: <Bell size={20} />,
+    BookOpen: <BookOpen size={20} />,
+    CreditCard: <CreditCard size={20} />,
+    HelpCircle: <HelpCircle size={20} />,
+    Image: <Image size={20} />,
+    Layers: <Layers size={20} />,
+    LayoutDashboard: <LayoutDashboard size={20} />,
+    MapPin: <MapPin size={20} />,
+    Package: <Package size={20} />,
+    Settings: <Settings size={20} />,
+    Shield: <Shield size={20} />,
+    ShieldCheck: <ShieldCheck size={20} />,
+    Star: <Star size={20} />,
+    Tag: <Tag size={20} />,
+    TreeDeciduous: <TreeDeciduous size={20} />,
+    UserCheck: <UserCheck size={20} />,
+    UsersIcon: <UsersIcon size={20} />,
+  };
   const menuItems = buildMenus(menus.isSuccess ? menus.data : defaults, access, iconMap);
   const visibleItems = filterNavigation(menuItems, access);
-  const matchesPath = path => location.pathname === path || location.pathname.startsWith(`${path}/`);
-  const routeGroup = visibleItems.find(item => item.hasDropdown && item.subItems.some(sub => matchesPath(sub.path)))?.id || "";
+  const matchesPath = (path) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`);
+  const routeGroup =
+    visibleItems.find(
+      (item) => item.hasDropdown && item.subItems.some((sub) => matchesPath(sub.path)),
+    )?.id || "";
   const activeDropdown = openDropdown === null ? routeGroup : openDropdown;
 
   return (
@@ -56,25 +78,35 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
         className={`${styles.sidebar} ${isOpen ? styles.sidebarOpen : ""} ${isCollapsed ? styles.collapsed : ""}`}
       >
         <div className={styles.logoBox}>
-          {!isCollapsed && (
-            <img src={logo} alt="GarunX" className={styles.logo} />
-          )}
+          {!isCollapsed && <img src={logo} alt="GarunX" className={styles.logo} />}
           <button className={styles.toggleBtn} onClick={toggleSidebar}>
             {isOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
         <nav className={styles.nav}>
-          {!access.isReady && <div className={styles.accessStatus} role="status">
-            {access.error ? <>Unable to load access. <button type="button" onClick={() => access.refreshAccess()}>Retry</button></> : "Loading access…"}
-          </div>}
+          {!access.isReady && (
+            <div className={styles.accessStatus} role="status">
+              {access.error ? (
+                <>
+                  Unable to load access.{" "}
+                  <button type="button" onClick={() => access.refreshAccess()}>
+                    Retry
+                  </button>
+                </>
+              ) : (
+                "Loading access…"
+              )}
+            </div>
+          )}
           {visibleItems.map((item) => (
             <div key={item.id} className={styles.menuGroup}>
               <div className={styles.navItemContainer}>
                 <NavLink
                   to={item.path}
                   className={({ isActive }) => {
-                    const isDropdownActive = item.hasDropdown && item.subItems.some(sub => matchesPath(sub.path));
+                    const isDropdownActive =
+                      item.hasDropdown && item.subItems.some((sub) => matchesPath(sub.path));
                     return `${styles.navItem} ${(isActive && !item.hasDropdown) || isDropdownActive ? styles.active : ""}`;
                   }}
                   onClick={(e) => {
@@ -85,9 +117,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
                   }}
                 >
                   <span className={styles.icon}>{item.icon}</span>
-                  {!isCollapsed && (
-                    <span className={styles.name}>{item.name}</span>
-                  )}
+                  {!isCollapsed && <span className={styles.name}>{item.name}</span>}
                 </NavLink>
 
                 {item.hasDropdown && !isCollapsed && (
@@ -124,9 +154,7 @@ const Sidebar = ({ isOpen, isCollapsed, toggleSidebar }) => {
         </nav>
 
         <div className={styles.userProfile} onClick={logout}>
-          <div className={styles.avatar}>
-            {isCollapsed ? <LogOut size={18} /> : "G"}
-          </div>
+          <div className={styles.avatar}>{isCollapsed ? <LogOut size={18} /> : "G"}</div>
           {!isCollapsed && (
             <div className={styles.userInfo}>
               <p className={styles.userRole}>GarunX Admin</p>

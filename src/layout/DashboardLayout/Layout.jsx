@@ -18,15 +18,9 @@ const Layout = () => {
 
   return (
     <div className={styles.container}>
-      <Sidebar
-        isCollapsed={isCollapsed}
-        isOpen={isOpen}
-        toggleSidebar={toggleSidebar}
-      />
+      <Sidebar isCollapsed={isCollapsed} isOpen={isOpen} toggleSidebar={toggleSidebar} />
 
-      <div
-        className={`${styles.mainWrapper} ${isCollapsed ? styles.expanded : ""}`}
-      >
+      <div className={`${styles.mainWrapper} ${isCollapsed ? styles.expanded : ""}`}>
         <Header toggleSidebar={toggleSidebar} isCollapsed={isCollapsed} />
         <main className={styles.content}>
           <Outlet />

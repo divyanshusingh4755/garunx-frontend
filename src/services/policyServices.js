@@ -4,7 +4,7 @@ import { toast } from "react-hot-toast";
 
 const handleError = (error, defaultMsg) => {
   const msg = error.response?.data?.message || error.message || defaultMsg;
-  if (typeof msg === 'string' && msg.includes('E11000 duplicate key error')) {
+  if (typeof msg === "string" && msg.includes("E11000 duplicate key error")) {
     return "An active policy of this type already exists for this user type.";
   }
   return msg;
@@ -14,10 +14,12 @@ export const createPolicy = async (policyData) => {
   const tid = toast.loading("Creating new policy...");
   try {
     const { type, userType, title, content } = policyData;
-    const response = await axiosInstance.post(
-      POLICY_ENDPOINTS.CREATE_POLICY,
-      { type, userType, title, content }
-    );
+    const response = await axiosInstance.post(POLICY_ENDPOINTS.CREATE_POLICY, {
+      type,
+      userType,
+      title,
+      content,
+    });
     toast.success("Policy created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -48,10 +50,7 @@ export const updatePolicy = async (id, data) => {
     if (Object.keys(payload).length === 0) {
       throw new Error("Only policy title and content can be updated.");
     }
-    const response = await axiosInstance.put(
-      POLICY_ENDPOINTS.UPDATE_POLICY(id),
-      payload
-    );
+    const response = await axiosInstance.put(POLICY_ENDPOINTS.UPDATE_POLICY(id), payload);
     toast.success("Policy updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -62,20 +61,14 @@ export const updatePolicy = async (id, data) => {
 
 export const togglePolicyStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating policy..." : "Deactivating policy..."
-  );
+  const tid = toast.loading(newStatus ? "Activating policy..." : "Deactivating policy...");
 
   try {
-    const response = await axiosInstance.patch(
-      POLICY_ENDPOINTS.UPDATE_POLICY_STATUS(id),
-      { isActive: newStatus }
-    );
+    const response = await axiosInstance.patch(POLICY_ENDPOINTS.UPDATE_POLICY_STATUS(id), {
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `Policy ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid }
-    );
+    toast.success(`Policy ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update policy status");

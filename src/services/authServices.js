@@ -52,7 +52,9 @@ export const submitAdminApplication = async (data) => {
     if (!response.data?.success) {
       throw new Error(response.data?.message || "Failed to submit admin application");
     }
-    toast.success("Application submitted successfully. Please wait for admin approval.", { id: tid });
+    toast.success("Application submitted successfully. Please wait for admin approval.", {
+      id: tid,
+    });
     return response.data;
   } catch (error) {
     const message = handleError(error, "Failed to submit admin application");
@@ -61,43 +63,38 @@ export const submitAdminApplication = async (data) => {
   }
 };
 
-export const fetchAdminApplications = async (
-  params = {}
-) => {
+export const fetchAdminApplications = async (params = {}) => {
   try {
-    const requestParams =
-      typeof params === "string"
-        ? { status: params }
-        : params;
+    const requestParams = typeof params === "string" ? { status: params } : params;
 
-    const response = await axiosInstance.get(
-      AUTH_ENDPOINTS.ADMIN_APPLICATIONS,
-      {
-        params: {
-          status: "PENDING",
-          ...requestParams,
-        },
-      }
-    );
+    const response = await axiosInstance.get(AUTH_ENDPOINTS.ADMIN_APPLICATIONS, {
+      params: {
+        status: "PENDING",
+        ...requestParams,
+      },
+    });
 
     return response.data;
-
   } catch (error) {
-    throw error.response?.data || {
-      message: handleError(
-        error,
-        "Failed to fetch admin applications"
-      ),
-    };
+    throw (
+      error.response?.data || {
+        message: handleError(error, "Failed to fetch admin applications"),
+      }
+    );
   }
 };
 
 export const decideAdminApplication = async (applicationId, decision) => {
   try {
-    const response = await axiosInstance.patch(AUTH_ENDPOINTS.ADMIN_APPLICATION_DECISION(applicationId), { decision });
+    const response = await axiosInstance.patch(
+      AUTH_ENDPOINTS.ADMIN_APPLICATION_DECISION(applicationId),
+      { decision },
+    );
     return response.data;
   } catch (error) {
-    throw error.response?.data || { message: handleError(error, "Failed to process admin application") };
+    throw (
+      error.response?.data || { message: handleError(error, "Failed to process admin application") }
+    );
   }
 };
 
@@ -146,8 +143,12 @@ export const verifyOtp = async ({ email, otp }) => {
       throw new Error(result?.message || "Invalid or expired OTP");
     }
     const verified = result.data;
-    if (verified?.role !== "ADMIN" || verified.isResetVerified !== true ||
-      typeof verified.userId !== "string" || !/^[a-f0-9]{24}$/i.test(verified.userId)) {
+    if (
+      verified?.role !== "ADMIN" ||
+      verified.isResetVerified !== true ||
+      typeof verified.userId !== "string" ||
+      !/^[a-f0-9]{24}$/i.test(verified.userId)
+    ) {
       throw new Error("Could not verify an administrator password reset. Please start over.");
     }
     toast.success("OTP verified! You can now reset password.", { id: tid });
@@ -187,13 +188,9 @@ export const uploadMultipleImages = async (files) => {
   });
 
   try {
-    const response = await axiosInstance.post(
-      AUTH_ENDPOINTS.UPLOAD_MULTIPLE,
-      formData,
-      {
-        headers: { "Content-Type": "multipart/form-data" },
-      },
-    );
+    const response = await axiosInstance.post(AUTH_ENDPOINTS.UPLOAD_MULTIPLE, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     toast.success("Images uploaded successfully!", { id: tid });
     return response.data;
   } catch (error) {

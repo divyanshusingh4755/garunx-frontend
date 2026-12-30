@@ -1,13 +1,13 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 @import "./styles/forms.css";
 
 :root {
-  --gx-blue-gradient: linear-gradient(180deg, #1A88E1 0%, #0056D2 100%);
-  --bg-color: #FFFFFF;
-  --text-main: #1B2559;
-  --text-gray: #A3AED0;
-  --border-color: #E2E8F0;
-  --primary-font: 'Inter', sans-serif; /* Variable banaya hai */
+  --gx-blue-gradient: linear-gradient(180deg, #1a88e1 0%, #0056d2 100%);
+  --bg-color: #ffffff;
+  --text-main: #1b2559;
+  --text-gray: #a3aed0;
+  --border-color: #e2e8f0;
+  --primary-font: "Inter", sans-serif; /* Variable banaya hai */
 }
 
 * {
@@ -18,14 +18,17 @@
 
 body {
   font-family: var(--primary-font); /* Yahan se har jagah Inter implement hoga */
-  background-color: #FFFFFF;
+  background-color: #ffffff;
   color: var(--text-main);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /* Form elements ko font inherit karne ke liye force karna padta hai */
-button, input, select, textarea {
+button,
+input,
+select,
+textarea {
   font-family: inherit;
 }
 

@@ -4,7 +4,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Search, Loader2, X, Plus, Pencil, Check, Trash2 } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
-import { fetchPackageFullDetails, bulkSavePackagePricing, fetchResolvedPackagePricing } from "../../../../services/packageServices";
+import {
+  fetchPackageFullDetails,
+  bulkSavePackagePricing,
+  fetchResolvedPackagePricing,
+} from "../../../../services/packageServices";
 import { fetchAllTiersForSelection } from "../../../../services/tierServices";
 import { fetchAllTaxes } from "../../../../services/taxServices";
 import styles from "../../packageDetail.module.css";
@@ -13,13 +17,7 @@ import { toast } from "react-hot-toast";
 const findId = (obj) => {
   if (!obj) return null;
   if (typeof obj === "string") return obj;
-  const val =
-    obj._id ||
-    obj.id ||
-    obj.serviceId ||
-    obj.tierId ||
-    obj.locationId ||
-    obj;
+  const val = obj._id || obj.id || obj.serviceId || obj.tierId || obj.locationId || obj;
 
   if (!val) return null;
   if (typeof val === "string") return val;
@@ -47,8 +45,7 @@ const resolveTierId = (t, allTiersList) => {
       (at.name || "").toLowerCase() === normalizedId ||
       (at.tierName || "").toLowerCase() === normalizedId ||
       (at.tierReference || "").toLowerCase() === normalizedId ||
-      (at.tierReference || "").toLowerCase() ===
-      normalizedId.replace(/\s+/g, "_"),
+      (at.tierReference || "").toLowerCase() === normalizedId.replace(/\s+/g, "_"),
   );
 
   return findId(found) || id;
@@ -116,20 +113,14 @@ const RelatedPackagePricing = ({ pkg }) => {
     queryFn: fetchAllTiersForSelection,
     staleTime: 60 * 1000,
   });
-  const allTiersList = useMemo(
-    () => allTiersRes?.data || allTiersRes || [],
-    [allTiersRes]
-  );
+  const allTiersList = useMemo(() => allTiersRes?.data || allTiersRes || [], [allTiersRes]);
 
   const { data: taxesRes } = useQuery({
     queryKey: ["taxes"],
     queryFn: fetchAllTaxes,
     enabled: true,
   });
-  const taxesList = useMemo(
-    () => taxesRes?.data || taxesRes || [],
-    [taxesRes]
-  );
+  const taxesList = useMemo(() => taxesRes?.data || taxesRes || [], [taxesRes]);
   const defaultTaxProfileId = useMemo(() => {
     return taxesList && taxesList.length > 0 ? findId(taxesList[0]) : "";
   }, [taxesList]);
@@ -147,14 +138,19 @@ const RelatedPackagePricing = ({ pkg }) => {
   }, [packageFullRes]);
 
   // --- 📡 RESOLVE QUERIES: Fetch resolved pricing per tier+location for Tax display ---
-  const locsToResolve = selectedPricingLocIds.length > 0 ? selectedPricingLocIds : (pkg.locations?.map(l => findId(l)) || []);
-  const tiersToResolve = selectedPricingTierId ? [selectedPricingTierId] : (pkg.tiers?.map(t => resolveTierId(t, allTiersList)) || []);
+  const locsToResolve =
+    selectedPricingLocIds.length > 0
+      ? selectedPricingLocIds
+      : pkg.locations?.map((l) => findId(l)) || [];
+  const tiersToResolve = selectedPricingTierId
+    ? [selectedPricingTierId]
+    : pkg.tiers?.map((t) => resolveTierId(t, allTiersList)) || [];
 
   // Build all tier+location combos to resolve
   const resolveKeys = useMemo(() => {
     const combos = [];
-    tiersToResolve.forEach(tId => {
-      locsToResolve.forEach(lId => {
+    tiersToResolve.forEach((tId) => {
+      locsToResolve.forEach((lId) => {
         if (tId && lId) combos.push({ tId, lId });
       });
     });
@@ -169,15 +165,17 @@ const RelatedPackagePricing = ({ pkg }) => {
     if (!pkgId || resolveKeys.length === 0) return;
     const fetchAll = async () => {
       const map = {};
-      await Promise.all(resolveKeys.map(async ({ tId, lId }) => {
-        try {
-          const res = await fetchResolvedPackagePricing(pkgId, tId, lId);
-          const services = res?.services || [];
-          map[`${tId}_${lId}`] = services;
-        } catch {
-          map[`${tId}_${lId}`] = [];
-        }
-      }));
+      await Promise.all(
+        resolveKeys.map(async ({ tId, lId }) => {
+          try {
+            const res = await fetchResolvedPackagePricing(pkgId, tId, lId);
+            const services = res?.services || [];
+            map[`${tId}_${lId}`] = services;
+          } catch {
+            map[`${tId}_${lId}`] = [];
+          }
+        }),
+      );
       setResolvedPricingMap(map);
     };
     fetchAll();
@@ -191,65 +189,79 @@ const RelatedPackagePricing = ({ pkg }) => {
     if (!sourceObj) return [];
 
     return Object.entries(sourceObj).flatMap(([tId, mapObj]) => {
-      const tierObj = pkg.tiers?.find(t => resolveTierId(t, allTiersList) === tId);
+      const tierObj = pkg.tiers?.find((t) => resolveTierId(t, allTiersList) === tId);
       const tierName = tierObj?.name || tierObj?.tierName || "Tier";
 
       const services = Array.isArray(mapObj?.services) ? mapObj.services : [];
-      return services.filter(s => s.isRelated).map(s => ({
-        ...s,
-        tierId: tId,
-        tierName: tierName
-      }));
+      return services
+        .filter((s) => s.isRelated)
+        .map((s) => ({
+          ...s,
+          tierId: tId,
+          tierName: tierName,
+        }));
     });
   }, [fullPackageData, pkg.tiers, allTiersList]);
 
   // Helper: extract existing location price for a service mapping from fullPackageData
-  const getPricingFromDoc = useCallback((serviceId, tierId, locId) => {
-    if (!fullPackageData) return null;
+  const getPricingFromDoc = useCallback(
+    (serviceId, tierId, locId) => {
+      if (!fullPackageData) return null;
 
-    // 1. Check in the new "services" structure
-    if (fullPackageData.services) {
-      const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
-      if (tierObj && Array.isArray(tierObj.services)) {
-        const sObj = tierObj.services.find(s => findId(s.serviceId) === findId(serviceId));
-        if (sObj && Array.isArray(sObj.pricing)) {
-          const lPricing = sObj.pricing.find(p => findId(p.locationId) === findId(locId));
-          if (lPricing) return lPricing;
+      // 1. Check in the new "services" structure
+      if (fullPackageData.services) {
+        const tierObj =
+          fullPackageData.services[findId(tierId)] ||
+          Object.values(fullPackageData.services).find((p) => findId(p.tierId) === findId(tierId));
+        if (tierObj && Array.isArray(tierObj.services)) {
+          const sObj = tierObj.services.find((s) => findId(s.serviceId) === findId(serviceId));
+          if (sObj && Array.isArray(sObj.pricing)) {
+            const lPricing = sObj.pricing.find((p) => findId(p.locationId) === findId(locId));
+            if (lPricing) return lPricing;
+          }
         }
       }
-    }
 
-    // 2. Fallback to older "pricing" structure
-    let tierDoc = null;
-    if (fullPackageData.pricing) {
-      if (Array.isArray(fullPackageData.pricing)) {
-        tierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tierId));
-      } else {
-        tierDoc = fullPackageData.pricing[findId(tierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tierId));
+      // 2. Fallback to older "pricing" structure
+      let tierDoc = null;
+      if (fullPackageData.pricing) {
+        if (Array.isArray(fullPackageData.pricing)) {
+          tierDoc = fullPackageData.pricing.find((p) => findId(p.tierId) === findId(tierId));
+        } else {
+          tierDoc =
+            fullPackageData.pricing[findId(tierId)] ||
+            Object.values(fullPackageData.pricing).find((p) => findId(p.tierId) === findId(tierId));
+        }
       }
-    }
 
-    if (!tierDoc) {
+      if (!tierDoc) {
+        return null;
+      }
+
+      if (tierDoc.pricing && Array.isArray(tierDoc.pricing)) {
+        const locPricing = tierDoc.pricing.find((lp) => findId(lp.locationId) === findId(locId));
+        if (locPricing && locPricing.services && Array.isArray(locPricing.services)) {
+          const sPricing = locPricing.services.find(
+            (s) => findId(s.serviceId) === findId(serviceId),
+          );
+          if (sPricing) return sPricing;
+        }
+      }
+
+      if (
+        findId(tierDoc.locationId) === findId(locId) &&
+        findId(tierDoc.serviceId) === findId(serviceId)
+      ) {
+        return {
+          fixedPrice: tierDoc.fixedPrice,
+          discountPercent: tierDoc.discountPercent,
+        };
+      }
+
       return null;
-    }
-
-    if (tierDoc.pricing && Array.isArray(tierDoc.pricing)) {
-      const locPricing = tierDoc.pricing.find(lp => findId(lp.locationId) === findId(locId));
-      if (locPricing && locPricing.services && Array.isArray(locPricing.services)) {
-        const sPricing = locPricing.services.find(s => findId(s.serviceId) === findId(serviceId));
-        if (sPricing) return sPricing;
-      }
-    }
-
-    if (findId(tierDoc.locationId) === findId(locId) && findId(tierDoc.serviceId) === findId(serviceId)) {
-      return {
-        fixedPrice: tierDoc.fixedPrice,
-        discountPercent: tierDoc.discountPercent
-      };
-    }
-
-    return null;
-  }, [fullPackageData]);
+    },
+    [fullPackageData],
+  );
 
   // Tiers and Locations are no longer auto-selected, leaving them empty means "All"
 
@@ -284,11 +296,21 @@ const RelatedPackagePricing = ({ pkg }) => {
       setPrices(initialPrices);
       setPriceTypes(initialTypes);
     }
-  }, [activeTierId, activeLocIds, allMappedServices, getPricingFromDoc, isPricingModalOpen, fullPackageData]);
+  }, [
+    activeTierId,
+    activeLocIds,
+    allMappedServices,
+    getPricingFromDoc,
+    isPricingModalOpen,
+    fullPackageData,
+  ]);
 
   // --- 🧬 MUTATIONS ---
   const pricingMutation = useMutation({
-    mutationFn: (payload) => { if (!canAccess("package_tier_pricing.update")) throw new Error("Access denied"); return bulkSavePackagePricing(payload); },
+    mutationFn: (payload) => {
+      if (!canAccess("package_tier_pricing.update")) throw new Error("Access denied");
+      return bulkSavePackagePricing(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["packageFullDetails", pkgId] });
       setIsPricingModalOpen(false);
@@ -301,30 +323,37 @@ const RelatedPackagePricing = ({ pkg }) => {
       setSingleServiceId("");
       setSingleLocId("");
       setSinglePrice("");
-    }
+    },
   });
 
   // --- ⚙️ EVENT HANDLERS ---
   const handleOpenModal = () => {
-    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
+    if (!canAccess("package_tier_pricing.update")) {
+      toast.error("Access denied");
+      return;
+    }
     setActiveTierId(selectedPricingTierId || "");
     setActiveLocIds(selectedPricingLocIds.length > 0 ? [...selectedPricingLocIds] : []);
     setIsPricingModalOpen(true);
   };
 
   const buildPayloadForTier = (tId) => {
-    const tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(tId));
+    const tierServices = allMappedServices.filter((s) => findId(s.tierId) === findId(tId));
     let existingTierDoc = null;
 
     // Resolve existing tier pricing doc from fullPackageData pricing structures robustly
     if (fullPackageData) {
       if (Array.isArray(fullPackageData.pricing)) {
-        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tId));
+        existingTierDoc = fullPackageData.pricing.find((p) => findId(p.tierId) === findId(tId));
       } else if (fullPackageData.pricing) {
-        existingTierDoc = fullPackageData.pricing[findId(tId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tId));
+        existingTierDoc =
+          fullPackageData.pricing[findId(tId)] ||
+          Object.values(fullPackageData.pricing).find((p) => findId(p.tierId) === findId(tId));
       }
       if (!existingTierDoc && fullPackageData.services) {
-        const tierObj = fullPackageData.services[findId(tId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tId));
+        const tierObj =
+          fullPackageData.services[findId(tId)] ||
+          Object.values(fullPackageData.services).find((p) => findId(p.tierId) === findId(tId));
         if (tierObj && tierObj._id) {
           existingTierDoc = tierObj;
         }
@@ -335,20 +364,25 @@ const RelatedPackagePricing = ({ pkg }) => {
 
     // 1. Build a locMap of existing prices for this tier
     if (fullPackageData && fullPackageData.services) {
-      const tierObj = fullPackageData.services[findId(tId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tId));
+      const tierObj =
+        fullPackageData.services[findId(tId)] ||
+        Object.values(fullPackageData.services).find((p) => findId(p.tierId) === findId(tId));
       if (tierObj && Array.isArray(tierObj.services)) {
-        tierObj.services.forEach(s => {
+        tierObj.services.forEach((s) => {
           const sId = findId(s.serviceId);
           if (Array.isArray(s.pricing)) {
-            s.pricing.forEach(p => {
+            s.pricing.forEach((p) => {
               const lId = findId(p.locationId);
               if (!locMap[lId]) locMap[lId] = {};
 
               const item = { serviceId: sId };
               if (p._id) item._id = findId(p._id);
-              if (p.fixedPrice !== undefined && p.fixedPrice !== null) item.fixedPrice = p.fixedPrice;
-              if (p.discountPercent !== undefined && p.discountPercent !== null) item.discountPercent = p.discountPercent;
-              item.taxProfileId = findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
+              if (p.fixedPrice !== undefined && p.fixedPrice !== null)
+                item.fixedPrice = p.fixedPrice;
+              if (p.discountPercent !== undefined && p.discountPercent !== null)
+                item.discountPercent = p.discountPercent;
+              item.taxProfileId =
+                findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
               item.taxPriceMode = p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE";
 
               locMap[lId][sId] = item;
@@ -357,17 +391,19 @@ const RelatedPackagePricing = ({ pkg }) => {
         });
       }
     } else if (existingTierDoc && Array.isArray(existingTierDoc.pricing)) {
-      existingTierDoc.pricing.forEach(lp => {
+      existingTierDoc.pricing.forEach((lp) => {
         const lId = findId(lp.locationId);
         if (!locMap[lId]) locMap[lId] = {};
         if (Array.isArray(lp.services)) {
-          lp.services.forEach(s => {
+          lp.services.forEach((s) => {
             const sId = findId(s.serviceId);
             const item = { serviceId: sId };
             if (s._id) item._id = findId(s._id);
             if (s.fixedPrice !== undefined && s.fixedPrice !== null) item.fixedPrice = s.fixedPrice;
-            if (s.discountPercent !== undefined && s.discountPercent !== null) item.discountPercent = s.discountPercent;
-            item.taxProfileId = findId(s.tax?.taxProfileId || s.taxProfileId) || defaultTaxProfileId;
+            if (s.discountPercent !== undefined && s.discountPercent !== null)
+              item.discountPercent = s.discountPercent;
+            item.taxProfileId =
+              findId(s.tax?.taxProfileId || s.taxProfileId) || defaultTaxProfileId;
             item.taxPriceMode = s.tax?.priceMode || s.taxPriceMode || "EXCLUSIVE";
             locMap[lId][sId] = item;
           });
@@ -378,7 +414,7 @@ const RelatedPackagePricing = ({ pkg }) => {
     // 2. Override with modal inputs for activeLocIds
     const newServicesArray = [];
 
-    activeLocIds.forEach(locId => {
+    activeLocIds.forEach((locId) => {
       if (!locMap[locId]) locMap[locId] = {};
 
       tierServices.forEach((s) => {
@@ -395,8 +431,10 @@ const RelatedPackagePricing = ({ pkg }) => {
           if (type === "FIXED") item.fixedPrice = val;
           else item.discountPercent = val;
 
-          item.taxProfileId = bulkTaxProfiles[compositeKey] || existingItem.taxProfileId || defaultTaxProfileId;
-          item.taxPriceMode = bulkTaxModes[compositeKey] || existingItem.taxPriceMode || "EXCLUSIVE";
+          item.taxProfileId =
+            bulkTaxProfiles[compositeKey] || existingItem.taxProfileId || defaultTaxProfileId;
+          item.taxPriceMode =
+            bulkTaxModes[compositeKey] || existingItem.taxPriceMode || "EXCLUSIVE";
 
           locMap[locId][sId] = item;
           newServicesArray.push(item);
@@ -408,15 +446,17 @@ const RelatedPackagePricing = ({ pkg }) => {
     });
 
     // 3. Convert locMap back to array format
-    const newPricingArray = Object.entries(locMap).map(([locId, sMap]) => {
-      const services = Object.values(sMap);
-      return { locationId: locId, services };
-    }).filter(item => item.services.length > 0);
+    const newPricingArray = Object.entries(locMap)
+      .map(([locId, sMap]) => {
+        const services = Object.values(sMap);
+        return { locationId: locId, services };
+      })
+      .filter((item) => item.services.length > 0);
 
     const payload = {
       packageId: pkgId,
       tierId: tId,
-      pricing: newPricingArray
+      pricing: newPricingArray,
     };
 
     if (existingTierDoc && existingTierDoc._id) {
@@ -427,25 +467,30 @@ const RelatedPackagePricing = ({ pkg }) => {
   };
 
   const handleSavePricing = async () => {
-    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
+    if (!canAccess("package_tier_pricing.update")) {
+      toast.error("Access denied");
+      return;
+    }
     if (activeLocIds.length === 0) return toast.error("Please select at least one Location.");
 
     const targetTiers = activeTierId
       ? [activeTierId]
-      : [...new Set(allMappedServices.map(s => findId(s.tierId)))];
+      : [...new Set(allMappedServices.map((s) => findId(s.tierId)))];
 
     const payloads = [];
 
     for (const tId of targetTiers) {
       const { payload, newServicesArray } = buildPayloadForTier(tId);
 
-      const invalidDiscounts = newServicesArray.filter(s => s.discountPercent !== undefined && s.discountPercent > 100);
+      const invalidDiscounts = newServicesArray.filter(
+        (s) => s.discountPercent !== undefined && s.discountPercent > 100,
+      );
       if (invalidDiscounts.length > 0) {
         return toast.error("Discount cannot exceed 100%.");
       }
 
       // Check if there are any actual services with prices
-      const hasPrices = payload.pricing.some(locPricing => locPricing.services.length > 0);
+      const hasPrices = payload.pricing.some((locPricing) => locPricing.services.length > 0);
 
       if (hasPrices) {
         payloads.push(payload);
@@ -489,7 +534,9 @@ const RelatedPackagePricing = ({ pkg }) => {
     // Determine which tiers to show
     let tierServices = [];
     if (selectedPricingTierId) {
-      tierServices = allMappedServices.filter(s => findId(s.tierId) === findId(selectedPricingTierId));
+      tierServices = allMappedServices.filter(
+        (s) => findId(s.tierId) === findId(selectedPricingTierId),
+      );
     } else {
       tierServices = allMappedServices; // show all
     }
@@ -497,7 +544,7 @@ const RelatedPackagePricing = ({ pkg }) => {
     // Determine which locations to show
     let locsToIterate = [];
     if (selectedPricingLocIds.length > 0) {
-      locsToIterate = pkg.locations?.filter(l => selectedPricingLocIds.includes(findId(l))) || [];
+      locsToIterate = pkg.locations?.filter((l) => selectedPricingLocIds.includes(findId(l))) || [];
     } else {
       locsToIterate = pkg.locations || []; // show all
     }
@@ -512,7 +559,7 @@ const RelatedPackagePricing = ({ pkg }) => {
 
         // Try resolved pricing first (has taxConfiguration)
         const resolvedServices = resolvedPricingMap[`${tId}_${locId}`] || [];
-        const resolvedService = resolvedServices.find(rs => findId(rs.serviceId) === sId);
+        const resolvedService = resolvedServices.find((rs) => findId(rs.serviceId) === sId);
 
         // Fallback to fullPackageData for price string
         const sPricing = getPricingFromDoc(sId, tId, locId);
@@ -522,7 +569,10 @@ const RelatedPackagePricing = ({ pkg }) => {
         if (priceSource) {
           if (priceSource.fixedPrice !== undefined && priceSource.fixedPrice !== null) {
             pricingStr = `Fixed Price: ₹${priceSource.fixedPrice}`;
-          } else if (priceSource.discountPercent !== undefined && priceSource.discountPercent !== null) {
+          } else if (
+            priceSource.discountPercent !== undefined &&
+            priceSource.discountPercent !== null
+          ) {
             pricingStr = `Discount: ${priceSource.discountPercent}%`;
           }
         }
@@ -536,16 +586,26 @@ const RelatedPackagePricing = ({ pkg }) => {
           serviceName: s.name,
           locationName: locName,
           pricingDetail: pricingStr,
-          rawPricing: resolvedService || sPricing || null
+          rawPricing: resolvedService || sPricing || null,
         });
       });
     });
 
     return rows;
-  }, [selectedPricingTierId, selectedPricingLocIds, allMappedServices, getPricingFromDoc, pkg.locations, resolvedPricingMap]);
+  }, [
+    selectedPricingTierId,
+    selectedPricingLocIds,
+    allMappedServices,
+    getPricingFromDoc,
+    pkg.locations,
+    resolvedPricingMap,
+  ]);
 
   const handleOpenSingleEdit = (tId, sId, locId, existingPricing) => {
-    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
+    if (!canAccess("package_tier_pricing.update")) {
+      toast.error("Access denied");
+      return;
+    }
     setSingleTierId(tId);
     setSingleServiceId(sId);
     setSingleLocId(locId);
@@ -559,8 +619,18 @@ const RelatedPackagePricing = ({ pkg }) => {
       }
       // Handle taxConfiguration (resolve API) or flat taxProfileId fields
       const taxCfg = existingPricing.taxConfiguration;
-      const taxProfileId = findId(taxCfg?.taxProfile?._id || taxCfg?.taxProfile || existingPricing.tax?.taxProfileId || existingPricing.taxProfileId) || defaultTaxProfileId;
-      const taxPriceMode = taxCfg?.taxPriceMode || existingPricing.tax?.priceMode || existingPricing.taxPriceMode || "EXCLUSIVE";
+      const taxProfileId =
+        findId(
+          taxCfg?.taxProfile?._id ||
+            taxCfg?.taxProfile ||
+            existingPricing.tax?.taxProfileId ||
+            existingPricing.taxProfileId,
+        ) || defaultTaxProfileId;
+      const taxPriceMode =
+        taxCfg?.taxPriceMode ||
+        existingPricing.tax?.priceMode ||
+        existingPricing.taxPriceMode ||
+        "EXCLUSIVE";
       setSingleTaxProfileId(taxProfileId);
       setSingleTaxPriceMode(taxPriceMode);
     } else {
@@ -573,15 +643,19 @@ const RelatedPackagePricing = ({ pkg }) => {
   };
 
   const handleSaveSinglePricing = () => {
-    if (!canAccess("package_tier_pricing.update")) { toast.error("Access denied"); return; }
+    if (!canAccess("package_tier_pricing.update")) {
+      toast.error("Access denied");
+      return;
+    }
     if (!singlePrice || isNaN(Number(singlePrice))) return toast.error("Enter a valid price.");
-    if (singlePriceType === "DISCOUNT" && Number(singlePrice) > 100) return toast.error("Discount cannot exceed 100%.");
+    if (singlePriceType === "DISCOUNT" && Number(singlePrice) > 100)
+      return toast.error("Discount cannot exceed 100%.");
 
     // Build payload to update only the specific service in the specific location for the selected tier
     const payload = buildPayloadForCell(singleTierId, singleLocId, singleServiceId, {
       [singlePriceType === "FIXED" ? "fixedPrice" : "discountPercent"]: Number(singlePrice),
       taxProfileId: singleTaxProfileId || defaultTaxProfileId,
-      taxPriceMode: singleTaxPriceMode || "EXCLUSIVE"
+      taxPriceMode: singleTaxPriceMode || "EXCLUSIVE",
     });
 
     pricingMutation.mutate(payload);
@@ -594,12 +668,16 @@ const RelatedPackagePricing = ({ pkg }) => {
     // Resolve existing tier pricing doc from fullPackageData pricing structures robustly
     if (fullPackageData) {
       if (Array.isArray(fullPackageData.pricing)) {
-        existingTierDoc = fullPackageData.pricing.find(p => findId(p.tierId) === findId(tierId));
+        existingTierDoc = fullPackageData.pricing.find((p) => findId(p.tierId) === findId(tierId));
       } else if (fullPackageData.pricing) {
-        existingTierDoc = fullPackageData.pricing[findId(tierId)] || Object.values(fullPackageData.pricing).find(p => findId(p.tierId) === findId(tierId));
+        existingTierDoc =
+          fullPackageData.pricing[findId(tierId)] ||
+          Object.values(fullPackageData.pricing).find((p) => findId(p.tierId) === findId(tierId));
       }
       if (!existingTierDoc && fullPackageData.services) {
-        const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
+        const tierObj =
+          fullPackageData.services[findId(tierId)] ||
+          Object.values(fullPackageData.services).find((p) => findId(p.tierId) === findId(tierId));
         if (tierObj && tierObj._id) {
           existingTierDoc = tierObj;
         }
@@ -609,66 +687,81 @@ const RelatedPackagePricing = ({ pkg }) => {
     let existingPricingArray = [];
 
     if (fullPackageData && fullPackageData.services) {
-      const tierObj = fullPackageData.services[findId(tierId)] || Object.values(fullPackageData.services).find(p => findId(p.tierId) === findId(tierId));
+      const tierObj =
+        fullPackageData.services[findId(tierId)] ||
+        Object.values(fullPackageData.services).find((p) => findId(p.tierId) === findId(tierId));
       if (tierObj && Array.isArray(tierObj.services)) {
         const locMap = {};
-        tierObj.services.forEach(s => {
+        tierObj.services.forEach((s) => {
           const sId = findId(s.serviceId);
           if (Array.isArray(s.pricing)) {
-            s.pricing.forEach(p => {
+            s.pricing.forEach((p) => {
               const lId = findId(p.locationId);
               if (!locMap[lId]) locMap[lId] = [];
               const item = { serviceId: sId };
               if (p._id) item._id = findId(p._id);
               if (p.fixedPrice != null) item.fixedPrice = p.fixedPrice;
               if (p.discountPercent != null) item.discountPercent = p.discountPercent;
-              item.taxProfileId = findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
+              item.taxProfileId =
+                findId(p.tax?.taxProfileId || p.taxProfileId) || defaultTaxProfileId;
               item.taxPriceMode = p.tax?.priceMode || p.taxPriceMode || "EXCLUSIVE";
               locMap[lId].push(item);
             });
           }
         });
-        existingPricingArray = Object.keys(locMap).map(lId => ({ locationId: lId, services: locMap[lId] }));
+        existingPricingArray = Object.keys(locMap).map((lId) => ({
+          locationId: lId,
+          services: locMap[lId],
+        }));
       }
     } else if (existingTierDoc && Array.isArray(existingTierDoc.pricing)) {
       existingPricingArray = existingTierDoc.pricing;
     }
 
-    const newPricingArray = pkg.locations.map(loc => {
-      const currentLocId = findId(loc);
-      let existingLocPricing = existingPricingArray.find(lp => findId(lp.locationId) === currentLocId);
-      let servicesForLoc = existingLocPricing && Array.isArray(existingLocPricing.services) ? [...existingLocPricing.services] : [];
+    const newPricingArray = pkg.locations
+      .map((loc) => {
+        const currentLocId = findId(loc);
+        let existingLocPricing = existingPricingArray.find(
+          (lp) => findId(lp.locationId) === currentLocId,
+        );
+        let servicesForLoc =
+          existingLocPricing && Array.isArray(existingLocPricing.services)
+            ? [...existingLocPricing.services]
+            : [];
 
-      if (currentLocId === locIdToChange) {
-        // We are modifying this location
-        const serviceIndex = servicesForLoc.findIndex(s => findId(s.serviceId) === serviceIdToChange);
-        if (newValue === null) {
-          // Delete
-          if (serviceIndex > -1) servicesForLoc.splice(serviceIndex, 1);
-        } else {
-          // Update or Add
-          const existingItem = serviceIndex > -1 ? servicesForLoc[serviceIndex] : {};
-          const newItem = { serviceId: serviceIdToChange, ...newValue };
-          if (existingItem._id) newItem._id = existingItem._id;
-
-          if (serviceIndex > -1) {
-            servicesForLoc[serviceIndex] = newItem;
+        if (currentLocId === locIdToChange) {
+          // We are modifying this location
+          const serviceIndex = servicesForLoc.findIndex(
+            (s) => findId(s.serviceId) === serviceIdToChange,
+          );
+          if (newValue === null) {
+            // Delete
+            if (serviceIndex > -1) servicesForLoc.splice(serviceIndex, 1);
           } else {
-            servicesForLoc.push(newItem);
+            // Update or Add
+            const existingItem = serviceIndex > -1 ? servicesForLoc[serviceIndex] : {};
+            const newItem = { serviceId: serviceIdToChange, ...newValue };
+            if (existingItem._id) newItem._id = existingItem._id;
+
+            if (serviceIndex > -1) {
+              servicesForLoc[serviceIndex] = newItem;
+            } else {
+              servicesForLoc.push(newItem);
+            }
           }
         }
-      }
 
-      if (servicesForLoc.length > 0) {
-        return { locationId: currentLocId, services: servicesForLoc };
-      }
-      return null;
-    }).filter(item => item !== null);
+        if (servicesForLoc.length > 0) {
+          return { locationId: currentLocId, services: servicesForLoc };
+        }
+        return null;
+      })
+      .filter((item) => item !== null);
 
     const payload = {
       packageId: pkgId,
       tierId: tierId,
-      pricing: newPricingArray
+      pricing: newPricingArray,
     };
 
     if (existingTierDoc && existingTierDoc._id) {
@@ -682,7 +775,11 @@ const RelatedPackagePricing = ({ pkg }) => {
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Related Service Pricing</h3>
-        <button disabled={!canAccess("package_tier_pricing.update")} className={styles.addNewBtn} onClick={handleOpenModal}>
+        <button
+          disabled={!canAccess("package_tier_pricing.update")}
+          className={styles.addNewBtn}
+          onClick={handleOpenModal}
+        >
           <PlusCircle size={16} /> Add / Update Pricing
         </button>
       </div>
@@ -700,7 +797,10 @@ const RelatedPackagePricing = ({ pkg }) => {
       >
         {/* Tier Selector */}
         <div>
-          <label className={styles.fieldLabel} style={{ marginBottom: "8px", fontSize: "12px", color: "#718096", display: "block" }}>
+          <label
+            className={styles.fieldLabel}
+            style={{ marginBottom: "8px", fontSize: "12px", color: "#718096", display: "block" }}
+          >
             1. SELECT TIER
           </label>
           <select
@@ -723,12 +823,29 @@ const RelatedPackagePricing = ({ pkg }) => {
 
         {/* Location Dropdown Selector */}
         <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <label className={styles.fieldLabel} style={{ marginBottom: 0, fontSize: "12px", color: "#718096" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "8px",
+            }}
+          >
+            <label
+              className={styles.fieldLabel}
+              style={{ marginBottom: 0, fontSize: "12px", color: "#718096" }}
+            >
               2. SELECT LOCATIONS
             </label>
             <button
-              style={{ fontSize: "10px", color: "#1089cb", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+              style={{
+                fontSize: "10px",
+                color: "#1089cb",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                padding: 0,
+              }}
               onClick={() => {
                 if (selectedPricingLocIds.length === (pkg.locations || []).length) {
                   setSelectedPricingLocIds([]);
@@ -737,7 +854,9 @@ const RelatedPackagePricing = ({ pkg }) => {
                 }
               }}
             >
-              {selectedPricingLocIds.length === (pkg.locations || []).length ? "Deselect All" : "Select All"}
+              {selectedPricingLocIds.length === (pkg.locations || []).length
+                ? "Deselect All"
+                : "Select All"}
             </button>
           </div>
           <div style={{ position: "relative" }} ref={dropdownRef}>
@@ -820,7 +939,9 @@ const RelatedPackagePricing = ({ pkg }) => {
                     background: "#f8fafc",
                   }}
                 >
-                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#64748b" }}>Select Multiple</span>
+                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#64748b" }}>
+                    Select Multiple
+                  </span>
                   <button
                     onClick={() => setIsLocPricingDropdownOpen(false)}
                     style={{
@@ -853,11 +974,16 @@ const RelatedPackagePricing = ({ pkg }) => {
                       }}
                       onClick={() => {
                         setSelectedPricingLocIds((prev) =>
-                          prev.includes(locId) ? prev.filter((p) => p !== locId) : [...prev, locId]
+                          prev.includes(locId) ? prev.filter((p) => p !== locId) : [...prev, locId],
                         );
                       }}
                     >
-                      <input type="checkbox" checked={isSelected} readOnly style={{ cursor: "pointer" }} />
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        readOnly
+                        style={{ cursor: "pointer" }}
+                      />
                       <span>{loc.name || loc.cityName}</span>
                     </div>
                   );
@@ -878,10 +1004,26 @@ const RelatedPackagePricing = ({ pkg }) => {
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "8px 0" }}>
           <div style={{ display: "flex", gap: "12px", alignItems: "flex-end" }}>
             <div style={{ flex: 1 }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>Type</label>
+              <label
+                className={styles.fieldLabel}
+                style={{
+                  marginBottom: "6px",
+                  display: "block",
+                  fontSize: "12px",
+                  color: "#718096",
+                }}
+              >
+                Type
+              </label>
               <select
                 className={styles.priceInput}
-                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                style={{
+                  width: "100%",
+                  height: "40px",
+                  padding: "8px",
+                  borderRadius: "8px",
+                  border: "1px solid #e2e8f0",
+                }}
                 value={singlePriceType}
                 onChange={(e) => setSinglePriceType(e.target.value)}
               >
@@ -890,7 +1032,15 @@ const RelatedPackagePricing = ({ pkg }) => {
               </select>
             </div>
             <div style={{ flex: 1, position: "relative" }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>
+              <label
+                className={styles.fieldLabel}
+                style={{
+                  marginBottom: "6px",
+                  display: "block",
+                  fontSize: "12px",
+                  color: "#718096",
+                }}
+              >
                 Value {singlePriceType === "FIXED" ? "(₹)" : "(%)"}
               </label>
               <input
@@ -899,19 +1049,54 @@ const RelatedPackagePricing = ({ pkg }) => {
                 placeholder={singlePriceType === "FIXED" ? "e.g. 5000" : "e.g. 10"}
                 value={singlePrice}
                 onChange={(e) => setSinglePrice(e.target.value)}
-                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: singlePriceType === "DISCOUNT" && Number(singlePrice) > 100 ? "1px solid #ef4444" : "1px solid #e2e8f0" }}
+                style={{
+                  width: "100%",
+                  height: "40px",
+                  padding: "8px",
+                  borderRadius: "8px",
+                  border:
+                    singlePriceType === "DISCOUNT" && Number(singlePrice) > 100
+                      ? "1px solid #ef4444"
+                      : "1px solid #e2e8f0",
+                }}
               />
               {singlePriceType === "DISCOUNT" && Number(singlePrice) > 100 && (
-                <span style={{ position: "absolute", bottom: "-16px", right: "2px", color: "#ef4444", fontSize: "10px" }}>Max 100 allowed</span>
+                <span
+                  style={{
+                    position: "absolute",
+                    bottom: "-16px",
+                    right: "2px",
+                    color: "#ef4444",
+                    fontSize: "10px",
+                  }}
+                >
+                  Max 100 allowed
+                </span>
               )}
             </div>
           </div>
           <div style={{ display: "flex", gap: "12px", alignItems: "flex-end" }}>
             <div style={{ flex: 1 }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>Tax Profile</label>
+              <label
+                className={styles.fieldLabel}
+                style={{
+                  marginBottom: "6px",
+                  display: "block",
+                  fontSize: "12px",
+                  color: "#718096",
+                }}
+              >
+                Tax Profile
+              </label>
               <select
                 className={styles.priceInput}
-                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                style={{
+                  width: "100%",
+                  height: "40px",
+                  padding: "8px",
+                  borderRadius: "8px",
+                  border: "1px solid #e2e8f0",
+                }}
                 value={singleTaxProfileId}
                 onChange={(e) => setSingleTaxProfileId(e.target.value)}
               >
@@ -923,10 +1108,26 @@ const RelatedPackagePricing = ({ pkg }) => {
               </select>
             </div>
             <div style={{ flex: 1 }}>
-              <label className={styles.fieldLabel} style={{ marginBottom: "6px", display: "block", fontSize: "12px", color: "#718096" }}>Tax Mode</label>
+              <label
+                className={styles.fieldLabel}
+                style={{
+                  marginBottom: "6px",
+                  display: "block",
+                  fontSize: "12px",
+                  color: "#718096",
+                }}
+              >
+                Tax Mode
+              </label>
               <select
                 className={styles.priceInput}
-                style={{ width: "100%", height: "40px", padding: "8px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                style={{
+                  width: "100%",
+                  height: "40px",
+                  padding: "8px",
+                  borderRadius: "8px",
+                  border: "1px solid #e2e8f0",
+                }}
                 value={singleTaxPriceMode}
                 onChange={(e) => setSingleTaxPriceMode(e.target.value)}
               >
@@ -935,10 +1136,18 @@ const RelatedPackagePricing = ({ pkg }) => {
               </select>
             </div>
           </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "16px" }}>
+          <div
+            style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "16px" }}
+          >
             <button
               onClick={() => setIsSingleModalOpen(false)}
-              style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid #e2e8f0", background: "white", cursor: "pointer" }}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "8px",
+                border: "1px solid #e2e8f0",
+                background: "white",
+                cursor: "pointer",
+              }}
             >
               Cancel
             </button>
@@ -955,10 +1164,14 @@ const RelatedPackagePricing = ({ pkg }) => {
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
-                gap: "8px"
+                gap: "8px",
               }}
             >
-              {pricingMutation.isPending ? <Loader2 size={16} className={styles.spin} /> : <Check size={16} />}
+              {pricingMutation.isPending ? (
+                <Loader2 size={16} className={styles.spin} />
+              ) : (
+                <Check size={16} />
+              )}
               Save
             </button>
           </div>
@@ -973,17 +1186,19 @@ const RelatedPackagePricing = ({ pkg }) => {
             {
               header: "Service",
               key: "serviceName",
-              render: (row) => <span style={{ fontWeight: 600, color: "#1e293b" }}>{row.serviceName}</span>
+              render: (row) => (
+                <span style={{ fontWeight: 600, color: "#1e293b" }}>{row.serviceName}</span>
+              ),
             },
             {
               header: "Tier",
               key: "tierName",
-              render: (row) => <span style={{ color: "#475569" }}>{row.tierName}</span>
+              render: (row) => <span style={{ color: "#475569" }}>{row.tierName}</span>,
             },
             {
               header: "Location",
               key: "locationName",
-              render: (row) => <span style={{ color: "#475569" }}>{row.locationName}</span>
+              render: (row) => <span style={{ color: "#475569" }}>{row.locationName}</span>,
             },
             {
               header: "Pricing Details",
@@ -1005,16 +1220,26 @@ const RelatedPackagePricing = ({ pkg }) => {
                     {isNotSet ? "Not set" : row.pricingDetail}
                   </span>
                 );
-              }
+              },
             },
             {
               header: "Tax Info",
               key: "taxInfo",
               render: (row) => {
                 const taxCfg = row.rawPricing?.taxConfiguration;
-                const taxProfileId = findId(taxCfg?.taxProfile?._id || taxCfg?.taxProfile) || findId(row.rawPricing?.tax?.taxProfileId) || findId(row.rawPricing?.taxProfileId);
-                const taxMode = taxCfg?.taxPriceMode || row.rawPricing?.tax?.priceMode || row.rawPricing?.taxPriceMode;
-                const taxName = taxCfg?.taxProfile?.name || row.rawPricing?.tax?.profileName || (taxesList?.find(t => findId(t) === taxProfileId)?.name) || "—";
+                const taxProfileId =
+                  findId(taxCfg?.taxProfile?._id || taxCfg?.taxProfile) ||
+                  findId(row.rawPricing?.tax?.taxProfileId) ||
+                  findId(row.rawPricing?.taxProfileId);
+                const taxMode =
+                  taxCfg?.taxPriceMode ||
+                  row.rawPricing?.tax?.priceMode ||
+                  row.rawPricing?.taxPriceMode;
+                const taxName =
+                  taxCfg?.taxProfile?.name ||
+                  row.rawPricing?.tax?.profileName ||
+                  taxesList?.find((t) => findId(t) === taxProfileId)?.name ||
+                  "—";
 
                 if (!taxProfileId) return <span style={{ color: "#a3aed0" }}>—</span>;
                 return (
@@ -1022,28 +1247,41 @@ const RelatedPackagePricing = ({ pkg }) => {
                     {taxName} ({taxMode})
                   </span>
                 );
-              }
+              },
             },
             {
               header: "Action",
               key: "actions",
               render: (row) => (
-                <div style={{ display: 'flex', gap: '12px' }}>
+                <div style={{ display: "flex", gap: "12px" }}>
                   {row.rawPricing && (
                     <>
-                      <button disabled={!canAccess("package_tier_pricing.update")}
-                        onClick={() => handleOpenSingleEdit(row.tierId, row.serviceId, row.locationId, row.rawPricing)}
-                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#3182ce', padding: '4px' }}
+                      <button
+                        disabled={!canAccess("package_tier_pricing.update")}
+                        onClick={() =>
+                          handleOpenSingleEdit(
+                            row.tierId,
+                            row.serviceId,
+                            row.locationId,
+                            row.rawPricing,
+                          )
+                        }
+                        style={{
+                          border: "none",
+                          background: "transparent",
+                          cursor: "pointer",
+                          color: "#3182ce",
+                          padding: "4px",
+                        }}
                         title="Edit Price"
                       >
                         <Pencil size={16} />
                       </button>
-
                     </>
                   )}
                 </div>
-              )
-            }
+              ),
+            },
           ]}
           data={displayPricingData}
         />
@@ -1055,16 +1293,31 @@ const RelatedPackagePricing = ({ pkg }) => {
 
       {/* Pricing Input Modal Popup */}
       {canAccess("package_tier_pricing.update") && isPricingModalOpen && (
-        <Modal isOpen={true} onClose={() => setIsPricingModalOpen(false)} title="Add / Update Services Pricing">
-          <div className={styles.modalContent} style={{ padding: "24px", minWidth: "520px", maxHeight: "80vh", overflowY: "auto" }}>
-
+        <Modal
+          isOpen={true}
+          onClose={() => setIsPricingModalOpen(false)}
+          title="Add / Update Services Pricing"
+        >
+          <div
+            className={styles.modalContent}
+            style={{ padding: "24px", minWidth: "520px", maxHeight: "80vh", overflowY: "auto" }}
+          >
             {/* Modal Tier Selection */}
-            <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "6px", fontSize: "12px", color: "#718096" }}>
+            <label
+              className={styles.fieldLabel}
+              style={{ display: "block", marginBottom: "6px", fontSize: "12px", color: "#718096" }}
+            >
               SELECT TIER
             </label>
             <select
               className={styles.priceInput}
-              style={{ width: "100%", height: "42px", borderRadius: "10px", fontSize: "14px", marginBottom: "20px" }}
+              style={{
+                width: "100%",
+                height: "42px",
+                borderRadius: "10px",
+                fontSize: "14px",
+                marginBottom: "20px",
+              }}
               value={activeTierId}
               onChange={(e) => setActiveTierId(e.target.value)}
             >
@@ -1081,12 +1334,29 @@ const RelatedPackagePricing = ({ pkg }) => {
 
             {/* Modal Location Selection */}
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                <label className={styles.fieldLabel} style={{ marginBottom: 0, fontSize: "12px", color: "#718096" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "8px",
+                }}
+              >
+                <label
+                  className={styles.fieldLabel}
+                  style={{ marginBottom: 0, fontSize: "12px", color: "#718096" }}
+                >
                   SELECT LOCATIONS
                 </label>
                 <button
-                  style={{ fontSize: "10px", color: "#1089cb", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+                  style={{
+                    fontSize: "10px",
+                    color: "#1089cb",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
                   onClick={() => {
                     if (activeLocIds.length === (pkg.locations || []).length) {
                       setActiveLocIds([]);
@@ -1095,7 +1365,9 @@ const RelatedPackagePricing = ({ pkg }) => {
                     }
                   }}
                 >
-                  {activeLocIds.length === (pkg.locations || []).length ? "Deselect All" : "Select All"}
+                  {activeLocIds.length === (pkg.locations || []).length
+                    ? "Deselect All"
+                    : "Select All"}
                 </button>
               </div>
               <div style={{ position: "relative", marginBottom: "24px" }} ref={modalDropdownRef}>
@@ -1175,13 +1447,23 @@ const RelatedPackagePricing = ({ pkg }) => {
                         justifyContent: "space-between",
                         alignItems: "center",
                         background: "#f8fafc",
-                        borderBottom: "1px solid #e2e8f0"
+                        borderBottom: "1px solid #e2e8f0",
                       }}
                     >
-                      <span style={{ fontSize: "11px", fontWeight: 600, color: "#64748b" }}>Select Multiple</span>
+                      <span style={{ fontSize: "11px", fontWeight: 600, color: "#64748b" }}>
+                        Select Multiple
+                      </span>
                       <button
                         onClick={() => setIsModalLocDropdownOpen(false)}
-                        style={{ background: "#1089cb", color: "#fff", border: "none", padding: "2px 8px", borderRadius: "4px", fontSize: "10px", cursor: "pointer" }}
+                        style={{
+                          background: "#1089cb",
+                          color: "#fff",
+                          border: "none",
+                          padding: "2px 8px",
+                          borderRadius: "4px",
+                          fontSize: "10px",
+                          cursor: "pointer",
+                        }}
                       >
                         Done
                       </button>
@@ -1203,11 +1485,18 @@ const RelatedPackagePricing = ({ pkg }) => {
                           }}
                           onClick={() => {
                             setActiveLocIds((prev) =>
-                              prev.includes(locId) ? prev.filter((p) => p !== locId) : [...prev, locId]
+                              prev.includes(locId)
+                                ? prev.filter((p) => p !== locId)
+                                : [...prev, locId],
                             );
                           }}
                         >
-                          <input type="checkbox" checked={isSelected} readOnly style={{ cursor: "pointer" }} />
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            readOnly
+                            style={{ cursor: "pointer" }}
+                          />
                           <span>{loc.name || loc.cityName}</span>
                         </div>
                       );
@@ -1220,10 +1509,25 @@ const RelatedPackagePricing = ({ pkg }) => {
             {/* Services pricing input rows */}
             {activeLocIds.length > 0 ? (
               <>
-                <label className={styles.fieldLabel} style={{ display: "block", marginBottom: "12px", fontSize: "12px", color: "#718096" }}>
+                <label
+                  className={styles.fieldLabel}
+                  style={{
+                    display: "block",
+                    marginBottom: "12px",
+                    fontSize: "12px",
+                    color: "#718096",
+                  }}
+                >
                   SET SERVICES PRICING
                 </label>
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "24px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "16px",
+                    marginBottom: "24px",
+                  }}
+                >
                   {allMappedServices
                     .filter((s) => !activeTierId || findId(s.tierId) === findId(activeTierId))
                     .map((s) => {
@@ -1233,7 +1537,9 @@ const RelatedPackagePricing = ({ pkg }) => {
                       const activeType = priceTypes[compositeKey] || "FIXED";
 
                       // Determine Tier Name for badge
-                      const tierName = !activeTierId ? (allTiersList.find(t => findId(t) === actualTierId)?.name || "Tier") : null;
+                      const tierName = !activeTierId
+                        ? allTiersList.find((t) => findId(t) === actualTierId)?.name || "Tier"
+                        : null;
 
                       return (
                         <div
@@ -1242,62 +1548,178 @@ const RelatedPackagePricing = ({ pkg }) => {
                             background: "#f8fafc",
                             borderRadius: "10px",
                             padding: "12px 14px",
-                            border: "1px solid #e2e8f0"
+                            border: "1px solid #e2e8f0",
                           }}
                         >
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "8px" }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "12px",
+                              flexWrap: "wrap",
+                              marginBottom: "8px",
+                            }}
+                          >
                             <div>
-                              <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "13px", flex: 1 }}>
+                              <span
+                                style={{
+                                  fontWeight: 600,
+                                  color: "#1e293b",
+                                  fontSize: "13px",
+                                  flex: 1,
+                                }}
+                              >
                                 {s.name}
                               </span>
                               {tierName && (
-                                <span style={{ marginLeft: "8px", fontSize: "10px", background: "#f1f5f9", color: "#475569", padding: "2px 6px", borderRadius: "4px", fontWeight: 600, border: "1px solid #cbd5e1" }}>
+                                <span
+                                  style={{
+                                    marginLeft: "8px",
+                                    fontSize: "10px",
+                                    background: "#f1f5f9",
+                                    color: "#475569",
+                                    padding: "2px 6px",
+                                    borderRadius: "4px",
+                                    fontWeight: 600,
+                                    border: "1px solid #cbd5e1",
+                                  }}
+                                >
                                   {tierName}
                                 </span>
                               )}
                             </div>
 
-                            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "12px",
+                                flexShrink: 0,
+                              }}
+                            >
                               <select
                                 className={styles.priceInput}
-                                style={{ width: "130px", height: "36px", padding: "6px 8px", fontSize: "12px", borderRadius: "6px" }}
+                                style={{
+                                  width: "130px",
+                                  height: "36px",
+                                  padding: "6px 8px",
+                                  fontSize: "12px",
+                                  borderRadius: "6px",
+                                }}
                                 value={activeType}
-                                onChange={(e) => setPriceTypes(prev => ({ ...prev, [compositeKey]: e.target.value }))}
+                                onChange={(e) =>
+                                  setPriceTypes((prev) => ({
+                                    ...prev,
+                                    [compositeKey]: e.target.value,
+                                  }))
+                                }
                               >
                                 <option value="FIXED">Fixed Price</option>
                                 <option value="DISCOUNT">Discount (%)</option>
                               </select>
 
-                              <div style={{ display: "flex", flexDirection: "column", gap: "2px", alignItems: "flex-end", position: "relative" }}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: "2px",
+                                  alignItems: "flex-end",
+                                  position: "relative",
+                                }}
+                              >
                                 <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                                  <span style={{ color: "#94a3b8", fontWeight: 600, fontSize: "13px" }}>
+                                  <span
+                                    style={{ color: "#94a3b8", fontWeight: 600, fontSize: "13px" }}
+                                  >
                                     {activeType === "FIXED" ? "₹" : "%"}
                                   </span>
                                   <input
                                     type="number"
                                     className={styles.priceInput}
-                                    style={{ width: "100px", padding: "6px 8px", fontSize: "13px", borderRadius: "6px", height: "36px", border: activeType === "DISCOUNT" && Number(prices[compositeKey]) > 100 ? "1px solid #ef4444" : "1px solid #e2e8f0" }}
-                                    value={prices[compositeKey] !== undefined ? prices[compositeKey] : ""}
-                                    onChange={(e) => setPrices(prev => ({ ...prev, [compositeKey]: e.target.value }))}
+                                    style={{
+                                      width: "100px",
+                                      padding: "6px 8px",
+                                      fontSize: "13px",
+                                      borderRadius: "6px",
+                                      height: "36px",
+                                      border:
+                                        activeType === "DISCOUNT" &&
+                                        Number(prices[compositeKey]) > 100
+                                          ? "1px solid #ef4444"
+                                          : "1px solid #e2e8f0",
+                                    }}
+                                    value={
+                                      prices[compositeKey] !== undefined ? prices[compositeKey] : ""
+                                    }
+                                    onChange={(e) =>
+                                      setPrices((prev) => ({
+                                        ...prev,
+                                        [compositeKey]: e.target.value,
+                                      }))
+                                    }
                                     placeholder="0"
                                     min="0"
                                   />
                                 </div>
-                                {activeType === "DISCOUNT" && Number(prices[compositeKey]) > 100 && (
-                                  <span style={{ position: "absolute", bottom: "-14px", right: "2px", color: "#ef4444", fontSize: "10px", whiteSpace: "nowrap" }}>Max 100 allowed</span>
-                                )}
+                                {activeType === "DISCOUNT" &&
+                                  Number(prices[compositeKey]) > 100 && (
+                                    <span
+                                      style={{
+                                        position: "absolute",
+                                        bottom: "-14px",
+                                        right: "2px",
+                                        color: "#ef4444",
+                                        fontSize: "10px",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      Max 100 allowed
+                                    </span>
+                                  )}
                               </div>
                             </div>
                           </div>
 
-                          <div style={{ display: "flex", gap: "12px", alignItems: "center", borderTop: "1px dashed #e2e8f0", paddingTop: "8px", marginTop: "8px" }}>
-                            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}>
-                              <label style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", whiteSpace: "nowrap" }}>Tax Profile:</label>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "12px",
+                              alignItems: "center",
+                              borderTop: "1px dashed #e2e8f0",
+                              paddingTop: "8px",
+                              marginTop: "8px",
+                            }}
+                          >
+                            <div
+                              style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}
+                            >
+                              <label
+                                style={{
+                                  fontSize: "11px",
+                                  fontWeight: 600,
+                                  color: "#64748b",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                Tax Profile:
+                              </label>
                               <select
                                 className={styles.priceInput}
-                                style={{ width: "100%", height: "32px", padding: "4px 8px", fontSize: "12px", borderRadius: "6px" }}
+                                style={{
+                                  width: "100%",
+                                  height: "32px",
+                                  padding: "4px 8px",
+                                  fontSize: "12px",
+                                  borderRadius: "6px",
+                                }}
                                 value={bulkTaxProfiles[compositeKey] || ""}
-                                onChange={(e) => setBulkTaxProfiles(prev => ({ ...prev, [compositeKey]: e.target.value }))}
+                                onChange={(e) =>
+                                  setBulkTaxProfiles((prev) => ({
+                                    ...prev,
+                                    [compositeKey]: e.target.value,
+                                  }))
+                                }
                               >
                                 {(taxesList || []).map((tax) => (
                                   <option key={findId(tax)} value={findId(tax)}>
@@ -1306,13 +1728,35 @@ const RelatedPackagePricing = ({ pkg }) => {
                                 ))}
                               </select>
                             </div>
-                            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}>
-                              <label style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", whiteSpace: "nowrap" }}>Tax Mode:</label>
+                            <div
+                              style={{ flex: 1, display: "flex", alignItems: "center", gap: "8px" }}
+                            >
+                              <label
+                                style={{
+                                  fontSize: "11px",
+                                  fontWeight: 600,
+                                  color: "#64748b",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                Tax Mode:
+                              </label>
                               <select
                                 className={styles.priceInput}
-                                style={{ width: "100%", height: "32px", padding: "4px 8px", fontSize: "12px", borderRadius: "6px" }}
+                                style={{
+                                  width: "100%",
+                                  height: "32px",
+                                  padding: "4px 8px",
+                                  fontSize: "12px",
+                                  borderRadius: "6px",
+                                }}
                                 value={bulkTaxModes[compositeKey] || "EXCLUSIVE"}
-                                onChange={(e) => setBulkTaxModes(prev => ({ ...prev, [compositeKey]: e.target.value }))}
+                                onChange={(e) =>
+                                  setBulkTaxModes((prev) => ({
+                                    ...prev,
+                                    [compositeKey]: e.target.value,
+                                  }))
+                                }
                               >
                                 <option value="EXCLUSIVE">EXCLUSIVE</option>
                                 <option value="INCLUSIVE">INCLUSIVE</option>
@@ -1322,8 +1766,18 @@ const RelatedPackagePricing = ({ pkg }) => {
                         </div>
                       );
                     })}
-                  {allMappedServices.filter((s) => !activeTierId || findId(s.tierId) === findId(activeTierId)).length === 0 && (
-                    <p style={{ fontSize: "12px", color: "#a3aed0", fontStyle: "italic", textAlign: "center", padding: "12px" }}>
+                  {allMappedServices.filter(
+                    (s) => !activeTierId || findId(s.tierId) === findId(activeTierId),
+                  ).length === 0 && (
+                    <p
+                      style={{
+                        fontSize: "12px",
+                        color: "#a3aed0",
+                        fontStyle: "italic",
+                        textAlign: "center",
+                        padding: "12px",
+                      }}
+                    >
                       No services mapped to this tier. Please map services first.
                     </p>
                   )}
@@ -1350,7 +1804,9 @@ const RelatedPackagePricing = ({ pkg }) => {
                 </div>
               </>
             ) : (
-              <div style={{ textAlign: "center", padding: "24px", color: "#cbd5e1", fontSize: "13px" }}>
+              <div
+                style={{ textAlign: "center", padding: "24px", color: "#cbd5e1", fontSize: "13px" }}
+              >
                 Select a Tier and Location above to set pricing.
               </div>
             )}

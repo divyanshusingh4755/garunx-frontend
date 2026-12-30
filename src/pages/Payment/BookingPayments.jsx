@@ -20,405 +20,236 @@ import common from "../../styles/manageLayout.module.css";
 import listing from "../../styles/listing.module.css";
 import detail from "./withdrawalDetail.module.css";
 
+const money = (value) =>
+  typeof value === "number"
+    ? new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+      }).format(value)
+    : "—";
 
-const money = value =>
-    typeof value === "number"
-        ? new Intl.NumberFormat("en-IN", {
-            style: "currency",
-            currency: "INR",
-        }).format(value)
-        : "—";
+const date = (value) => (value ? new Date(value).toLocaleString("en-IN") : "—");
 
-
-const date = value =>
-    value
-        ? new Date(value).toLocaleString("en-IN")
-        : "—";
-
-
-const idOf = value =>
-    typeof value === "string"
-        ? value
-        : value?._id;
-
+const idOf = (value) => (typeof value === "string" ? value : value?._id);
 
 const fetchData = async (url, params) =>
-    (
-        await axios.get(url, {
-            params,
-            timeout: 30000,
-        })
-    ).data;
-
+  (
+    await axios.get(url, {
+      params,
+      timeout: 30000,
+    })
+  ).data;
 
 const ErrorBox = ({ q }) => (
-    <div className={listing.errorState}>
-        {paymentApiError(q.error)}
+  <div className={listing.errorState}>
+    {paymentApiError(q.error)}
 
-        <button
-            type="button"
-            className={common.secondaryBtn}
-            onClick={() => q.refetch()}
-        >
-            Retry
-        </button>
-    </div>
+    <button type="button" className={common.secondaryBtn} onClick={() => q.refetch()}>
+      Retry
+    </button>
+  </div>
 );
 
-
 const col = (header, key, render) => ({
-    header,
-    key,
-    render,
+  header,
+  key,
+  render,
 
-    ...(key === "actions"
-        ? {
-            width: "90px",
-        }
-        : {
-            minWidth: [
-                "ownerId",
-                "userId",
-                "coordinator",
-                "reference",
-                "refundId",
-            ].includes(key)
-                ? "150px"
-                : "105px",
-        }),
+  ...(key === "actions"
+    ? {
+        width: "90px",
+      }
+    : {
+        minWidth: ["ownerId", "userId", "coordinator", "reference", "refundId"].includes(key)
+          ? "150px"
+          : "105px",
+      }),
 });
 
-
-const statuses = [
-    "PENDING",
-    "PROCESSING",
-    "PAID",
-    "FAILED",
-    "PARTIAL_REFUND",
-    "REFUNDED",
-];
-
+const statuses = ["PENDING", "PROCESSING", "PAID", "FAILED", "PARTIAL_REFUND", "REFUNDED"];
 
 const profile = (id, name, role) =>
-    idOf(id)
-        ? (
-            <Link
-                className={listing.userLink}
-                to={`/${role}/${idOf(id)}`}
-            >
-                {name || idOf(id)}
-            </Link>
-        )
-        : "—";
+  idOf(id) ? (
+    <Link className={listing.userLink} to={`/${role}/${idOf(id)}`}>
+      {name || idOf(id)}
+    </Link>
+  ) : (
+    "—"
+  );
 
-
-const net = booking =>
-    typeof booking.payment?.amountPaid ===
-        "number" &&
-        typeof booking.payment?.refundAmount ===
-        "number"
-
-        ? Math.round(
-            (
-                booking.payment.amountPaid -
-                booking.payment.refundAmount
-            ) * 100
-        ) / 100
-
-        : null;
-
+const net = (booking) =>
+  typeof booking.payment?.amountPaid === "number" &&
+  typeof booking.payment?.refundAmount === "number"
+    ? Math.round((booking.payment.amountPaid - booking.payment.refundAmount) * 100) / 100
+    : null;
 
 export default function BookingPayments() {
+  const [page, setPage] = useState(1);
 
-    const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("");
 
-    const [status, setStatus] = useState("");
+  const {
+    search: term,
+    debouncedSearch: search,
+    setSearch: setTerm,
+    submitSearch,
+  } = useDebouncedSearch({
+    delay: 400,
 
+    onSearch: () => {
+      setPage(1);
+    },
+  });
 
-    const {
-        search: term,
-        debouncedSearch: search,
-        setSearch: setTerm,
-        submitSearch,
-    } = useDebouncedSearch({
-        delay: 400,
+  const q = useQuery({
+    retry: false,
 
-        onSearch: () => {
-            setPage(1);
-        },
-    });
+    queryKey: ["admin-booking-payments", page, status, search],
 
+    queryFn: () =>
+      fetchData("/booking", {
+        page,
 
-    const q = useQuery({
-        retry: false,
+        limit: 17,
 
-        queryKey: [
-            "admin-booking-payments",
-            page,
-            status,
-            search,
-        ],
+        paymentStatus: status || undefined,
 
-        queryFn: () =>
-            fetchData("/booking", {
-                page,
+        searchTerm: search || undefined,
+      }),
+  });
 
-                limit: 17,
+  const rows = q.data?.data || [];
 
-                paymentStatus:
-                    status || undefined,
+  const selection = useListingSelection(
+    rows,
 
-                searchTerm:
-                    search || undefined,
-            }),
-    });
+    JSON.stringify([page, status, search]),
 
+    q.isLoading || q.isFetching || q.isError,
+  );
 
-    const rows = q.data?.data || [];
+  const link = (booking) => (
+    <Link className={listing.userLink} to={`/booking/${booking._id}?tab=payment`}>
+      {booking.bookingReference || booking._id}
+    </Link>
+  );
 
+  const columns = [
+    selection.column,
 
-    const selection = useListingSelection(
-        rows,
+    col("Booking", "bookingReference", link),
 
-        JSON.stringify([
-            page,
-            status,
-            search,
-        ]),
+    col("Customer", "userId", (booking) =>
+      profile(booking.userId, booking.userId?.fullName, "users"),
+    ),
 
-        q.isLoading ||
-        q.isFetching ||
-        q.isError
-    );
+    col("Coordinator", "coordinator", (booking) =>
+      profile(
+        booking.coordinator?.coordinatorId || booking.assignment?.assignedCoordinatorId,
 
+        booking.coordinator?.fullName,
 
-    const link = booking => (
-        <Link
-            className={listing.userLink}
-            to={`/booking/${booking._id}?tab=payment`}
-        >
-            {
-                booking.bookingReference ||
-                booking._id
-            }
-        </Link>
-    );
+        "coordinators",
+      ),
+    ),
 
+    col("Payment status", "paymentStatus", (booking) => booking.payment?.status || "—"),
 
-    const columns = [
-        selection.column,
+    col("Booked total", "grandTotal", (booking) => money(booking.pricing?.grandTotal)),
 
-        col(
-            "Booking",
-            "bookingReference",
-            link
-        ),
+    col("Paid", "paid", (booking) => money(booking.payment?.amountPaid)),
 
-        col(
-            "Customer",
-            "userId",
-            booking =>
-                profile(
-                    booking.userId,
-                    booking.userId?.fullName,
-                    "users"
-                )
-        ),
+    col("Refunded", "refund", (booking) => money(booking.payment?.refundAmount)),
 
-        col(
-            "Coordinator",
-            "coordinator",
-            booking =>
-                profile(
-                    booking.coordinator
-                        ?.coordinatorId ||
-                    booking.assignment
-                        ?.assignedCoordinatorId,
+    col("Net received", "net", (booking) => money(net(booking))),
 
-                    booking.coordinator?.fullName,
+    col("Paid on", "paidAt", (booking) => date(booking.payment?.paidAt)),
 
-                    "coordinators"
-                )
-        ),
+    col("Actions", "actions", (booking) => (
+      <Link
+        className={listing.userLink}
+        to={`/booking/${booking._id}?tab=payment`}
+        aria-label="View details"
+        title="View details"
+      >
+        <Eye size={16} />
+      </Link>
+    )),
+  ];
 
-        col(
-            "Payment status",
-            "paymentStatus",
-            booking =>
-                booking.payment?.status || "—"
-        ),
+  const handleExport = async () => {
+    await selection.runExport("/booking/payments/export", "bookingIds", "booking-payments");
+  };
 
-        col(
-            "Booked total",
-            "grandTotal",
-            booking =>
-                money(
-                    booking.pricing?.grandTotal
-                )
-        ),
+  return (
+    <main className={`${common.pageContainer} ${listing.page} ${detail.listPage}`}>
+      <div className={common.header}>
+        <h1 className={common.title}>Booking Payments</h1>
 
-        col(
-            "Paid",
-            "paid",
-            booking =>
-                money(
-                    booking.payment?.amountPaid
-                )
-        ),
+        <div className={`${common.actions} ${listing.actions}`}>
+          <SearchInput
+            value={term}
+            onChange={setTerm}
+            onSearch={submitSearch}
+            ariaLabel="Search booking payments"
+            maxLength={100}
+            className={listing.search}
+          />
 
-        col(
-            "Refunded",
-            "refund",
-            booking =>
-                money(
-                    booking.payment?.refundAmount
-                )
-        ),
+          <select
+            className={common.searchInput}
+            aria-label="Payment status"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
 
-        col(
-            "Net received",
-            "net",
-            booking => money(net(booking))
-        ),
+              setPage(1);
+            }}
+          >
+            <option value="">All payment statuses</option>
 
-        col(
-            "Paid on",
-            "paidAt",
-            booking =>
-                date(
-                    booking.payment?.paidAt
-                )
-        ),
+            {statuses.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
 
-        col(
-            "Actions",
-            "actions",
-            booking => (
-                <Link
-                    className={listing.userLink}
-                    to={`/booking/${booking._id}?tab=payment`}
-                    aria-label="View details"
-                    title="View details"
-                >
-                    <Eye size={16} />
-                </Link>
-            )
-        ),
-    ];
-
-
-    const handleExport = async () => {
-        await selection.runExport(
-            "/booking/payments/export",
-            "bookingIds",
-            "booking-payments"
-        );
-    };
-
-
-    return (
-        <main
-            className={`${common.pageContainer} ${listing.page} ${detail.listPage}`}
-        >
-            <div className={common.header}>
-
-                <h1 className={common.title}>
-                    Booking Payments
-                </h1>
-
-                <div
-                    className={`${common.actions} ${listing.actions}`}
-                >
-                    <SearchInput
-                        value={term}
-                        onChange={setTerm}
-                        onSearch={submitSearch}
-                        ariaLabel="Search booking payments"
-                        maxLength={100}
-                        className={listing.search}
-                    />
-
-                    <select
-                        className={common.searchInput}
-                        aria-label="Payment status"
-                        value={status}
-                        onChange={event => {
-                            setStatus(
-                                event.target.value
-                            );
-
-                            setPage(1);
-                        }}
-                    >
-                        <option value="">
-                            All payment statuses
-                        </option>
-
-                        {statuses.map(value => (
-                            <option
-                                key={value}
-                                value={value}
-                            >
-                                {value}
-                            </option>
-                        ))}
-                    </select>
-
-                    <PermissionGuard
-                        capabilities={[
-                            "booking.read",
-                            "booking.export",
-                        ]}
-                        match="ALL"
-                    >
-                        <button
-                            type="button"
-                            className={common.secondaryBtn}
-                            disabled={selection.disabled}
-                            title={selection.title}
-                            onClick={handleExport}
-                        >
-                            <Download size={14} />
-
-                            {selection.label}
-                        </button>
-                    </PermissionGuard>
-                </div>
-            </div>
-
-            <div
-                className={`${common.card} ${listing.card}`}
+          <PermissionGuard capabilities={["booking.read", "booking.export"]} match="ALL">
+            <button
+              type="button"
+              className={common.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
             >
-                {q.isError ? (
-                    <ErrorBox q={q} />
-                ) : (
-                    <div
-                        className={`${listing.tableScroll} ${listing.selectionTable}`}
-                    >
-                        <Table
-                            columns={columns}
-                            data={rows}
-                            loading={q.isLoading}
-                        />
-                    </div>
-                )}
+              <Download size={14} />
 
-                <div
-                    className={listing.paginationShell}
-                >
-                    <Pagination
-                        currentPage={page}
-                        totalPages={
-                            q.data?.totalPages || 1
-                        }
-                        totalItems={
-                            q.data?.total || 0
-                        }
-                        onPageChange={setPage}
-                        itemName="bookings"
-                    />
-                </div>
-            </div>
-        </main>
-    );
+              {selection.label}
+            </button>
+          </PermissionGuard>
+        </div>
+      </div>
+
+      <div className={`${common.card} ${listing.card}`}>
+        {q.isError ? (
+          <ErrorBox q={q} />
+        ) : (
+          <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
+            <Table columns={columns} data={rows} loading={q.isLoading} />
+          </div>
+        )}
+
+        <div className={listing.paginationShell}>
+          <Pagination
+            currentPage={page}
+            totalPages={q.data?.totalPages || 1}
+            totalItems={q.data?.total || 0}
+            onPageChange={setPage}
+            itemName="bookings"
+          />
+        </div>
+      </div>
+    </main>
+  );
 }

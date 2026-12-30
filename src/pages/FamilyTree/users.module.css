@@ -75,8 +75,6 @@
   font-weight: 400;
 }
 
-
-
 /* --- Footer & Pagination (Fixed to Bottom) --- */
 .footer {
   display: flex;
@@ -169,4 +167,3 @@
     transform: rotate(360deg);
   }
 }
-

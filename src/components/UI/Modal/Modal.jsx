@@ -6,8 +6,17 @@ const Modal = ({ isOpen, onClose, title, children, maxWidth = "700px", compact =
   if (!isOpen) return null;
 
   return (
-    <div className={compact ? `${styles.overlay} ${styles.compactOverlay}` : styles.overlay} onClick={onClose}>
-      <div className={compact ? `${styles.modalContent} ${styles.compactContent}` : styles.modalContent} onClick={(e) => e.stopPropagation()} style={{ maxWidth }}>
+    <div
+      className={compact ? `${styles.overlay} ${styles.compactOverlay}` : styles.overlay}
+      onClick={onClose}
+    >
+      <div
+        className={
+          compact ? `${styles.modalContent} ${styles.compactContent}` : styles.modalContent
+        }
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth }}
+      >
         {title && (
           <div className={styles.modalHeader}>
             <h2>{title}</h2>

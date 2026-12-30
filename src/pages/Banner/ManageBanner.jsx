@@ -19,11 +19,7 @@ import {
   Check,
   Upload,
 } from "lucide-react";
-import {
-  fetchBanners,
-  updateBanner,
-  toggleBannerStatus,
-} from "../../services/bannerServices";
+import { fetchBanners, updateBanner, toggleBannerStatus } from "../../services/bannerServices";
 import { uploadLocationImage } from "../../services/locationServices";
 import usersStyles from "../Users/users.module.css";
 import Table from "../../components/UI/Table/Table";
@@ -64,7 +60,12 @@ const ManageBanner = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    debouncedSearch: appliedSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: () => {
       setCurrentPage(1);
@@ -89,7 +90,6 @@ const ManageBanner = () => {
 
   // Debounce Search Logic
 
-
   // Inline Edit States
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -111,14 +111,15 @@ const ManageBanner = () => {
   });
 
   // --- Fetch Data ---
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ["banners", appliedSearch, sortConfig, activeStatusFilter, currentPage, appliedFilters],
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: [
+      "banners",
+      appliedSearch,
+      sortConfig,
+      activeStatusFilter,
+      currentPage,
+      appliedFilters,
+    ],
     queryFn: () => {
       const params = {
         searchTerm: appliedSearch || undefined,
@@ -136,18 +137,20 @@ const ManageBanner = () => {
   });
 
   const banners = useMemo(() => {
-    const list = Array.isArray(data) ? data : (data?.data || []);
+    const list = Array.isArray(data) ? data : data?.data || [];
     if (activeStatusFilter === "Active") {
-      return list.filter(b => b.isActive !== false);
+      return list.filter((b) => b.isActive !== false);
     }
     if (activeStatusFilter === "Inactive") {
-      return list.filter(b => b.isActive === false);
+      return list.filter((b) => b.isActive === false);
     }
     return list;
   }, [data, activeStatusFilter]);
 
   const totalPages = Math.max(1, data?.totalPages || 1);
-  useEffect(() => { if (!isLoading && currentPage > totalPages) setCurrentPage(totalPages); }, [currentPage, totalPages, isLoading]);
+  useEffect(() => {
+    if (!isLoading && currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages, isLoading]);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateBanner(selectedBanner._id?.$oid || selectedBanner._id, payload),
@@ -156,7 +159,7 @@ const ManageBanner = () => {
       const newData = updatedData.data || updatedData;
       setSelectedBanner(newData);
       setEditingField(null);
-    }
+    },
   });
 
   const statusMutation = useMutation({
@@ -192,25 +195,17 @@ const ManageBanner = () => {
       const orderNum = Number(editValue);
 
       if (!Number.isFinite(orderNum) || orderNum < 1) {
-        return toast.error(
-          "Display order must be a valid number"
-        );
+        return toast.error("Display order must be a valid number");
       }
 
-      const selectedId =
-        selectedBanner._id?.$oid ||
-        selectedBanner._id;
+      const selectedId = selectedBanner._id?.$oid || selectedBanner._id;
 
       const isDuplicate = banners.some(
-        (item) =>
-          item.displayOrder === orderNum &&
-          (item._id?.$oid || item._id) !== selectedId
+        (item) => item.displayOrder === orderNum && (item._id?.$oid || item._id) !== selectedId,
       );
 
       if (isDuplicate) {
-        return toast.error(
-          `Display order ${orderNum} is already assigned.`
-        );
+        return toast.error(`Display order ${orderNum} is already assigned.`);
       }
 
       updateMutation.mutate({
@@ -230,14 +225,7 @@ const ManageBanner = () => {
       return;
     }
 
-    const editableFields = [
-      "name",
-      "placement",
-      "format",
-      "image",
-      "description",
-      "buttonText",
-    ];
+    const editableFields = ["name", "placement", "format", "image", "description", "buttonText"];
 
     if (!editableFields.includes(key)) {
       return toast.error("Invalid banner update field");
@@ -248,55 +236,76 @@ const ManageBanner = () => {
     });
   };
 
-  const selection = useListingSelection(banners, JSON.stringify([currentPage, appliedSearch, sortConfig, activeStatusFilter, appliedFilters]), isLoading || isFetching || isError);
+  const selection = useListingSelection(
+    banners,
+    JSON.stringify([currentPage, appliedSearch, sortConfig, activeStatusFilter, appliedFilters]),
+    isLoading || isFetching || isError,
+  );
   const handleExport = () => selection.runExport("/banner/export", "bannerIds", "Banners_Report");
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter((key) => visibleKeys.includes(key))
+      .forEach((key) => {
+        const config = { ...MASTER_COLUMN_CONFIGS[key] };
+        if (!config.key) return;
 
-      if (key === "_id") {
-        config.render = (row) => (
-          <span className={styles.idText}>
-            {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
-          </span>
-        );
-      } else if (key === "image") {
-        config.render = (row) => (
-          row.image ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", margin: "4px 0" }}>
-              <img src={row.image} alt={row.name} style={{ width: "32px", height: "32px", borderRadius: "50%", objectFit: "cover", border: "1px solid #e0e5f2" }} />
-            </div>
-          ) : <span>-</span>
-        );
-      } else if (key === "name") {
-        config.render = (row) => (
-          <span
-            className={styles.bannerNameLink}
-            onClick={() => handleEdit(row)}
-          >
-            {row.name}
-          </span>
-        );
-      } else if (key === "isActive") {
-        config.render = (row) => (
-          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-            {row.isActive ? "Active" : "Inactive"}
-          </span>
-        );
-      } else if (key === "createdAt") {
-        config.render = (row) => (
-          <span className={commonStyles.cellText}>
-            {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
-          </span>
-        );
-      }
+        if (key === "_id") {
+          config.render = (row) => (
+            <span className={styles.idText}>
+              {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
+            </span>
+          );
+        } else if (key === "image") {
+          config.render = (row) =>
+            row.image ? (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "flex-start",
+                  margin: "4px 0",
+                }}
+              >
+                <img
+                  src={row.image}
+                  alt={row.name}
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                    border: "1px solid #e0e5f2",
+                  }}
+                />
+              </div>
+            ) : (
+              <span>-</span>
+            );
+        } else if (key === "name") {
+          config.render = (row) => (
+            <span className={styles.bannerNameLink} onClick={() => handleEdit(row)}>
+              {row.name}
+            </span>
+          );
+        } else if (key === "isActive") {
+          config.render = (row) => (
+            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {row.isActive ? "Active" : "Inactive"}
+            </span>
+          );
+        } else if (key === "createdAt") {
+          config.render = (row) => (
+            <span className={commonStyles.cellText}>
+              {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
+            </span>
+          );
+        }
 
-      cols.push(config);
-    });
+        cols.push(config);
+      });
 
     cols.push({
       header: "Actions",
@@ -306,7 +315,7 @@ const ManageBanner = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
-              if (!(canAccess("banner.update"))) return;
+              if (!canAccess("banner.update")) return;
               setSelectedBanner(row);
               setIsModalOpen(true);
             }}
@@ -315,20 +324,23 @@ const ManageBanner = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn} hidden={!(canAccess("banner.status"))} disabled={!(canAccess("banner.status"))}
+            className={commonStyles.deleteBtn}
+            hidden={!canAccess("banner.status")}
+            disabled={!canAccess("banner.status")}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
-              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this banner?`)) {
-                if (canAccess("banner.status")) statusMutation.mutate({ id, currentStatus: row.isActive });
+              if (
+                window.confirm(
+                  `Are you sure you want to ${row.isActive ? "deactivate" : "activate"} this banner?`,
+                )
+              ) {
+                if (canAccess("banner.status"))
+                  statusMutation.mutate({ id, currentStatus: row.isActive });
               }
             }}
           >
-            {row.isActive ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
+            {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#1089CB" />}
           </button>
         </div>
       ),
@@ -350,10 +362,7 @@ const ManageBanner = () => {
               marginBottom: "20px",
             }}
           >
-            <button
-              onClick={handleBackToList}
-              className={commonStyles.backBtn}
-            >
+            <button onClick={handleBackToList} className={commonStyles.backBtn}>
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={locationStyles.tableTitle}>Banner Detail</h2>
@@ -379,7 +388,11 @@ const ManageBanner = () => {
                 { label: "Button Text", key: "buttonText", value: selectedBanner.buttonText },
                 { label: "Placement", key: "placement", value: selectedBanner.placement },
                 { label: "Format", key: "format", value: selectedBanner.format },
-                { label: "Redirect Type", key: "redirect.type", value: selectedBanner.redirect?.type || "SERVICE" },
+                {
+                  label: "Redirect Type",
+                  key: "redirect.type",
+                  value: selectedBanner.redirect?.type || "SERVICE",
+                },
                 { label: "Display Order", key: "displayOrder", value: selectedBanner.displayOrder },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
@@ -434,17 +447,18 @@ const ManageBanner = () => {
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon}>
-                          <span className={locationStyles.fieldValue}>
-                            {field.value || "---"}
-                          </span>
+                          <span className={locationStyles.fieldValue}>{field.value || "---"}</span>
                           {field.key !== "redirect.type" && (
                             <Pencil
                               size={14}
-                              className={locationStyles.editIconSmall} style={{ display: (canAccess("banner.update")) ? undefined : "none" }}
+                              className={locationStyles.editIconSmall}
+                              style={{ display: canAccess("banner.update") ? undefined : "none" }}
                               onClick={() => {
-                                if (!(canAccess("banner.update"))) return;
+                                if (!canAccess("banner.update")) return;
                                 setEditingField(field.key);
-                                setEditValue(selectedBanner[field.key] || selectedBanner.redirect?.type || "");
+                                setEditValue(
+                                  selectedBanner[field.key] || selectedBanner.redirect?.type || "",
+                                );
                               }}
                             />
                           )}
@@ -456,13 +470,30 @@ const ManageBanner = () => {
               ))}
 
               <div className={locationStyles.detailRow} style={{ gridColumn: "1 / -1" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
-                  <label className={locationStyles.fieldLabel} style={{ textAlign: "left" }}>Image</label>
-                  <div className={styles.imagePreviewWrapper} style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "flex-start" }}>
+                <div
+                  style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}
+                >
+                  <label className={locationStyles.fieldLabel} style={{ textAlign: "left" }}>
+                    Image
+                  </label>
+                  <div
+                    className={styles.imagePreviewWrapper}
+                    style={{
+                      display: "flex",
+                      gap: "10px",
+                      flexWrap: "wrap",
+                      justifyContent: "flex-start",
+                    }}
+                  >
                     {selectedBanner.image ? (
                       <div style={{ position: "relative", display: "inline-block" }}>
                         <label
-                          style={{ position: "relative", display: "inline-block", cursor: "pointer", margin: 0 }}
+                          style={{
+                            position: "relative",
+                            display: "inline-block",
+                            cursor: "pointer",
+                            margin: 0,
+                          }}
                           onMouseEnter={() => setHoveredIndex(0)}
                           onMouseLeave={() => setHoveredIndex(null)}
                         >
@@ -470,81 +501,128 @@ const ManageBanner = () => {
                             src={selectedBanner.image}
                             alt="Banner"
                             className={styles.previewImage}
-                            style={{ width: "200px", height: "120px", objectFit: "cover", borderRadius: "8px", opacity: isUploadingImage ? 0.5 : 1 }}
+                            style={{
+                              width: "200px",
+                              height: "120px",
+                              objectFit: "cover",
+                              borderRadius: "8px",
+                              opacity: isUploadingImage ? 0.5 : 1,
+                            }}
                           />
-                          <div style={{
-                            position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: "8px", opacity: hoveredIndex === 0 ? 1 : 0, transition: "opacity 0.2s"
-                          }}>
-                            {isUploadingImage ? <span style={{ color: "white", fontSize: "12px" }}>Uploading...</span> : <>
-                              <Upload color="white" size={24} />
-                              <span style={{ color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500" }}>Update</span>
-                            </>}
+                          <div
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              background: "rgba(0,0,0,0.6)",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              borderRadius: "8px",
+                              opacity: hoveredIndex === 0 ? 1 : 0,
+                              transition: "opacity 0.2s",
+                            }}
+                          >
+                            {isUploadingImage ? (
+                              <span style={{ color: "white", fontSize: "12px" }}>Uploading...</span>
+                            ) : (
+                              <>
+                                <Upload color="white" size={24} />
+                                <span
+                                  style={{
+                                    color: "white",
+                                    fontSize: "12px",
+                                    marginTop: "4px",
+                                    fontWeight: "500",
+                                  }}
+                                >
+                                  Update
+                                </span>
+                              </>
+                            )}
                           </div>
-                          <input disabled={!(canAccess("banner.update"))} type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
-                            if (!(canAccess("banner.update"))) return;
-                            const file = e.target.files[0];
-                            if (!file) return;
-                            setIsUploadingImage(true);
-                            try {
-                              const res = await uploadLocationImage(file);
-                              const imageUrl = res.url || res.data?.url;
-                              if (imageUrl) {
-                                updateMutation.mutate({ ...selectedBanner, image: imageUrl });
+                          <input
+                            disabled={!canAccess("banner.update")}
+                            type="file"
+                            style={{ display: "none" }}
+                            accept="image/*"
+                            onChange={async (e) => {
+                              if (!canAccess("banner.update")) return;
+                              const file = e.target.files[0];
+                              if (!file) return;
+                              setIsUploadingImage(true);
+                              try {
+                                const res = await uploadLocationImage(file);
+                                const imageUrl = res.url || res.data?.url;
+                                if (imageUrl) {
+                                  updateMutation.mutate({ ...selectedBanner, image: imageUrl });
+                                }
+                              } catch {
+                                toast.error("Image upload failed");
+                              } finally {
+                                setIsUploadingImage(false);
+                                e.target.value = "";
                               }
-                            } catch {
-                              toast.error("Image upload failed");
-                            } finally {
-                              setIsUploadingImage(false);
-                              e.target.value = "";
-                            }
-                          }} />
+                            }}
+                          />
                         </label>
                       </div>
                     ) : (
                       <div style={{ display: "flex", alignItems: "center", height: "120px" }}>
-                        <label style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          padding: "8px 16px",
-                          background: "#f4f7fe",
-                          color: "#0F88CA",
-                          border: "1px solid #0F88CA",
-                          borderRadius: "8px",
-                          cursor: isUploadingImage ? "not-allowed" : "pointer",
-                          fontSize: "13px",
-                          fontWeight: "600",
-                          transition: "all 0.2s ease"
-                        }}>
-                          {isUploadingImage ? <span style={{ fontSize: "12px" }}>Uploading...</span> : <>
-                            <Upload size={16} />
-                            Upload Image
-                          </>}
-                          <input disabled={!(canAccess("banner.update")) || isUploadingImage} type="file" style={{ display: "none" }} accept="image/*" onChange={async (e) => {
-                            if (!(canAccess("banner.update"))) return;
-                            const file = e.target.files[0];
-                            if (!file) return;
-                            setIsUploadingImage(true);
-                            try {
-                              const res = await uploadLocationImage(file);
-                              const imageUrl = res.url || res.data?.url;
-                              if (imageUrl) {
-                                updateMutation.mutate({ ...selectedBanner, image: imageUrl });
+                        <label
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            padding: "8px 16px",
+                            background: "#f4f7fe",
+                            color: "#0F88CA",
+                            border: "1px solid #0F88CA",
+                            borderRadius: "8px",
+                            cursor: isUploadingImage ? "not-allowed" : "pointer",
+                            fontSize: "13px",
+                            fontWeight: "600",
+                            transition: "all 0.2s ease",
+                          }}
+                        >
+                          {isUploadingImage ? (
+                            <span style={{ fontSize: "12px" }}>Uploading...</span>
+                          ) : (
+                            <>
+                              <Upload size={16} />
+                              Upload Image
+                            </>
+                          )}
+                          <input
+                            disabled={!canAccess("banner.update") || isUploadingImage}
+                            type="file"
+                            style={{ display: "none" }}
+                            accept="image/*"
+                            onChange={async (e) => {
+                              if (!canAccess("banner.update")) return;
+                              const file = e.target.files[0];
+                              if (!file) return;
+                              setIsUploadingImage(true);
+                              try {
+                                const res = await uploadLocationImage(file);
+                                const imageUrl = res.url || res.data?.url;
+                                if (imageUrl) {
+                                  updateMutation.mutate({ ...selectedBanner, image: imageUrl });
+                                }
+                              } catch {
+                                toast.error("Image upload failed");
+                              } finally {
+                                setIsUploadingImage(false);
+                                e.target.value = "";
                               }
-                            } catch {
-                              toast.error("Image upload failed");
-                            } finally {
-                              setIsUploadingImage(false);
-                              e.target.value = "";
-                            }
-                          }} />
+                            }}
+                          />
                         </label>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-
             </div>
           </div>
         </div>
@@ -619,9 +697,7 @@ const ManageBanner = () => {
                       <label>Format</label>
                       <select
                         value={tempFilters.format}
-                        onChange={(e) =>
-                          setTempFilters({ ...tempFilters, format: e.target.value })
-                        }
+                        onChange={(e) => setTempFilters({ ...tempFilters, format: e.target.value })}
                       >
                         <option value="">All Formats</option>
                         <option value="CAROUSEL">CAROUSEL</option>
@@ -643,11 +719,13 @@ const ManageBanner = () => {
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={["banner.read", "banner.export"]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["banner.read", "banner.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
             </button>
           </PermissionGuard>
@@ -682,9 +760,7 @@ const ManageBanner = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key]
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -696,16 +772,18 @@ const ManageBanner = () => {
               </>
             )}
           </div>
-          {(canAccess("banner.create")) && (<button
-            className={commonStyles.primaryBtn}
-            onClick={() => {
-              if (!(canAccess("banner.create"))) return;
-              setSelectedBanner(null);
-              setIsModalOpen(true);
-            }}
-          >
-            <Plus size={12} /> Add Banner
-          </button>)}
+          {canAccess("banner.create") && (
+            <button
+              className={commonStyles.primaryBtn}
+              onClick={() => {
+                if (!canAccess("banner.create")) return;
+                setSelectedBanner(null);
+                setIsModalOpen(true);
+              }}
+            >
+              <Plus size={12} /> Add Banner
+            </button>
+          )}
         </div>
       </div>
 
@@ -726,32 +804,41 @@ const ManageBanner = () => {
 
       <div className={`${commonStyles.card} ${listing.card}`}>
         <div className={listing.tableScroll}>
-          {isError ? <div className={listing.errorState}>Unable to load records. <button onClick={() => refetch()}>Retry</button></div> : <Table
-            columns={[selection.column, ...dynamicColumns]}
-            data={banners}
-            sortConfig={sortConfig}
-            onSort={(key) =>
-              setSortConfig((prev) => ({
-                key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
-          />}
+          {isError ? (
+            <div className={listing.errorState}>
+              Unable to load records. <button onClick={() => refetch()}>Retry</button>
+            </div>
+          ) : (
+            <Table
+              columns={[selection.column, ...dynamicColumns]}
+              data={banners}
+              sortConfig={sortConfig}
+              onSort={(key) =>
+                setSortConfig((prev) => ({
+                  key,
+                  direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                }))
+              }
+            />
+          )}
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={data?.total || banners.length}
-            onPageChange={setCurrentPage}
-            itemName="banners"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={data?.total || banners.length}
+              onPageChange={setCurrentPage}
+              itemName="banners"
+            />
+          </div>
         )}
       </div>
 
       <Modal
-        isOpen={isModalOpen && (selectedBanner ? (canAccess("banner.update")) : (canAccess("banner.create")))}
+        isOpen={
+          isModalOpen && (selectedBanner ? canAccess("banner.update") : canAccess("banner.create"))
+        }
         onClose={() => {
           setIsModalOpen(false);
           setSelectedBanner(null);

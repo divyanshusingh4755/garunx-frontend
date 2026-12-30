@@ -29,4 +29,5 @@ export const toggleItemStatus = async (id, currentStatus) => {
   return response.data;
 };
 
-export const fetchAdminItems = async (params = {}) => (await axiosInstance.get("/component-item/admin", { params })).data;
+export const fetchAdminItems = async (params = {}) =>
+  (await axiosInstance.get("/component-item/admin", { params })).data;

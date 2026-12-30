@@ -6,15 +6,7 @@ import usersStyles from "../Users/users.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
 import { useNavigate } from "react-router-dom";
 import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
-import {
-  Download,
-  Filter,
-  X,
-  Settings2,
-  ChevronLeft,
-  ChevronRight,
-  Upload,
-} from "lucide-react";
+import { Download, Filter, X, Settings2, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Pagination from "../../components/UI/Pagination/Pagination";
@@ -38,9 +30,7 @@ const MASTER_COLUMN_CONFIGS = {
 const BookingList = () => {
   const { canAccess } = usePermission();
 
-  const canExportBookings =
-    canAccess("booking.read") &&
-    canAccess("booking.export");
+  const canExportBookings = canAccess("booking.read") && canAccess("booking.export");
   const navigate = useNavigate();
 
   // UI States
@@ -57,7 +47,7 @@ const BookingList = () => {
     "bookingReference",
     "bookedBy",
     "role",
-    "scheduledAt"
+    "scheduledAt",
   ]);
   const [sortConfig, setSortConfig] = useState({
     key: "createdAt",
@@ -65,7 +55,12 @@ const BookingList = () => {
   });
 
   // API Filter States
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
@@ -88,9 +83,7 @@ const BookingList = () => {
       const requestPage = (page) =>
         fetchBookings({
           searchTerm: appliedFilters.searchTerm || undefined,
-          status: activeStatus !== "All"
-            ? activeStatus
-            : undefined,
+          status: activeStatus !== "All" ? activeStatus : undefined,
           paymentStatus: appliedFilters.paymentStatus || undefined,
           sortBy: sortConfig.key,
           sortOrder: sortConfig.direction,
@@ -110,7 +103,12 @@ const BookingList = () => {
     const list = data?.data || data || [];
     if (!Array.isArray(list)) return [];
 
-    return list.map(item => ({ ...item, customerName: item.customerDetails?.name || "—", bookedBy: item.bookedBy === "USER" ? (item.userId?.fullName || item.userId?.email || "—") : "—", role: item.bookedBy || "—" }));
+    return list.map((item) => ({
+      ...item,
+      customerName: item.customerDetails?.name || "—",
+      bookedBy: item.bookedBy === "USER" ? item.userId?.fullName || item.userId?.email || "—" : "—",
+      role: item.bookedBy || "—",
+    }));
   }, [data]);
 
   const handleApplyFilters = () => {
@@ -145,21 +143,18 @@ const BookingList = () => {
     }));
   }, []);
 
-  const selection = useListingSelection(bookings, JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]), isFetching || isError);
+  const selection = useListingSelection(
+    bookings,
+    JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]),
+    isFetching || isError,
+  );
 
   const handleExport = () => {
-    if (
-      !canExportBookings ||
-      selection.disabled
-    ) {
+    if (!canExportBookings || selection.disabled) {
       return;
     }
 
-    return selection.runExport(
-      BOOKING_ENDPOINTS.EXPORT_BOOKINGS,
-      "bookingIds",
-      "Bookings_Report"
-    );
+    return selection.runExport(BOOKING_ENDPOINTS.EXPORT_BOOKINGS, "bookingIds", "Bookings_Report");
   };
 
   const dynamicColumns = useMemo(() => {
@@ -168,7 +163,10 @@ const BookingList = () => {
     Object.keys(MASTER_COLUMN_CONFIGS).forEach((key) => {
       if (!visibleKeys.includes(key)) return;
 
-      const config = { ...MASTER_COLUMN_CONFIGS[key], sortable: ["createdAt", "scheduledAt", "status", "bookingReference"].includes(key) };
+      const config = {
+        ...MASTER_COLUMN_CONFIGS[key],
+        sortable: ["createdAt", "scheduledAt", "status", "bookingReference"].includes(key),
+      };
 
       if (key === "customerName") {
         config.render = (row) => (
@@ -201,7 +199,8 @@ const BookingList = () => {
       } else if (key === "status") {
         config.render = (row) => {
           const val = row[key];
-          const isSuccess = val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
+          const isSuccess =
+            val === "Succeeded" || val === "PAID" || val === "CONFIRMED" || val === "COMPLETED";
 
           let className = isSuccess ? usersStyles.statusActive : usersStyles.statusInactive;
 
@@ -213,18 +212,20 @@ const BookingList = () => {
             <span
               className={className}
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                maxWidth: '120px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                maxWidth: "120px",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
               }}
               title={val}
             >
-              {isSuccess && <span style={{ color: "green", fontWeight: "bold", flexShrink: 0 }}>✓</span>}
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayVal}</span>
+              {isSuccess && (
+                <span style={{ color: "green", fontWeight: "bold", flexShrink: 0 }}>✓</span>
+              )}
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{displayVal}</span>
             </span>
           );
         };
@@ -233,8 +234,15 @@ const BookingList = () => {
           <span style={{ whiteSpace: "nowrap" }}>
             {row[key]
               ? new Date(row[key]).toLocaleDateString("en-US", {
-                month: 'short', day: '2-digit', year: '2-digit'
-              }) + ', ' + new Date(row[key]).toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })
+                  month: "short",
+                  day: "2-digit",
+                  year: "2-digit",
+                }) +
+                ", " +
+                new Date(row[key]).toLocaleTimeString("en-US", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
               : "N/A"}
           </span>
         );
@@ -246,7 +254,6 @@ const BookingList = () => {
 
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
-
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Bookings</h1>
 
@@ -261,21 +268,41 @@ const BookingList = () => {
           />
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
-            <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilters({ status: activeStatus === "All" ? "" : activeStatus, paymentStatus: appliedFilters.paymentStatus }); setShowFilters(!showFilters); setShowColManager(false); }}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => {
+                setTempFilters({
+                  status: activeStatus === "All" ? "" : activeStatus,
+                  paymentStatus: appliedFilters.paymentStatus,
+                });
+                setShowFilters(!showFilters);
+                setShowColManager(false);
+              }}
+            >
               <Filter size={14} /> Filter
             </button>
             {showFilters && (
               <>
-                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowFilters(false)}
+                />
                 <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Advanced Filters</span>
-                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowFilters(false)}
+                    />
                   </div>
                   <div className={commonStyles.popupBody}>
                     <div className={commonStyles.inputBox}>
                       <label>Status</label>
-                      <select value={tempFilters.status} onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}>
+                      <select
+                        value={tempFilters.status}
+                        onChange={(e) => setTempFilters({ ...tempFilters, status: e.target.value })}
+                      >
                         <option value="">All Statuses</option>
                         <option value="PENDING_PAYMENT">Pending Payment</option>
                         <option value="CONFIRMED">Confirmed</option>
@@ -289,31 +316,37 @@ const BookingList = () => {
                     </div>
                   </div>
                   <div className={commonStyles.popupFooter}>
-                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>Reset</button>
-                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>Apply</button>
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>
+                      Reset
+                    </button>
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>
+                      Apply
+                    </button>
                   </div>
                 </div>
               </>
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={[
-              "booking.read",
-              "booking.export",
-            ]}
-            match="ALL"
-          >
-            <button type="button" className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["booking.read", "booking.export"]} match="ALL">
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
-            </button></PermissionGuard>
-
-
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
               className={commonStyles.secondaryBtn}
-              onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}
+              onClick={() => {
+                setShowColManager(!showColManager);
+                setShowFilters(false);
+              }}
             >
               <Settings2 size={14} /> Settings
             </button>
@@ -341,9 +374,7 @@ const BookingList = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key],
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -359,12 +390,24 @@ const BookingList = () => {
       </div>
 
       <div className={commonStyles.tabs}>
-        {["All", "PENDING_PAYMENT", "CONFIRMED", "ASSIGNMENT_PENDING", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "EXPIRED"].map((s) => (
+        {[
+          "All",
+          "PENDING_PAYMENT",
+          "CONFIRMED",
+          "ASSIGNMENT_PENDING",
+          "ASSIGNED",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "CANCELLED",
+          "EXPIRED",
+        ].map((s) => (
           <button
             key={s.replaceAll("_", " ")}
             className={activeStatus === s ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
-              setActiveStatus(s); setTempFilters(prev => ({ ...prev, status: s === "All" ? "" : s })); setAppliedFilters(prev => ({ ...prev, status: s === "All" ? "" : s }));
+              setActiveStatus(s);
+              setTempFilters((prev) => ({ ...prev, status: s === "All" ? "" : s }));
+              setAppliedFilters((prev) => ({ ...prev, status: s === "All" ? "" : s }));
               setCurrentPage(1);
             }}
           >
@@ -374,10 +417,18 @@ const BookingList = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={listing.tableScroll}>
           <Table
-            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
+            columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading}
             data={bookings}
             sortConfig={sortConfig}
             onSort={updateSort}
@@ -385,13 +436,15 @@ const BookingList = () => {
         </div>
 
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={data?.total ?? 0}
-            onPageChange={setCurrentPage}
-            itemName="bookings"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={data?.total ?? 0}
+              onPageChange={setCurrentPage}
+              itemName="bookings"
+            />
+          </div>
         )}
       </div>
     </div>

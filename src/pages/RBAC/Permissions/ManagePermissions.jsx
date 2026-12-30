@@ -50,9 +50,7 @@ const MASTER_COLUMN_CONFIGS = {
 
 const ManagePermissions = () => {
   const { canAccess, isSuperAdmin } = usePermission();
-  const canExport =
-    canAccess("rbac.read") &&
-    canAccess("rbac.permission_export");
+  const canExport = canAccess("rbac.read") && canAccess("rbac.permission_export");
   const queryClient = useQueryClient();
   const [view, setView] = useState("list");
   const [showMenus, setShowMenus] = useState(false);
@@ -69,7 +67,12 @@ const ManagePermissions = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [tempFilters, setTempFilters] = useState({ searchTerm: "", module: "" });
   const [appliedFilters, setAppliedFilters] = useState({ searchTerm: "", module: "" });
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
@@ -103,12 +106,7 @@ const ManagePermissions = () => {
   });
 
   // Table Config
-  const [visibleKeys, setVisibleKeys] = useState([
-    "name",
-    "module",
-    "description",
-    "status",
-  ]);
+  const [visibleKeys, setVisibleKeys] = useState(["name", "module", "description", "status"]);
 
   // Edit Inline States (for Detail View)
   const [editingField, setEditingField] = useState(null);
@@ -122,11 +120,18 @@ const ManagePermissions = () => {
     isError,
   } = useQuery({
     queryKey: ["permissions", appliedFilters.module, activeStatus],
-    queryFn: () => collectListing(fetchAllPermissions, { module: appliedFilters.module || undefined, isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined }),
+    queryFn: () =>
+      collectListing(fetchAllPermissions, {
+        module: appliedFilters.module || undefined,
+        isActive:
+          activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+      }),
   });
 
   const permissions = useMemo(() => {
-    return Array.isArray(permissionsResponse) ? permissionsResponse : (permissionsResponse?.data || []);
+    return Array.isArray(permissionsResponse)
+      ? permissionsResponse
+      : permissionsResponse?.data || [];
   }, [permissionsResponse]);
 
   const updateMutation = useMutation({
@@ -147,10 +152,19 @@ const ManagePermissions = () => {
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || err?.message || "Update failed");
-    }
+    },
   });
 
-  const filteredData = useMemo(() => searchSortListing(permissions, appliedFilters.searchTerm, ["name", "key", "description", "module"], sortConfig), [permissions, appliedFilters.searchTerm, sortConfig]);
+  const filteredData = useMemo(
+    () =>
+      searchSortListing(
+        permissions,
+        appliedFilters.searchTerm,
+        ["name", "key", "description", "module"],
+        sortConfig,
+      ),
+    [permissions, appliedFilters.searchTerm, sortConfig],
+  );
   const itemsPerPage = 17;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
@@ -170,63 +184,41 @@ const ManagePermissions = () => {
     },
     onError: (error) => {
       toast.error(error?.response?.data?.message || error?.message || "Failed to update status");
-    }
+    },
   });
 
   // Handlers
   const selection = useListingSelection(
     paginatedData,
 
-    JSON.stringify([
-      pageToShow,
-      appliedFilters,
-      sortConfig,
-      activeStatus,
-    ]),
+    JSON.stringify([pageToShow, appliedFilters, sortConfig, activeStatus]),
 
-    isLoading ||
-    isFetching ||
-    isError ||
-    !canExport
+    isLoading || isFetching || isError || !canExport,
   );
 
-
   const handleExport = () => {
-    if (
-      !canExport ||
-      selection.disabled ||
-      !visibleKeys.length
-    ) {
+    if (!canExport || selection.disabled || !visibleKeys.length) {
       return;
     }
 
-    const dataToExport =
-      selection.exportRows.map(row => ({
-        name:
-          row.name,
+    const dataToExport = selection.exportRows.map((row) => ({
+      name: row.name,
 
-        _id:
-          row._id?.$oid ??
-          row._id,
+      _id: row._id?.$oid ?? row._id,
 
-        module:
-          row.module,
+      module: row.module,
 
-        description:
-          row.description,
+      description: row.description,
 
-        status:
-          row.isActive !== false
-            ? "Active"
-            : "Inactive",
-      }));
+      status: row.isActive !== false ? "Active" : "Inactive",
+    }));
 
     return exportToCSV(
       dataToExport,
 
       "Permissions_Report",
 
-      visibleKeys
+      visibleKeys,
     );
   };
 
@@ -242,9 +234,7 @@ const ManagePermissions = () => {
   };
 
   const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    );
+    setVisibleKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   const handleInlineUpdate = (key) => {
@@ -274,10 +264,7 @@ const ManagePermissions = () => {
         );
       } else if (key === "name") {
         config.render = (row) => (
-          <span
-            className={styles.locationNameLink}
-            onClick={() => handleEdit(row)}
-          >
+          <span className={styles.locationNameLink} onClick={() => handleEdit(row)}>
             {row.name}
           </span>
         );
@@ -313,20 +300,22 @@ const ManagePermissions = () => {
       key: "actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button
-            className={commonStyles.editBtn}
-            onClick={() => handleEdit(row)}
-            title="Edit"
-          >
+          <button className={commonStyles.editBtn} onClick={() => handleEdit(row)} title="Edit">
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn} hidden={!(canAccess("rbac.manage") && isSuperAdmin)} disabled={!(canAccess("rbac.manage") && isSuperAdmin)}
+            className={commonStyles.deleteBtn}
+            hidden={!(canAccess("rbac.manage") && isSuperAdmin)}
+            disabled={!(canAccess("rbac.manage") && isSuperAdmin)}
             title={row.isActive !== false ? "Deactivate" : "Activate"}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (canAccess("rbac.manage") && isSuperAdmin) statusMutation.mutate({ id: row._id?.$oid || row._id, currentStatus: row.isActive !== false });
+              if (canAccess("rbac.manage") && isSuperAdmin)
+                statusMutation.mutate({
+                  id: row._id?.$oid || row._id,
+                  currentStatus: row.isActive !== false,
+                });
             }}
           >
             {row.isActive !== false ? (
@@ -343,8 +332,10 @@ const ManagePermissions = () => {
     return cols;
   }, [visibleKeys, statusMutation, canAccess, isSuperAdmin]);
 
-  if (showMenus && isSuperAdmin && canAccess("rbac.manage")) return <MenuManagement onBack={() => setShowMenus(false)} />;
-  if (showMappings && isSuperAdmin && canAccess("rbac.manage")) return <PolicyMappings onBack={() => setShowMappings(false)} />;
+  if (showMenus && isSuperAdmin && canAccess("rbac.manage"))
+    return <MenuManagement onBack={() => setShowMenus(false)} />;
+  if (showMappings && isSuperAdmin && canAccess("rbac.manage"))
+    return <PolicyMappings onBack={() => setShowMappings(false)} />;
 
   if (view === "detail" && selectedPermission) {
     return (
@@ -375,13 +366,25 @@ const ManagePermissions = () => {
             <div
               key={field.key}
               className={detailUI.detailRow}
-              style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+              style={
+                field.key === "description"
+                  ? { gridColumn: "1 / -1", alignItems: "flex-start" }
+                  : {}
+              }
             >
-              <div className={`${detailUI.inlineRowWrapper} ${field.key === "description" ? detailUI.stackedRow : ""}`}>
+              <div
+                className={`${detailUI.inlineRowWrapper} ${field.key === "description" ? detailUI.stackedRow : ""}`}
+              >
                 <label className={detailUI.fieldLabel}>{field.label}</label>
-                <div className={detailUI.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+                <div
+                  className={detailUI.fieldValueWrapper}
+                  style={field.key === "description" ? { width: "100%" } : {}}
+                >
                   {editingField === field.key ? (
-                    <div className={detailUI.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                    <div
+                      className={detailUI.editInputGroup}
+                      style={field.key === "description" ? { alignItems: "flex-start" } : {}}
+                    >
                       {field.key === "description" ? (
                         <textarea
                           className={detailUI.inlineInput}
@@ -411,7 +414,14 @@ const ManagePermissions = () => {
                     </div>
                   ) : (
                     <>
-                      <span className={detailUI.fieldValue} style={field.key === "description" ? { whiteSpace: "pre-wrap", wordBreak: "break-word" } : {}}>
+                      <span
+                        className={detailUI.fieldValue}
+                        style={
+                          field.key === "description"
+                            ? { whiteSpace: "pre-wrap", wordBreak: "break-word" }
+                            : {}
+                        }
+                      >
                         {field.value || "N/A"}
                       </span>
                       <Pencil
@@ -439,8 +449,16 @@ const ManagePermissions = () => {
       {/* Header */}
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Permissions</h1>
-        {isSuperAdmin && canAccess("rbac.manage") && <button className={commonStyles.primaryBtn} onClick={() => setShowMappings(true)}>Permission Mapping</button>}
-        {isSuperAdmin && canAccess("rbac.manage") && <button className={commonStyles.primaryBtn} onClick={() => setShowMenus(true)}>Menu Management</button>}
+        {isSuperAdmin && canAccess("rbac.manage") && (
+          <button className={commonStyles.primaryBtn} onClick={() => setShowMappings(true)}>
+            Permission Mapping
+          </button>
+        )}
+        {isSuperAdmin && canAccess("rbac.manage") && (
+          <button className={commonStyles.primaryBtn} onClick={() => setShowMenus(true)}>
+            Menu Management
+          </button>
+        )}
         <div className={`${commonStyles.actions} ${listing.actions}`}>
           {/* Search Box */}
           <SearchInput
@@ -490,16 +508,10 @@ const ManagePermissions = () => {
                     </div>
                   </div>
                   <div className={commonStyles.popupFooter}>
-                    <button
-                      onClick={handleResetFilters}
-                      className={commonStyles.resetBtn}
-                    >
+                    <button onClick={handleResetFilters} className={commonStyles.resetBtn}>
                       Reset
                     </button>
-                    <button
-                      onClick={handleApplyFilters}
-                      className={commonStyles.applyBtn}
-                    >
+                    <button onClick={handleApplyFilters} className={commonStyles.applyBtn}>
                       Apply
                     </button>
                   </div>
@@ -508,28 +520,15 @@ const ManagePermissions = () => {
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={[
-              "rbac.read",
-              "rbac.permission_export",
-            ]}
-            match="ALL"
-          >
+          <PermissionGuard capabilities={["rbac.read", "rbac.permission_export"]} match="ALL">
             <button
               type="button"
 
               className={commonStyles.secondaryBtn}
 
-              disabled={
-                selection.disabled ||
-                !visibleKeys.length
-              }
+              disabled={selection.disabled || !visibleKeys.length}
 
-              title={
-                !visibleKeys.length
-                  ? "Select at least one export column"
-                  : selection.title
-              }
+              title={!visibleKeys.length ? "Select at least one export column" : selection.title}
 
               onClick={handleExport}
             >
@@ -579,16 +578,18 @@ const ManagePermissions = () => {
             )}
           </div>
 
-          {(canAccess("rbac.manage") && isSuperAdmin) && (<button
-            onClick={() => {
-              if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
-              setSelectedPermission(null);
-              setIsModalOpen(true);
-            }}
-            className={commonStyles.primaryBtn}
-          >
-            <Plus size={18} /> Add Permission
-          </button>)}
+          {canAccess("rbac.manage") && isSuperAdmin && (
+            <button
+              onClick={() => {
+                if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
+                setSelectedPermission(null);
+                setIsModalOpen(true);
+              }}
+              className={commonStyles.primaryBtn}
+            >
+              <Plus size={18} /> Add Permission
+            </button>
+          )}
         </div>
       </div>
 
@@ -624,26 +625,32 @@ const ManagePermissions = () => {
               onSort={(key) => {
                 setSortConfig((prev) => ({
                   key,
-                  direction:
-                    prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                  direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
                 }));
               }}
             />
           )}
         </div>
         {!isLoading && !isError && totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={filteredData.length}
-            onPageChange={setCurrentPage}
-            itemName="permissions"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={filteredData.length}
+              onPageChange={setCurrentPage}
+              itemName="permissions"
+            />
+          </div>
         )}
       </div>
 
       <Modal
-        isOpen={isModalOpen && (selectedPermission ? (canAccess("rbac.manage") && isSuperAdmin) : (canAccess("rbac.manage") && isSuperAdmin))}
+        isOpen={
+          isModalOpen &&
+          (selectedPermission
+            ? canAccess("rbac.manage") && isSuperAdmin
+            : canAccess("rbac.manage") && isSuperAdmin)
+        }
         onClose={() => setIsModalOpen(false)}
         title="Add New Permission"
         compact

@@ -66,8 +66,12 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* --- 4 Boxes in One Row (Exact Photo Design) --- */
@@ -85,8 +89,12 @@
   border-radius: 16px;
   padding: 18px 18px;
   border: 1px solid #edf2f7;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 4px 12px rgba(0, 0, 0, 0.02);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 4px 12px rgba(0, 0, 0, 0.02);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -201,7 +209,9 @@
   border-radius: 16px;
   padding: 22px 22px;
   border: 1px solid #edf2f7;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 4px 12px rgba(0, 0, 0, 0.02);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 4px 12px rgba(0, 0, 0, 0.02);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -213,7 +223,9 @@
   border-radius: 16px;
   padding: 22px 22px;
   border: 1px solid #edf2f7;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 4px 12px rgba(0, 0, 0, 0.02);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 4px 12px rgba(0, 0, 0, 0.02);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -366,12 +378,14 @@
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
   z-index: 10;
 }
 
 .barTooltip::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -4px;
   left: 50%;
@@ -490,9 +504,15 @@
 }
 
 @keyframes pulseAmber {
-  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
-  70% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
 }
 
 .emptyQueryBox {
@@ -589,7 +609,8 @@
     font-size: 1.45rem;
   }
 
-  .mainPanel, .sidePanel {
+  .mainPanel,
+  .sidePanel {
     padding: 16px 14px;
     border-radius: 14px;
   }
@@ -638,7 +659,8 @@
   container-type: inline-size;
 }
 
-.statLabel, .statSubtitle {
+.statLabel,
+.statSubtitle {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -649,7 +671,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.panelHeader, .filterGroup, .queryTop, .queryMeta {
+.panelHeader,
+.filterGroup,
+.queryTop,
+.queryMeta {
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -674,9 +699,16 @@
   min-width: 0;
 }
 
-.barCol { min-width: 0; }
-.barCol:focus-visible .barTooltip { opacity: 1; }
-.refreshBtn:disabled { cursor: not-allowed; opacity: 0.7; }
+.barCol {
+  min-width: 0;
+}
+.barCol:focus-visible .barTooltip {
+  opacity: 1;
+}
+.refreshBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
 .badgeUnavailable {
   composes: badgeSuccess;
   background-color: #f1f5f9;
@@ -691,15 +723,30 @@
 
 /* Respond to the available dashboard width, including the expanded sidebar. */
 @container (max-width: 1050px) {
-  .lowerGrid { grid-template-columns: 1fr; }
-  .statsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lowerGrid {
+    grid-template-columns: 1fr;
+  }
+  .statsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @container (max-width: 480px) {
-  .statsGrid { grid-template-columns: 1fr; }
-  .filterGroup { width: 100%; margin-left: 0; }
-  .dateSelect, .totalBookingsBadge { width: 100%; box-sizing: border-box; }
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
+  .filterGroup {
+    width: 100%;
+    margin-left: 0;
+  }
+  .dateSelect,
+  .totalBookingsBadge {
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 @media (max-width: 768px) {
-  .statsGrid { grid-template-columns: 1fr; }
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
 }

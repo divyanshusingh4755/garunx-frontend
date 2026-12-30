@@ -9,13 +9,7 @@ import {
   fetchAllCities,
   uploadLocationImage,
 } from "../../services/locationServices";
-import {
-  Pencil,
-  Check,
-  X,
-  Image as ImageIcon,
-  Upload,
-} from "lucide-react";
+import { Pencil, Check, X, Image as ImageIcon, Upload } from "lucide-react";
 import Loader from "../../components/UI/Loader/Loader";
 import { toast } from "react-hot-toast";
 import RichTextEditor from "../../components/UI/RichTextEditor";
@@ -33,7 +27,12 @@ const LocationDetail = () => {
   const imageInput = useRef(null);
 
   // --- 📡 FETCH LOCATION DETAILS ---
-  const { data, isLoading: locLoading, isError: locError, error: locationError } = useQuery({
+  const {
+    data,
+    isLoading: locLoading,
+    isError: locError,
+    error: locationError,
+  } = useQuery({
     queryKey: ["location", id],
     queryFn: () => fetchLocationById(id),
     enabled: !!id && id !== "undefined",
@@ -45,7 +44,11 @@ const LocationDetail = () => {
   });
 
   const currentStateId = editingField === "state" ? editValue : data?.stateId;
-  const { data: filteredCities = [], isLoading: citiesLoading, isError: citiesError } = useQuery({
+  const {
+    data: filteredCities = [],
+    isLoading: citiesLoading,
+    isError: citiesError,
+  } = useQuery({
     queryKey: ["locationDetailCities", currentStateId],
     queryFn: async () => {
       const cities = [];
@@ -115,7 +118,7 @@ const LocationDetail = () => {
   const stateName = useMemo(() => {
     const s = states.find((st) => st.id === data?.stateId);
     let finalState = s?.state || s?.name || data?.state;
-    if (typeof finalState === 'object' && finalState !== null) {
+    if (typeof finalState === "object" && finalState !== null) {
       finalState = finalState.name || finalState.state || finalState.id || finalState._id;
     }
     return finalState || "N/A";
@@ -124,32 +127,36 @@ const LocationDetail = () => {
   const cityName = useMemo(() => {
     const c = filteredCities.find((ct) => ct.id === data?.cityId);
     let finalCity = c?.city || c?.name || data?.city;
-    if (typeof finalCity === 'object' && finalCity !== null) {
+    if (typeof finalCity === "object" && finalCity !== null) {
       finalCity = finalCity.name || finalCity.city || finalCity.id || finalCity._id;
     }
     return finalCity || "N/A";
   }, [filteredCities, data?.cityId, data?.city]);
 
-  const detailFields = useMemo(() => [
-    { label: "Location Name", key: "name", value: data?.name },
-    { label: "Pincode", key: "pincode", value: data?.pincode },
-    { label: "State", key: "state", value: stateName },
-    { label: "City", key: "city", value: cityName },
-    {
-      label: "Full Address",
-      key: "fullAddress",
-      value: data?.fullAddress || data?.address,
-    },
-    {
-      label: "Description",
-      key: "description",
-      value: data?.description,
-      type: "html",
-    },
-  ], [data, stateName, cityName]);
+  const detailFields = useMemo(
+    () => [
+      { label: "Location Name", key: "name", value: data?.name },
+      { label: "Pincode", key: "pincode", value: data?.pincode },
+      { label: "State", key: "state", value: stateName },
+      { label: "City", key: "city", value: cityName },
+      {
+        label: "Full Address",
+        key: "fullAddress",
+        value: data?.fullAddress || data?.address,
+      },
+      {
+        label: "Description",
+        key: "description",
+        value: data?.description,
+        type: "html",
+      },
+    ],
+    [data, stateName, cityName],
+  );
 
   if (locLoading) return <Loader fullPage={true} text="Loading Location Details..." />;
-  if (locError && !data && locationError?.response?.status !== 404) return <div className={styles.container}>Unable to load location details.</div>;
+  if (locError && !data && locationError?.response?.status !== 404)
+    return <div className={styles.container}>Unable to load location details.</div>;
   if (!data) return <div className={styles.container}>Location not found.</div>;
 
   return (
@@ -169,7 +176,10 @@ const LocationDetail = () => {
         <div className={styles.detailsContentWrapper}>
           <div className={styles.detailsGridContainer}>
             {detailFields.map((field) => (
-              <div key={field.key} className={`${styles.detailRow} ${editingField === field.key && (field.type === "html" || changingState) ? styles.expandedEditor : ""}`}>
+              <div
+                key={field.key}
+                className={`${styles.detailRow} ${editingField === field.key && (field.type === "html" || changingState) ? styles.expandedEditor : ""}`}
+              >
                 <div className={styles.inlineRowWrapper}>
                   <label className={styles.fieldLabel}>{field.label}</label>
                   <div className={styles.fieldValueWrapper}>
@@ -184,7 +194,9 @@ const LocationDetail = () => {
                               disabled={statesLoading || mutation.isPending}
                               onChange={(e) => {
                                 setEditValue(e.target.value);
-                                setEditCityId(e.target.value === data?.stateId ? data?.cityId || "" : "");
+                                setEditCityId(
+                                  e.target.value === data?.stateId ? data?.cityId || "" : "",
+                                );
                               }}
                             >
                               <option value="">Select State</option>
@@ -195,11 +207,27 @@ const LocationDetail = () => {
                               ))}
                             </select>
                             {changingState && (
-                              <select className={styles.inlineSelect} aria-label="City in selected state"
-                                value={editCityId} disabled={citiesLoading || citiesError || !editValue || mutation.isPending}
-                                onChange={(e) => setEditCityId(e.target.value)}>
-                                <option value="">{citiesLoading ? "Loading cities..." : citiesError ? "Unable to load cities" : "Select City"}</option>
-                                {filteredCities.map((c) => <option key={c.id} value={c.id}>{c.city || c.name}</option>)}
+                              <select
+                                className={styles.inlineSelect}
+                                aria-label="City in selected state"
+                                value={editCityId}
+                                disabled={
+                                  citiesLoading || citiesError || !editValue || mutation.isPending
+                                }
+                                onChange={(e) => setEditCityId(e.target.value)}
+                              >
+                                <option value="">
+                                  {citiesLoading
+                                    ? "Loading cities..."
+                                    : citiesError
+                                      ? "Unable to load cities"
+                                      : "Select City"}
+                                </option>
+                                {filteredCities.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.city || c.name}
+                                  </option>
+                                ))}
                               </select>
                             )}
                           </div>
@@ -241,13 +269,29 @@ const LocationDetail = () => {
                           />
                         )}
                         <div className={styles.editActions}>
-                          <PermissionGuard capability="location.update"><button type="button" className={styles.saveIcon} aria-label={`Save ${field.label}`}
-                            disabled={mutation.isPending || uploading || (changingState && (!editCityId || citiesLoading || citiesError)) || ((field.key === "state" || field.key === "city") && !editValue)}
-                            onClick={() => handleUpdate(field.key)}>
-                            <Check size={16} />
-                          </button></PermissionGuard>
-                          <button type="button" className={styles.cancelIcon} aria-label={`Cancel ${field.label}`}
-                            disabled={mutation.isPending} onClick={() => setEditingField(null)}>
+                          <PermissionGuard capability="location.update">
+                            <button
+                              type="button"
+                              className={styles.saveIcon}
+                              aria-label={`Save ${field.label}`}
+                              disabled={
+                                mutation.isPending ||
+                                uploading ||
+                                (changingState && (!editCityId || citiesLoading || citiesError)) ||
+                                ((field.key === "state" || field.key === "city") && !editValue)
+                              }
+                              onClick={() => handleUpdate(field.key)}
+                            >
+                              <Check size={16} />
+                            </button>
+                          </PermissionGuard>
+                          <button
+                            type="button"
+                            className={styles.cancelIcon}
+                            aria-label={`Cancel ${field.label}`}
+                            disabled={mutation.isPending}
+                            onClick={() => setEditingField(null)}
+                          >
                             <X size={16} />
                           </button>
                         </div>
@@ -262,24 +306,29 @@ const LocationDetail = () => {
                             }}
                           />
                         ) : (
-                          <span className={styles.fieldValue}>
-                            {field.value || "N/A"}
-                          </span>
+                          <span className={styles.fieldValue}>{field.value || "N/A"}</span>
                         )}
-                        <PermissionGuard capability="location.update"><button type="button" className={styles.editIconSmall} aria-label={`Edit ${field.label}`}
-                          disabled={mutation.isPending || uploading}
-                          onClick={() => {
-                            setEditCityId(data?.cityId || "");
-                            setEditingField(field.key);
-                            setEditValue(
-                              field.key === "state"
-                                ? data?.stateId
-                                : field.key === "city"
-                                  ? data?.cityId
-                                  : field.value || ""
-                            );
-                          }}
-                        ><Pencil size={14} /></button></PermissionGuard>
+                        <PermissionGuard capability="location.update">
+                          <button
+                            type="button"
+                            className={styles.editIconSmall}
+                            aria-label={`Edit ${field.label}`}
+                            disabled={mutation.isPending || uploading}
+                            onClick={() => {
+                              setEditCityId(data?.cityId || "");
+                              setEditingField(field.key);
+                              setEditValue(
+                                field.key === "state"
+                                  ? data?.stateId
+                                  : field.key === "city"
+                                    ? data?.cityId
+                                    : field.value || "",
+                              );
+                            }}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </PermissionGuard>
                       </div>
                     )}
                   </div>
@@ -291,10 +340,13 @@ const LocationDetail = () => {
           <div className={styles.imageSectionBottom}>
             <label className={styles.fieldLabel}>Location Image</label>
             <div className={styles.fieldValueWrapper}>
-              <button type="button" className={styles.detailImageContainer}
-                aria-label="Change location image" disabled={uploading || mutation.isPending}
-                onClick={() => imageInput.current?.click()}>
-
+              <button
+                type="button"
+                className={styles.detailImageContainer}
+                aria-label="Change location image"
+                disabled={uploading || mutation.isPending}
+                onClick={() => imageInput.current?.click()}
+              >
                 {data?.image ? (
                   <div className={styles.detailImageWrapper}>
                     <img
@@ -314,7 +366,13 @@ const LocationDetail = () => {
                   </div>
                 )}
               </button>
-              <input ref={imageInput} type="file" hidden accept="image/*" onChange={handleImageUpdate} />
+              <input
+                ref={imageInput}
+                type="file"
+                hidden
+                accept="image/*"
+                onChange={handleImageUpdate}
+              />
             </div>
           </div>
         </div>

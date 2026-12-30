@@ -1,11 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import {
-  forgotPassword,
-  resetPassword,
-  verifyOtp,
-} from "../../../services/authServices";
+import { forgotPassword, resetPassword, verifyOtp } from "../../../services/authServices";
 import { toast } from "react-hot-toast";
 import Button from "../../../components/UI/Button/Button";
 import logo from "../../../assets/images/gx-logo.png";
@@ -45,8 +41,7 @@ export const ForgotPassword = () => {
     },
   });
 
-  const isBusy = sendMutation.isPending || verifyMutation.isPending ||
-    resetMutation.isPending;
+  const isBusy = sendMutation.isPending || verifyMutation.isPending || resetMutation.isPending;
 
   const onSubmitEmail = (e) => {
     e.preventDefault();
@@ -70,9 +65,15 @@ export const ForgotPassword = () => {
   const onSubmitReset = (e) => {
     e.preventDefault();
     if (isBusy || !userId) return;
-    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) ||
-      !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      toast.error("Password must include at least 8 characters, uppercase, lowercase and a number.");
+    if (
+      newPassword.length < 8 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
+      toast.error(
+        "Password must include at least 8 characters, uppercase, lowercase and a number.",
+      );
       return;
     }
     resetMutation.mutate({ userId, newPassword });
@@ -171,7 +172,9 @@ export const ForgotPassword = () => {
           {/* STEP 3: NEW PASSWORD */}
           {step === 3 && (
             <form onSubmit={onSubmitReset}>
-              <p className="authSubtitle">At least 8 characters, including uppercase, lowercase and a number.</p>
+              <p className="authSubtitle">
+                At least 8 characters, including uppercase, lowercase and a number.
+              </p>
               <div className="inputGroup">
                 <input
                   id="recovery-password"

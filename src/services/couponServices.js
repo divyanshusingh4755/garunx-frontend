@@ -11,10 +11,7 @@ const handleError = (error, defaultMsg) => {
 export const createCoupon = async (couponData) => {
   const tid = toast.loading("Creating new coupon...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_COUPON,
-      couponData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_COUPON, couponData);
     toast.success("Coupon created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -41,10 +38,7 @@ export const updateCoupon = async (id, data) => {
   const tid = toast.loading("Updating coupon details...");
   try {
     const { _id, __v, createdAt: _createdAt, updatedAt: _updatedAt, ...restOfData } = data;
-    const response = await axiosInstance.put(
-      API_ENDPOINTS.UPDATE_COUPON(id),
-      restOfData,
-    );
+    const response = await axiosInstance.put(API_ENDPOINTS.UPDATE_COUPON(id), restOfData);
     toast.success("Coupon updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -56,20 +50,14 @@ export const updateCoupon = async (id, data) => {
 // 4. Toggle Coupon Status
 export const toggleCouponStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating coupon..." : "Deactivating coupon...",
-  );
+  const tid = toast.loading(newStatus ? "Activating coupon..." : "Deactivating coupon...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_COUPON_STATUS(id),
-      { isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_COUPON_STATUS(id), {
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `Coupon ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`Coupon ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update coupon status");

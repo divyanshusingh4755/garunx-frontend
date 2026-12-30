@@ -3,7 +3,7 @@
   display: flex;
   min-height: 100vh;
   width: 100%;
-  background-color: #F4F7FE; /* Figma Light Background */
+  background-color: #f4f7fe; /* Figma Light Background */
   overflow-x: hidden;
 }
 
@@ -11,7 +11,7 @@
 .mainWrapper {
   flex: 1;
   /* Desktop default margin jab sidebar 260px ho */
-  margin-left: 260px; 
+  margin-left: 260px;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -34,7 +34,7 @@
   width: 100%;
   /* Ye padding ensure karti hai ki content header ke niche na dabe */
   /* Agar header height 80px hai, toh ye 80px hi rakho */
-  padding-top: 80px; 
+  padding-top: 80px;
   background-color: #fff;
   padding-left: 10px;
   padding-right: 25px;
@@ -51,7 +51,7 @@
 
   .content {
     /* Mobile par thodi kam padding for small screens */
-    padding-top: 80px; 
+    padding-top: 80px;
     padding-left: 15px;
     padding-right: 15px;
   }

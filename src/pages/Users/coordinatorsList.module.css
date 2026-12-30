@@ -4,11 +4,19 @@
   min-width: 0;
 }
 
-.actions { min-width: 0; }
-.search { min-width: 0; }
-.search input { max-width: 100%; }
+.actions {
+  min-width: 0;
+}
+.search {
+  min-width: 0;
+}
+.search input {
+  max-width: 100%;
+}
 
-.card { min-width: 0; }
+.card {
+  min-width: 0;
+}
 .tableScroll {
   width: 100%;
   min-width: 0;
@@ -16,15 +24,30 @@
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 #f1f5f9;
 }
-.tableScroll table { min-width: 760px; }
+.tableScroll table {
+  min-width: 760px;
+}
 .tableScroll table th:first-child,
-.tableScroll table td:first-child { text-align: center; }
-.tableScroll table th:first-child > div { justify-content: center; }
-.tableScroll table input[type="checkbox"] { vertical-align: middle; }
-.userLink { text-decoration: none; }
-.userLink:hover { text-decoration: underline; }
+.tableScroll table td:first-child {
+  text-align: center;
+}
+.tableScroll table th:first-child > div {
+  justify-content: center;
+}
+.tableScroll table input[type="checkbox"] {
+  vertical-align: middle;
+}
+.userLink {
+  text-decoration: none;
+}
+.userLink:hover {
+  text-decoration: underline;
+}
 
-.paginationShell { margin-top: auto; padding-top: 12px; }
+.paginationShell {
+  margin-top: auto;
+  padding-top: 12px;
+}
 .paginationShell > div {
   position: static;
   padding: 0 8px;
@@ -34,7 +57,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #1089CB;
+  background: #1089cb;
 }
 .closeButton {
   display: inline-flex;
@@ -45,8 +68,13 @@
   color: inherit;
   cursor: pointer;
 }
-.filterFooter { margin-top: 0; }
-.page button:disabled { cursor: not-allowed; opacity: 0.55; }
+.filterFooter {
+  margin-top: 0;
+}
+.page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 .errorState {
   padding: 20px 12px;
   display: flex;
@@ -59,11 +87,32 @@
 }
 
 @media (max-width: 768px) {
-  .card.card { padding: 5px 12px 12px; }
-  .actions.actions { width: 100%; margin-left: 0; justify-content: flex-start; position: relative; gap: 8px; }
-  .search { flex-basis: 100%; }
-  .search input { width: 100%; }
-  .popupAnchor.popupAnchor { position: static; }
-  .filterPopup.filterPopup, .columnPopup.columnPopup { top: calc(100% + 5px); right: 0; max-width: 100%; }
-  .paginationShell > div { padding: 12px 8px; }
+  .card.card {
+    padding: 5px 12px 12px;
+  }
+  .actions.actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    position: relative;
+    gap: 8px;
+  }
+  .search {
+    flex-basis: 100%;
+  }
+  .search input {
+    width: 100%;
+  }
+  .popupAnchor.popupAnchor {
+    position: static;
+  }
+  .filterPopup.filterPopup,
+  .columnPopup.columnPopup {
+    top: calc(100% + 5px);
+    right: 0;
+    max-width: 100%;
+  }
+  .paginationShell > div {
+    padding: 12px 8px;
+  }
 }

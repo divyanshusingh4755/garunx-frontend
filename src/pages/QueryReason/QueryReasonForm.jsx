@@ -47,7 +47,7 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!(canAccess(editData?._id ? "faq.update" : "faq.create"))) return;
+    if (!canAccess(editData?._id ? "faq.update" : "faq.create")) return;
     if (!formData.name.trim()) return toast.error("Query reason is required");
     if (!formData.displayOrder) return toast.error("Display order is required");
 
@@ -56,9 +56,15 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
 
     const currentFaqType = formData.faqType || "User_Query";
     const isDuplicate = existingData?.some(
-      (item) => item.displayOrder === orderNum && (item.faqType || "User_Query") === currentFaqType && item._id !== editData?._id
+      (item) =>
+        item.displayOrder === orderNum &&
+        (item.faqType || "User_Query") === currentFaqType &&
+        item._id !== editData?._id,
     );
-    if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another ${currentFaqType} query.`);
+    if (isDuplicate)
+      return toast.error(
+        `Display order ${orderNum} is already assigned to another ${currentFaqType} query.`,
+      );
 
     const payload = {
       ...formData,
@@ -80,12 +86,7 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
               <label>
                 <Tag size={14} /> TYPE *
               </label>
-              <select
-                name="faqType"
-                value={formData.faqType}
-                onChange={handleChange}
-                required
-              >
+              <select name="faqType" value={formData.faqType} onChange={handleChange} required>
                 <option value="User_Query">User Query</option>
                 <option value="Coordinator_Query">Coordinator Query</option>
               </select>
@@ -124,7 +125,12 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
         </div>
 
         <div className={styles.formActions}>
-          <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={mutation.isPending}>
+          <button
+            type="button"
+            className={styles.cancelBtn}
+            onClick={onClose}
+            disabled={mutation.isPending}
+          >
             Cancel
           </button>
           <button type="submit" className={styles.submitBtn} disabled={mutation.isPending}>
@@ -132,8 +138,10 @@ const QueryReasonForm = ({ editData, existingData = [], onClose, onSuccess }) =>
               <>
                 <Loader2 size={16} className={styles.spinner} /> Saving...
               </>
+            ) : editData?._id ? (
+              "Update"
             ) : (
-              editData?._id ? "Update" : "Create"
+              "Create"
             )}
           </button>
         </div>

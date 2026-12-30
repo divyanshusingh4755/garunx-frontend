@@ -27,7 +27,7 @@ export const togglePermissionStatus = async ({ id, isActive }) => {
 
 // Fetch all roles
 export const fetchAllRoles = async (params) => {
-  const response = await axiosInstance.get('/rbac/roles', { params });
+  const response = await axiosInstance.get("/rbac/roles", { params });
   return response.data;
 };
 
@@ -39,7 +39,7 @@ export const getRoleById = async (id) => {
 
 // Create a new role
 export const createRole = async (payload) => {
-  const response = await axiosInstance.post('/rbac/roles', payload);
+  const response = await axiosInstance.post("/rbac/roles", payload);
   return response.data;
 };
 
@@ -60,7 +60,6 @@ export const assignRolesToUser = async ({ userId, roles }) => {
   const response = await axiosInstance.put(`/rbac/users/${userId}/roles`, { roleIds: roles });
   return response.data;
 };
-
 
 export const fetchUserAccess = async (userId) => {
   const response = await axiosInstance.get(`/rbac/users/${userId}/access`);

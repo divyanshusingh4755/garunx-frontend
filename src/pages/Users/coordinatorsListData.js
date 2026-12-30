@@ -10,7 +10,13 @@ export function normalizeFilters(filters) {
   return { search: (filters.search || "").trim(), phoneNumber: (filters.phoneNumber || "").trim() };
 }
 
-export function buildCoordinatorListParams({ page, limit = COORDINATORS_PAGE_SIZE, status, filters, sort }) {
+export function buildCoordinatorListParams({
+  page,
+  limit = COORDINATORS_PAGE_SIZE,
+  status,
+  filters,
+  sort,
+}) {
   return {
     page,
     limit,
@@ -25,10 +31,16 @@ export function buildCoordinatorListParams({ page, limit = COORDINATORS_PAGE_SIZ
 
 export function readCoordinatorPage(response) {
   const p = response?.pagination;
-  if (response?.success !== true || !Array.isArray(response.data) ||
-    !Number.isInteger(p?.total) || p.total < 0 ||
-    !Number.isInteger(p.page) || p.page < 1 ||
-    !Number.isInteger(p.pages) || p.pages < 0) {
+  if (
+    response?.success !== true ||
+    !Array.isArray(response.data) ||
+    !Number.isInteger(p?.total) ||
+    p.total < 0 ||
+    !Number.isInteger(p.page) ||
+    p.page < 1 ||
+    !Number.isInteger(p.pages) ||
+    p.pages < 0
+  ) {
     throw new Error(response?.message || "Invalid coordinators response");
   }
   return { coordinators: response.data, total: p.total, page: p.page, pages: Math.max(1, p.pages) };
@@ -52,9 +64,14 @@ export async function loadCoordinatorPage(options, { fetchUsers, lookupPhone }) 
     const row = response.data;
     const term = filters.search.toLowerCase();
     const searchable = [row.fullName, row.email, row.phoneNumber, row.userReference];
-    const matches = row.isComplete === true && row.phoneNumber === filters.phoneNumber &&
+    const matches =
+      row.isComplete === true &&
+      row.phoneNumber === filters.phoneNumber &&
       (options.status === "All" || row.isActive === (options.status === "Active")) &&
-      (!term || searchable.some(value => typeof value === "string" && value.toLowerCase().includes(term)));
+      (!term ||
+        searchable.some(
+          (value) => typeof value === "string" && value.toLowerCase().includes(term),
+        ));
     return { coordinators: matches ? [row] : [], total: matches ? 1 : 0, page: 1, pages: 1 };
   }
   const params = buildCoordinatorListParams(options);
@@ -71,7 +88,7 @@ export function pageUserIds(rows) {
 }
 
 export function selectedPageIds(rows, selectedIds) {
-  return pageUserIds(rows).filter(id => selectedIds.includes(id));
+  return pageUserIds(rows).filter((id) => selectedIds.includes(id));
 }
 
 export function exportUserIds(rows, selectedIds) {

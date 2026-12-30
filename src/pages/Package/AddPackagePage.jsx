@@ -44,9 +44,7 @@ const AddPackagePage = () => {
     } else if (raw?.data && Array.isArray(raw.data)) {
       list = raw.data;
     } else if (typeof raw === "object" && raw !== null) {
-      const possibleKeys = Object.keys(raw).filter((k) =>
-        Array.isArray(raw[k]),
-      );
+      const possibleKeys = Object.keys(raw).filter((k) => Array.isArray(raw[k]));
       if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
     }
     return list;
@@ -111,9 +109,7 @@ const AddPackagePage = () => {
       const id = findId(res);
 
       if (id) {
-        toast.success(
-          "Package created! Now add services, locations and pricing.",
-        );
+        toast.success("Package created! Now add services, locations and pricing.");
         navigate(`/packages/${id}`);
       } else {
         navigate("/packages");
@@ -129,17 +125,12 @@ const AddPackagePage = () => {
     <div className={styles.pageContainer}>
       {isCategoriesLoading && <Loader fullPage={true} text="Loading Categories..." />}
       <div className={styles.header}>
-        <button
-          onClick={() => navigate("/packages")}
-          className={styles.backBtn}
-        >
+        <button onClick={() => navigate("/packages")} className={styles.backBtn}>
           <ArrowLeft size={20} />
         </button>
         <div>
           <h1 className={styles.title}>Create New Package</h1>
-          <p className={styles.subtitle}>
-            Fill in the basic details to launch your package
-          </p>
+          <p className={styles.subtitle}>Fill in the basic details to launch your package</p>
         </div>
       </div>
 
@@ -157,9 +148,7 @@ const AddPackagePage = () => {
                 className="gx-input"
                 placeholder="e.g. Premium Package"
                 value={packageData.name}
-                onChange={(e) =>
-                  setPackageData({ ...packageData, name: e.target.value })
-                }
+                onChange={(e) => setPackageData({ ...packageData, name: e.target.value })}
                 required
               />
             </div>
@@ -168,9 +157,7 @@ const AddPackagePage = () => {
               <select
                 className="gx-select"
                 value={packageData.categoryId}
-                onChange={(e) =>
-                  setPackageData({ ...packageData, categoryId: e.target.value })
-                }
+                onChange={(e) => setPackageData({ ...packageData, categoryId: e.target.value })}
                 required
               >
                 <option value="">Select Category</option>
@@ -222,9 +209,7 @@ const AddPackagePage = () => {
             <label className="gx-label">FULL DESCRIPTION</label>
             <RichTextEditor
               value={packageData.fullDescription}
-              onChange={(html) =>
-                setPackageData({ ...packageData, fullDescription: html })
-              }
+              onChange={(html) => setPackageData({ ...packageData, fullDescription: html })}
               placeholder="Detailed package explanation..."
             />
           </div>
@@ -236,9 +221,7 @@ const AddPackagePage = () => {
                 <label className={styles.uploadStrip}>
                   <Plus size={20} />
                   <span>
-                    {packageData.thumbnailImage
-                      ? "Change Thumbnail"
-                      : "Upload Thumbnail"}
+                    {packageData.thumbnailImage ? "Change Thumbnail" : "Upload Thumbnail"}
                   </span>
                   <input
                     type="file"
@@ -248,16 +231,11 @@ const AddPackagePage = () => {
                 </label>
                 {packageData.thumbnailImage && (
                   <div className={styles.previewBox}>
-                    <img
-                      src={packageData.thumbnailImage}
-                      alt="Thumbnail Preview"
-                    />
+                    <img src={packageData.thumbnailImage} alt="Thumbnail Preview" />
                     <button
                       type="button"
                       className={styles.removeImg}
-                      onClick={() =>
-                        setPackageData({ ...packageData, thumbnailImage: "" })
-                      }
+                      onClick={() => setPackageData({ ...packageData, thumbnailImage: "" })}
                     >
                       <X size={12} />
                     </button>
@@ -271,16 +249,8 @@ const AddPackagePage = () => {
               <div className={styles.uploadContainer}>
                 <label className={styles.uploadStrip}>
                   <Plus size={20} />
-                  <span>
-                    {packageData.bannerImage
-                      ? "Change Banner"
-                      : "Upload Banner"}
-                  </span>
-                  <input
-                    type="file"
-                    hidden
-                    onChange={(e) => handleImageUpload(e, "bannerImage")}
-                  />
+                  <span>{packageData.bannerImage ? "Change Banner" : "Upload Banner"}</span>
+                  <input type="file" hidden onChange={(e) => handleImageUpload(e, "bannerImage")} />
                 </label>
                 {packageData.bannerImage && (
                   <div className={styles.previewBox}>
@@ -288,9 +258,7 @@ const AddPackagePage = () => {
                     <button
                       type="button"
                       className={styles.removeImg}
-                      onClick={() =>
-                        setPackageData({ ...packageData, bannerImage: "" })
-                      }
+                      onClick={() => setPackageData({ ...packageData, bannerImage: "" })}
                     >
                       <X size={12} />
                     </button>
@@ -301,18 +269,10 @@ const AddPackagePage = () => {
           </div>
 
           <div className={styles.footerActions}>
-            <button
-              type="button"
-              className="gx-btn-neutral"
-              onClick={() => navigate("/packages")}
-            >
+            <button type="button" className="gx-btn-neutral" onClick={() => navigate("/packages")}>
               Cancel
             </button>
-            <button
-              type="submit"
-              className="gx-btn-primary"
-              disabled={isSubmitting}
-            >
+            <button type="submit" className="gx-btn-primary" disabled={isSubmitting}>
               {isSubmitting ? (
                 <>
                   <Loader2 className="gx-spin" size={18} /> Saving...

@@ -2,10 +2,7 @@ import { usePermission } from "../../hooks/usePermission";
 import detailUI from "../../styles/adminDetail.module.css";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import React, {
-  useState,
-  useMemo,
-} from "react";
+import React, { useState, useMemo } from "react";
 
 import {
   FAQ_LIST_QUERY_KEY,
@@ -27,10 +24,7 @@ import {
   Check,
 } from "lucide-react";
 
-import {
-  updateFAQ,
-  toggleFAQStatus,
-} from "../../services/faqServices";
+import { updateFAQ, toggleFAQStatus } from "../../services/faqServices";
 
 import usersStyles from "../Users/users.module.css";
 import Table from "../../components/UI/Table/Table";
@@ -67,7 +61,12 @@ const ManageFAQ = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    debouncedSearch: appliedSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
 
     onSearch: () => {
@@ -93,13 +92,7 @@ const ManageFAQ = () => {
   });
 
   // --- Fetch Data ---
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: FAQ_LIST_QUERY_KEY,
 
     queryFn: fetchCompleteFAQList,
@@ -111,13 +104,9 @@ const ManageFAQ = () => {
   // Exclude query reasons, but do not apply
   // search or active/inactive filters.
   const allFAQs = useMemo(() => {
-    const rows = Array.isArray(data)
-      ? data
-      : [];
+    const rows = Array.isArray(data) ? data : [];
 
-    return rows.filter(
-      item => !isQueryReason(item)
-    );
+    return rows.filter((item) => !isQueryReason(item));
   }, [data]);
 
   // Filtered and sorted display dataset.
@@ -127,28 +116,13 @@ const ManageFAQ = () => {
       status: activeStatusFilter,
       sortConfig,
     });
-  }, [
-    allFAQs,
-    appliedSearch,
-    activeStatusFilter,
-    sortConfig,
-  ]);
+  }, [allFAQs, appliedSearch, activeStatusFilter, sortConfig]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(faqs.length / 17)
-  );
+  const totalPages = Math.max(1, Math.ceil(faqs.length / 17));
 
-  const pageToShow = Math.min(
-    currentPage,
-    totalPages
-  );
+  const pageToShow = Math.min(currentPage, totalPages);
 
-  const pageRows = faqs.slice(
-    (pageToShow - 1) * 17,
-    pageToShow * 17
-  );
-
+  const pageRows = faqs.slice((pageToShow - 1) * 17, pageToShow * 17);
 
   const updateMutation = useMutation({
     mutationFn: (payload) => updateFAQ(selectedFAQ._id?.$oid || selectedFAQ._id, payload),
@@ -157,7 +131,7 @@ const ManageFAQ = () => {
       const newData = updatedData.data || updatedData;
       setSelectedFAQ(newData);
       setEditingField(null);
-    }
+    },
   });
 
   const statusMutation = useMutation({
@@ -179,17 +153,24 @@ const ManageFAQ = () => {
   };
 
   const handleInlineUpdate = (key) => {
-    if (!(canAccess("faq.update"))) return;
+    if (!canAccess("faq.update")) return;
     if (!editValue.toString().trim()) return toast.error("Value cannot be empty");
 
     if (key === "displayOrder") {
       const orderNum = Number(editValue);
-      if (isNaN(orderNum) || orderNum < 1) return toast.error("Display order must be a valid number");
+      if (isNaN(orderNum) || orderNum < 1)
+        return toast.error("Display order must be a valid number");
       const currentFaqType = selectedFAQ.faqType || "User";
       const isDuplicate = allFAQs.some(
-        (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id)
+        (item) =>
+          item.displayOrder === orderNum &&
+          (item.faqType || "User") === currentFaqType &&
+          (item._id?.$oid || item._id) !== (selectedFAQ._id?.$oid || selectedFAQ._id),
       );
-      if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned for ${currentFaqType} FAQs.`);
+      if (isDuplicate)
+        return toast.error(
+          `Display order ${orderNum} is already assigned for ${currentFaqType} FAQs.`,
+        );
 
       updateMutation.mutate({ ...selectedFAQ, displayOrder: orderNum });
       return;
@@ -197,117 +178,119 @@ const ManageFAQ = () => {
 
     const payload = {
       ...selectedFAQ,
-      [key]: editValue
+      [key]: editValue,
     };
 
     updateMutation.mutate(payload);
   };
 
-
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter((key) => visibleKeys.includes(key))
+      .forEach((key) => {
+        const config = { ...MASTER_COLUMN_CONFIGS[key] };
+        if (!config.key) return;
 
-      if (key === "_id") {
-        config.render = (row) => (
-          <span className={styles.idText}>
-            {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
-          </span>
-        );
-      } else if (key === "name") {
-        config.render = (row) => (
-          <span
-            className={locationStyles.locationNameLink}
-            onClick={() => handleEdit(row)}
-            title={row.name}
-          >
-            {row.name || "N/A"}
-          </span>
-        );
-      } else if (key === "question") {
-        config.render = (row) => (
-          <span
-            className={locationStyles.locationNameLink}
-            onClick={() => handleEdit(row)}
-            title={row.question}
-          >
-            {row.question.length > 50 ? row.question.substring(0, 50) + "..." : row.question}
-          </span>
-        );
-      } else if (key === "faqType") {
-        config.render = (row) => {
-          let bg = "#e0f2fe";
-          let color = "#0369a1";
-          if (row.faqType === "Coordinator") {
-            bg = "#fef3c7";
-            color = "#92400e";
-          } else if (row.faqType === "User_Query") {
-            bg = "#dcfce7";
-            color = "#15803d";
-          } else if (row.faqType === "Coordinator_Query") {
-            bg = "#f3e8ff";
-            color = "#6b21a8";
-          }
-          return (
-            <span style={{
-              padding: "4px 8px",
-              borderRadius: "4px",
-              fontSize: "12px",
-              fontWeight: "600",
-              background: bg,
-              color: color
-            }}>
-              {(row.faqType || "User").replace("_", " ")}
+        if (key === "_id") {
+          config.render = (row) => (
+            <span className={styles.idText}>
+              {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
             </span>
           );
-        };
-      } else if (key === "isActive") {
-        config.render = (row) => (
-          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-            {row.isActive ? "Active" : "Inactive"}
-          </span>
-        );
-      } else if (key === "createdAt") {
-        config.render = (row) => (
-          <span className={commonStyles.cellText}>
-            {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
-          </span>
-        );
-      }
+        } else if (key === "name") {
+          config.render = (row) => (
+            <span
+              className={locationStyles.locationNameLink}
+              onClick={() => handleEdit(row)}
+              title={row.name}
+            >
+              {row.name || "N/A"}
+            </span>
+          );
+        } else if (key === "question") {
+          config.render = (row) => (
+            <span
+              className={locationStyles.locationNameLink}
+              onClick={() => handleEdit(row)}
+              title={row.question}
+            >
+              {row.question.length > 50 ? row.question.substring(0, 50) + "..." : row.question}
+            </span>
+          );
+        } else if (key === "faqType") {
+          config.render = (row) => {
+            let bg = "#e0f2fe";
+            let color = "#0369a1";
+            if (row.faqType === "Coordinator") {
+              bg = "#fef3c7";
+              color = "#92400e";
+            } else if (row.faqType === "User_Query") {
+              bg = "#dcfce7";
+              color = "#15803d";
+            } else if (row.faqType === "Coordinator_Query") {
+              bg = "#f3e8ff";
+              color = "#6b21a8";
+            }
+            return (
+              <span
+                style={{
+                  padding: "4px 8px",
+                  borderRadius: "4px",
+                  fontSize: "12px",
+                  fontWeight: "600",
+                  background: bg,
+                  color: color,
+                }}
+              >
+                {(row.faqType || "User").replace("_", " ")}
+              </span>
+            );
+          };
+        } else if (key === "isActive") {
+          config.render = (row) => (
+            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {row.isActive ? "Active" : "Inactive"}
+            </span>
+          );
+        } else if (key === "createdAt") {
+          config.render = (row) => (
+            <span className={commonStyles.cellText}>
+              {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
+            </span>
+          );
+        }
 
-      cols.push(config);
-    });
+        cols.push(config);
+      });
 
     cols.push({
       header: "Actions",
       key: "actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button
-            className={commonStyles.editBtn}
-            onClick={() => handleEdit(row)}
-            title="Edit"
-          >
+          <button className={commonStyles.editBtn} onClick={() => handleEdit(row)} title="Edit">
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn} hidden={!(canAccess("faq.status"))} disabled={!(canAccess("faq.status"))}
+            className={commonStyles.deleteBtn}
+            hidden={!canAccess("faq.status")}
+            disabled={!canAccess("faq.status")}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
-              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this FAQ?`)) {
-                if (canAccess("faq.status")) statusMutation.mutate({ id, currentStatus: row.isActive });
+              if (
+                window.confirm(
+                  `Are you sure you want to ${row.isActive ? "deactivate" : "activate"} this FAQ?`,
+                )
+              ) {
+                if (canAccess("faq.status"))
+                  statusMutation.mutate({ id, currentStatus: row.isActive });
               }
             }}
           >
-            {row.isActive ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
+            {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#1089CB" />}
           </button>
         </div>
       ),
@@ -320,16 +303,9 @@ const ManageFAQ = () => {
   const selection = useListingSelection(
     pageRows,
 
-    JSON.stringify([
-      pageToShow,
-      activeStatusFilter,
-      appliedSearch,
-      sortConfig,
-    ]),
+    JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]),
 
-    isLoading ||
-    isFetching ||
-    isError
+    isLoading || isFetching || isError,
   );
 
   const handleExport = () => selection.runExport("/faq/export", "faqIds", "FAQs_Report");
@@ -346,10 +322,7 @@ const ManageFAQ = () => {
               marginBottom: "20px",
             }}
           >
-            <button
-              onClick={handleBackToList}
-              className={commonStyles.backBtn}
-            >
+            <button onClick={handleBackToList} className={commonStyles.backBtn}>
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={detailUI.tableTitle}>FAQ Detail</h2>
@@ -360,10 +333,7 @@ const ManageFAQ = () => {
           </div>
 
           <div className={detailUI.detailsContentWrapper}>
-            <div
-              className={detailUI.detailsGridContainer}
-
-            >
+            <div className={detailUI.detailsGridContainer}>
               {/* Basic Fields */}
               {[
                 { label: "Name", key: "name", value: selectedFAQ.name },
@@ -372,16 +342,39 @@ const ManageFAQ = () => {
                 { label: "Question", key: "question", value: selectedFAQ.question },
                 { label: "Answer", key: "answer", value: selectedFAQ.answer },
               ].map((field) => (
-                <div key={field.key} className={detailUI.detailRow} style={(field.key === "question" || field.key === "answer") ? { gridColumn: "1 / -1" } : {}}>
-                  <div className={detailUI.inlineRowWrapper} style={{ alignItems: field.key === "answer" ? "flex-start" : "center" }}>
+                <div
+                  key={field.key}
+                  className={detailUI.detailRow}
+                  style={
+                    field.key === "question" || field.key === "answer"
+                      ? { gridColumn: "1 / -1" }
+                      : {}
+                  }
+                >
+                  <div
+                    className={detailUI.inlineRowWrapper}
+                    style={{ alignItems: field.key === "answer" ? "flex-start" : "center" }}
+                  >
                     <label className={detailUI.fieldLabel}>{field.label}</label>
                     <div className={detailUI.fieldValueWrapper} style={{ flex: 1 }}>
                       {editingField === field.key ? (
-                        <div className={detailUI.editInputGroup} style={{ width: "100%", maxWidth: field.key === "answer" || field.key === "question" ? "100%" : "300px" }}>
+                        <div
+                          className={detailUI.editInputGroup}
+                          style={{
+                            width: "100%",
+                            maxWidth:
+                              field.key === "answer" || field.key === "question" ? "100%" : "300px",
+                          }}
+                        >
                           {field.key === "answer" || field.key === "question" ? (
                             <textarea
                               className={detailUI.inlineInput}
-                              style={{ width: "100%", maxWidth: "100%", minHeight: field.key === "answer" ? "100px" : "50px", resize: "vertical" }}
+                              style={{
+                                width: "100%",
+                                maxWidth: "100%",
+                                minHeight: field.key === "answer" ? "100px" : "50px",
+                                resize: "vertical",
+                              }}
                               value={editValue}
                               onChange={(e) => setEditValue(e.target.value)}
                               autoFocus
@@ -420,8 +413,18 @@ const ManageFAQ = () => {
                           />
                         </div>
                       ) : (
-                        <div className={detailUI.valueWithIcon} style={{ width: "100%", justifyContent: "space-between" }}>
-                          <span className={detailUI.fieldValue} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", fontWeight: 400 }}>
+                        <div
+                          className={detailUI.valueWithIcon}
+                          style={{ width: "100%", justifyContent: "space-between" }}
+                        >
+                          <span
+                            className={detailUI.fieldValue}
+                            style={{
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-word",
+                              fontWeight: 400,
+                            }}
+                          >
                             {field.value || "---"}
                           </span>
                           <Pencil
@@ -429,7 +432,7 @@ const ManageFAQ = () => {
                             className={detailUI.editIconSmall}
                             style={{ flexShrink: 0 }}
                             onClick={() => {
-                              if (!(canAccess("faq.update"))) return;
+                              if (!canAccess("faq.update")) return;
                               setEditingField(field.key);
                               setEditValue(selectedFAQ[field.key]);
                             }}
@@ -440,7 +443,6 @@ const ManageFAQ = () => {
                   </div>
                 </div>
               ))}
-
             </div>
           </div>
         </div>
@@ -465,11 +467,13 @@ const ManageFAQ = () => {
             className={listing.search}
           />
 
-          <PermissionGuard
-            capabilities={["faq.read", "faq.export"]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["faq.read", "faq.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
             </button>
           </PermissionGuard>
@@ -505,9 +509,7 @@ const ManageFAQ = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key]
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -520,16 +522,18 @@ const ManageFAQ = () => {
             )}
           </div>
 
-          {(canAccess("faq.create")) && (<button
-            className={commonStyles.primaryBtn}
-            onClick={() => {
-              if (!(canAccess("faq.create"))) return;
-              setSelectedFAQ(null);
-              setIsModalOpen(true);
-            }}
-          >
-            <Plus size={16} /> Add FAQ
-          </button>)}
+          {canAccess("faq.create") && (
+            <button
+              className={commonStyles.primaryBtn}
+              onClick={() => {
+                if (!canAccess("faq.create")) return;
+                setSelectedFAQ(null);
+                setIsModalOpen(true);
+              }}
+            >
+              <Plus size={16} /> Add FAQ
+            </button>
+          )}
         </div>
       </div>
 
@@ -549,7 +553,14 @@ const ManageFAQ = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
             loading={isLoading || isFetching}
@@ -560,8 +571,7 @@ const ManageFAQ = () => {
               setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
               }));
             }}
           />
@@ -574,12 +584,13 @@ const ManageFAQ = () => {
               totalItems={faqs.length}
               onPageChange={setCurrentPage}
               itemName="FAQs"
-            /></div>
+            />
+          </div>
         )}
       </div>
 
       <Modal
-        isOpen={isModalOpen && (selectedFAQ ? (canAccess("faq.update")) : (canAccess("faq.create")))}
+        isOpen={isModalOpen && (selectedFAQ ? canAccess("faq.update") : canAccess("faq.create"))}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedFAQ(null);

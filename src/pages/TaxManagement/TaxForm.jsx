@@ -8,8 +8,8 @@ const generateCode = (name) => {
   return name
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "_") // Non-alphanumeric characters become underscores
-    .replace(/_+/g, "_")       // Merge multiple underscores
-    .replace(/^_|_$/g, "");     // Remove leading/trailing underscores
+    .replace(/_+/g, "_") // Merge multiple underscores
+    .replace(/^_|_$/g, ""); // Remove leading/trailing underscores
 };
 
 const TaxForm = ({ editData, onClose }) => {
@@ -23,8 +23,7 @@ const TaxForm = ({ editData, onClose }) => {
   });
 
   const mutation = useMutation({
-    mutationFn: (data) =>
-      editData?._id ? updateTax(editData._id, data) : createTax(data),
+    mutationFn: (data) => (editData?._id ? updateTax(editData._id, data) : createTax(data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["taxes"] });
       if (onClose) onClose();
@@ -44,7 +43,6 @@ const TaxForm = ({ editData, onClose }) => {
     <div className={styles.formContainer} data-compact-form>
       <form onSubmit={handleSubmit}>
         <div className={styles.formGrid} data-form-grid>
-
           <div className={styles.fieldRow} data-form-row="pair">
             <div className={styles.field} data-form-field>
               <label>
@@ -63,7 +61,15 @@ const TaxForm = ({ editData, onClose }) => {
                 }}
                 placeholder="e.g. GST 18%"
                 required
-                style={{ width: "100%", padding: "10px", border: "1px solid #e0e5f2", borderRadius: "8px", outline: "none", fontSize: "14px", color: "#2b3674" }}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  border: "1px solid #e0e5f2",
+                  borderRadius: "8px",
+                  outline: "none",
+                  fontSize: "14px",
+                  color: "#2b3674",
+                }}
               />
             </div>
             <div className={styles.field} data-form-field>
@@ -79,7 +85,15 @@ const TaxForm = ({ editData, onClose }) => {
                 }}
                 placeholder="e.g. GST_18"
                 required
-                style={{ width: "100%", padding: "10px", border: "1px solid #e0e5f2", borderRadius: "8px", outline: "none", fontSize: "14px", color: "#2b3674" }}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  border: "1px solid #e0e5f2",
+                  borderRadius: "8px",
+                  outline: "none",
+                  fontSize: "14px",
+                  color: "#2b3674",
+                }}
               />
             </div>
           </div>
@@ -91,10 +105,17 @@ const TaxForm = ({ editData, onClose }) => {
               </label>
               <select
                 value={formData.treatment}
-                onChange={(e) =>
-                  setFormData({ ...formData, treatment: e.target.value })
-                }
-                style={{ width: "100%", padding: "10px", border: "1px solid #e0e5f2", borderRadius: "8px", outline: "none", fontSize: "14px", color: "#2b3674", backgroundColor: "#fff" }}
+                onChange={(e) => setFormData({ ...formData, treatment: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  border: "1px solid #e0e5f2",
+                  borderRadius: "8px",
+                  outline: "none",
+                  fontSize: "14px",
+                  color: "#2b3674",
+                  backgroundColor: "#fff",
+                }}
               >
                 <option value="TAXABLE">TAXABLE</option>
                 <option value="EXEMPT">EXEMPT</option>
@@ -109,14 +130,20 @@ const TaxForm = ({ editData, onClose }) => {
               <input
                 type="number"
                 value={formData.totalRate}
-                onChange={(e) =>
-                  setFormData({ ...formData, totalRate: Number(e.target.value) })
-                }
+                onChange={(e) => setFormData({ ...formData, totalRate: Number(e.target.value) })}
                 min="0"
                 max="100"
                 step="0.01"
                 required
-                style={{ width: "100%", padding: "10px", border: "1px solid #e0e5f2", borderRadius: "8px", outline: "none", fontSize: "14px", color: "#2b3674" }}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  border: "1px solid #e0e5f2",
+                  borderRadius: "8px",
+                  outline: "none",
+                  fontSize: "14px",
+                  color: "#2b3674",
+                }}
               />
             </div>
           </div>
@@ -128,11 +155,19 @@ const TaxForm = ({ editData, onClose }) => {
               </label>
               <textarea
                 value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Description of the tax profile..."
-                style={{ width: "100%", minHeight: "80px", padding: "10px", border: "1px solid #e0e5f2", borderRadius: "8px", outline: "none", fontSize: "14px", color: "#2b3674", resize: "vertical" }}
+                style={{
+                  width: "100%",
+                  minHeight: "80px",
+                  padding: "10px",
+                  border: "1px solid #e0e5f2",
+                  borderRadius: "8px",
+                  outline: "none",
+                  fontSize: "14px",
+                  color: "#2b3674",
+                  resize: "vertical",
+                }}
               />
             </div>
           </div>
@@ -142,14 +177,16 @@ const TaxForm = ({ editData, onClose }) => {
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className={styles.submitBtn}
-            disabled={mutation.isPending}
-          >
+          <button type="submit" className={styles.submitBtn} disabled={mutation.isPending}>
             {mutation.isPending ? (
-              <><Loader2 size={16} className="gx-spin" /> Saving...</>
-            ) : editData?._id ? "Update Tax Profile" : "Save Tax Profile"}
+              <>
+                <Loader2 size={16} className="gx-spin" /> Saving...
+              </>
+            ) : editData?._id ? (
+              "Update Tax Profile"
+            ) : (
+              "Save Tax Profile"
+            )}
           </button>
         </div>
       </form>

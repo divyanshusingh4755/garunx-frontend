@@ -4,13 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Trash2, Loader2, X, Check, Search, ChevronRight } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
-import {
-  fetchAllLocationsForSelection,
-} from "../../../../services/locationServices";
-import {
-  matchesLocationSearch,
-  formatLocationOption,
-} from "../../../catalogueSelection.mjs";
+import { fetchAllLocationsForSelection } from "../../../../services/locationServices";
+import { matchesLocationSearch, formatLocationOption } from "../../../catalogueSelection.mjs";
 import { addPackageLocations, deletePackageLocation } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
@@ -28,7 +23,13 @@ const PackageLocations = ({ pkg }) => {
   const { canAccess } = usePermission();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const { search: locationSearch, debouncedSearch: appliedLocationSearch, setSearch: setLocationSearch, submitSearch: submitLocationSearch, clearSearch: clearLocationSearch, } = useDebouncedSearch({ delay: 400 });
+  const {
+    search: locationSearch,
+    debouncedSearch: appliedLocationSearch,
+    setSearch: setLocationSearch,
+    submitSearch: submitLocationSearch,
+    clearSearch: clearLocationSearch,
+  } = useDebouncedSearch({ delay: 400 });
   const [selectedLocIds, setSelectedLocIds] = useState([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -41,10 +42,7 @@ const PackageLocations = ({ pkg }) => {
     isError: isLocationsError,
     refetch: refetchLocations,
   } = useQuery({
-    queryKey: [
-      "locations",
-      "selection",
-    ],
+    queryKey: ["locations", "selection"],
 
     queryFn: fetchAllLocationsForSelection,
 
@@ -53,7 +51,7 @@ const PackageLocations = ({ pkg }) => {
 
   const allLocationsList = useMemo(
     () => allLocationsRes?.data || allLocationsRes || [],
-    [allLocationsRes]
+    [allLocationsRes],
   );
 
   // Close dropdown on outside click
@@ -83,10 +81,7 @@ const PackageLocations = ({ pkg }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [
-          "packageDetail",
-          pkg._id || pkg.id
-        ],
+        queryKey: ["packageDetail", pkg._id || pkg.id],
       });
       setIsModalOpen(false);
       setSelectedLocIds([]);
@@ -103,20 +98,18 @@ const PackageLocations = ({ pkg }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [
-          "packageDetail",
-          pkg._id || pkg.id
-        ],
+        queryKey: ["packageDetail", pkg._id || pkg.id],
       });
     },
   });
 
   const handleOpenModal = () => {
-    if (!canAccess("package.manage_locations")) { toast.error("Access denied"); return; }
+    if (!canAccess("package.manage_locations")) {
+      toast.error("Access denied");
+      return;
+    }
     // Pre-fill with currently mapped locations
-    const currentIds = mappedLocations.map(
-      (l) => l.locationId || findId(l)
-    ).filter(Boolean);
+    const currentIds = mappedLocations.map((l) => l.locationId || findId(l)).filter(Boolean);
     setSelectedLocIds(currentIds);
     clearLocationSearch();
     setIsDropdownOpen(false);
@@ -125,37 +118,35 @@ const PackageLocations = ({ pkg }) => {
 
   const handleToggle = (locId) => {
     setSelectedLocIds((prev) =>
-      prev.includes(locId) ? prev.filter((i) => i !== locId) : [...prev, locId]
+      prev.includes(locId) ? prev.filter((i) => i !== locId) : [...prev, locId],
     );
   };
 
   const handleDeleteLocation = (loc) => {
-    if (!canAccess("package.manage_locations")) { toast.error("Access denied"); return; }
+    if (!canAccess("package.manage_locations")) {
+      toast.error("Access denied");
+      return;
+    }
     if (!window.confirm("Are you sure you want to remove this location from the package?")) return;
     const locId = findId(loc);
     deleteLocationMutation.mutate(locId);
   };
 
   const filteredList = useMemo(
-    () =>
-      allLocationsList.filter(loc =>
-        matchesLocationSearch(
-          loc,
-          appliedLocationSearch
-        )
-      ),
+    () => allLocationsList.filter((loc) => matchesLocationSearch(loc, appliedLocationSearch)),
 
-    [
-      allLocationsList,
-      appliedLocationSearch,
-    ]
+    [allLocationsList, appliedLocationSearch],
   );
 
   return (
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Locations</h3>
-        <button disabled={!canAccess("package.manage_locations")} className={styles.addNewBtn} onClick={handleOpenModal}>
+        <button
+          disabled={!canAccess("package.manage_locations")}
+          className={styles.addNewBtn}
+          onClick={handleOpenModal}
+        >
           <PlusCircle size={16} /> Manage Locations
         </button>
       </div>
@@ -166,8 +157,7 @@ const PackageLocations = ({ pkg }) => {
           {
             header: "Location Name",
             key: "name",
-            render: (loc) =>
-              typeof loc === "string" ? loc : loc.name || loc.cityName || "—",
+            render: (loc) => (typeof loc === "string" ? loc : loc.name || loc.cityName || "—"),
           },
           {
             header: "Status",
@@ -193,7 +183,8 @@ const PackageLocations = ({ pkg }) => {
             key: "actions",
             render: (loc) => (
               <div style={{ display: "flex", gap: "8px" }}>
-                <button disabled={!canAccess("package.manage_locations")}
+                <button
+                  disabled={!canAccess("package.manage_locations")}
                   className={styles.deleteBtnTable}
                   title="Remove Location"
                   onClick={() => handleDeleteLocation(loc)}
@@ -202,7 +193,7 @@ const PackageLocations = ({ pkg }) => {
                 </button>
               </div>
             ),
-          }
+          },
         ]}
         data={mappedLocations}
       />
@@ -216,22 +207,13 @@ const PackageLocations = ({ pkg }) => {
           }}
           title="Manage Locations"
         >
-          <div
-            className={styles.modalContent}
-            style={{ padding: "20px", position: "relative" }}
-          >
-            <label
-              className={styles.fieldLabel}
-              style={{ marginBottom: "10px", display: "block" }}
-            >
+          <div className={styles.modalContent} style={{ padding: "20px", position: "relative" }}>
+            <label className={styles.fieldLabel} style={{ marginBottom: "10px", display: "block" }}>
               Select locations to add / remove
             </label>
 
             {/* Dropdown Trigger */}
-            <div
-              ref={dropdownRef}
-              style={{ position: "relative", marginBottom: "16px" }}
-            >
+            <div ref={dropdownRef} style={{ position: "relative", marginBottom: "16px" }}>
               <button
                 type="button"
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -394,9 +376,7 @@ const PackageLocations = ({ pkg }) => {
                 {selectedLocIds.map((lid) => {
                   const loc =
                     allLocationsList.find((l) => findId(l) === lid) ||
-                    mappedLocations.find(
-                      (l) => (l.locationId || findId(l)) === lid
-                    ) ||
+                    mappedLocations.find((l) => (l.locationId || findId(l)) === lid) ||
                     {};
                   return (
                     <div
@@ -452,7 +432,9 @@ const PackageLocations = ({ pkg }) => {
                 className={styles.addNewBtn}
                 style={{ padding: "10px 30px", borderRadius: "10px", minWidth: "120px" }}
                 disabled={saveLocationsMutation.isPending}
-                onClick={() => saveLocationsMutation.mutate({ locIds: selectedLocIds, isDelete: false })}
+                onClick={() =>
+                  saveLocationsMutation.mutate({ locIds: selectedLocIds, isDelete: false })
+                }
               >
                 {saveLocationsMutation.isPending ? (
                   <Loader2 className="gx-spin" size={18} />

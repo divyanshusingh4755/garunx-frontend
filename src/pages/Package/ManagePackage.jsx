@@ -11,7 +11,7 @@ import {
   Download,
   Settings2,
   UserCheck,
-  X
+  X,
 } from "lucide-react";
 import { fetchPackages as fetchPkgs, updatePackageStatus } from "../../services/packageServices";
 import { fetchCategories } from "../../services/categoryServices";
@@ -42,7 +42,13 @@ const ManagePackage = () => {
   // UI States
   const [showColManager, setShowColManager] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const { search: searchTerm, debouncedSearch: appliedSearch, setSearch: setSearchTerm, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: searchTerm,
+    debouncedSearch: appliedSearch,
+    setSearch: setSearchTerm,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: () => {
       setCurrentPage(1);
@@ -50,28 +56,44 @@ const ManagePackage = () => {
   });
   const [activeFilter, setActiveFilter] = useState("");
   const [tempFilter, setTempFilter] = useState(""); // "", "true", "false"
-  const [visibleKeys, setVisibleKeys] = useState(["name", "category", "locations", "tiers", "isActive"]);
+  const [visibleKeys, setVisibleKeys] = useState([
+    "name",
+    "category",
+    "locations",
+    "tiers",
+    "isActive",
+  ]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 17;
 
-
-  const { data: packagesRes, isLoading, isFetching, isError, refetch } = useQuery({
+  const {
+    data: packagesRes,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["packages", appliedSearch, activeFilter, currentPage],
     queryFn: async () => {
-      const fetchPage = (page) => fetchPkgs({
-        searchTerm: appliedSearch,
-        page,
-        limit: itemsPerPage,
-        isActive: activeFilter === "" ? undefined : activeFilter
-      });
+      const fetchPage = (page) =>
+        fetchPkgs({
+          searchTerm: appliedSearch,
+          page,
+          limit: itemsPerPage,
+          isActive: activeFilter === "" ? undefined : activeFilter,
+        });
       const response = await fetchPage(currentPage);
       const pageCount = Math.max(1, response?.totalPages ?? 1);
       return currentPage > pageCount ? fetchPage(pageCount) : response;
-    }
+    },
   });
 
   const packages = useMemo(() => {
-    const list = Array.isArray(packagesRes?.data) ? packagesRes.data : (Array.isArray(packagesRes) ? packagesRes : []);
+    const list = Array.isArray(packagesRes?.data)
+      ? packagesRes.data
+      : Array.isArray(packagesRes)
+        ? packagesRes
+        : [];
 
     return list;
   }, [packagesRes]);
@@ -91,8 +113,8 @@ const ManagePackage = () => {
       list = raw;
     } else if (raw?.data && Array.isArray(raw.data)) {
       list = raw.data;
-    } else if (typeof raw === 'object' && raw !== null) {
-      const possibleKeys = Object.keys(raw).filter(k => Array.isArray(raw[k]));
+    } else if (typeof raw === "object" && raw !== null) {
+      const possibleKeys = Object.keys(raw).filter((k) => Array.isArray(raw[k]));
       if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
     }
 
@@ -105,11 +127,16 @@ const ManagePackage = () => {
     mutationFn: ({ id, isActive }) => updatePackageStatus(id, isActive),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["packages"] });
-    }
+    },
   });
 
-  const selection = useListingSelection(packages, JSON.stringify([currentPage, appliedSearch, activeFilter]), isFetching || isError || statusMutation.isPending);
-  const handleExport = () => selection.runExport("/package/export", "packageIds", "Packages_Report");
+  const selection = useListingSelection(
+    packages,
+    JSON.stringify([currentPage, appliedSearch, activeFilter]),
+    isFetching || isError || statusMutation.isPending,
+  );
+  const handleExport = () =>
+    selection.runExport("/package/export", "packageIds", "Packages_Report");
 
   // Dynamic Columns Configuration
   const dynamicColumns = useMemo(() => {
@@ -138,7 +165,7 @@ const ManagePackage = () => {
               overflow: "hidden",
               textOverflow: "ellipsis",
               maxWidth: "360px",
-              display: "inline-block"
+              display: "inline-block",
             }}
             title={row.name}
           >
@@ -148,7 +175,9 @@ const ManagePackage = () => {
       } else if (key === "locations") {
         config.render = (row) => {
           const locationNames = Array.isArray(row.locations)
-            ? row.locations.map(loc => typeof loc === 'string' ? loc : (loc.name || loc.cityName || "Unknown"))
+            ? row.locations.map((loc) =>
+                typeof loc === "string" ? loc : loc.name || loc.cityName || "Unknown",
+              )
             : [];
           return (
             <span style={{ fontSize: "14px", color: "#1B2559" }}>
@@ -159,12 +188,12 @@ const ManagePackage = () => {
       } else if (key === "tiers") {
         config.render = (row) => {
           const tierNames = Array.isArray(row.tiers)
-            ? row.tiers.map(t => typeof t === 'string' ? t : (t.name || t.tierName || "Tier"))
+            ? row.tiers.map((t) => (typeof t === "string" ? t : t.name || t.tierName || "Tier"))
             : [];
           return (
             <span style={{ fontSize: "13px", color: "#1B2559" }}>
-              {tierNames.length > 0
-                ? tierNames.map((tName, i) => (
+              {tierNames.length > 0 ? (
+                tierNames.map((tName, i) => (
                   <span
                     key={i}
                     style={{
@@ -182,17 +211,21 @@ const ManagePackage = () => {
                     {tName}
                   </span>
                 ))
-                : <span style={{ color: "#a3aed0" }}>No tiers</span>
-              }
+              ) : (
+                <span style={{ color: "#a3aed0" }}>No tiers</span>
+              )}
             </span>
           );
         };
       } else if (key === "category") {
         config.render = (row) => {
           const cat = row.category || row.categoryId;
-          const catId = typeof cat === 'object' ? cat?._id || cat?.id : cat;
-          const catObj = categoriesList.find(c => (c._id || c.id) === catId);
-          const catName = typeof cat === 'object' && cat?.name ? cat.name : (catObj?.name || catObj?.label || catObj?.value || "—");
+          const catId = typeof cat === "object" ? cat?._id || cat?.id : cat;
+          const catObj = categoriesList.find((c) => (c._id || c.id) === catId);
+          const catName =
+            typeof cat === "object" && cat?.name
+              ? cat.name
+              : catObj?.name || catObj?.label || catObj?.value || "—";
           return <span style={{ fontSize: "14px", color: "#1B2559" }}>{catName}</span>;
         };
       }
@@ -212,23 +245,26 @@ const ManagePackage = () => {
           >
             <Pencil size={16} />
           </button>
-          <PermissionGuard capability="package.status"><button
-            className={commonStyles.deleteBtn} disabled={statusMutation.isPending}
-            onClick={() => {
-              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this package?`)) {
-                statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive });
-              }
-            }}
-            title={row.isActive ? "Deactivate" : "Activate"}
-          >
-            {row.isActive ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
-          </button></PermissionGuard>
+          <PermissionGuard capability="package.status">
+            <button
+              className={commonStyles.deleteBtn}
+              disabled={statusMutation.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Are you sure you want to ${row.isActive ? "deactivate" : "activate"} this package?`,
+                  )
+                ) {
+                  statusMutation.mutate({ id: row._id || row.id, isActive: !row.isActive });
+                }
+              }}
+              title={row.isActive ? "Deactivate" : "Activate"}
+            >
+              {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#1089CB" />}
+            </button>
+          </PermissionGuard>
         </div>
-      )
+      ),
     });
 
     return cols;
@@ -240,7 +276,6 @@ const ManagePackage = () => {
 
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
-
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Package Listings</h1>
 
@@ -256,25 +291,36 @@ const ManagePackage = () => {
 
           {/* Filter */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
-            <button className={commonStyles.secondaryBtn} onClick={() => { setTempFilter(activeFilter); setShowFilters(!showFilters); setShowColManager(false); }}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => {
+                setTempFilter(activeFilter);
+                setShowFilters(!showFilters);
+                setShowColManager(false);
+              }}
+            >
               <Filter size={14} /> Filter
               {(appliedSearch || activeFilter) && <span className={listing.activeFilterDot} />}
             </button>
             {showFilters && (
               <>
-                <div className={commonStyles.invisibleOverlay} onClick={() => setShowFilters(false)} />
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowFilters(false)}
+                />
                 <div className={`${commonStyles.filterPopup} ${listing.filterPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Filter Options</span>
-                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowFilters(false)} />
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowFilters(false)}
+                    />
                   </div>
                   <div className={commonStyles.popupBody}>
                     <div className={commonStyles.inputBox}>
                       <label>Status</label>
-                      <select
-                        value={tempFilter}
-                        onChange={(e) => setTempFilter(e.target.value)}
-                      >
+                      <select value={tempFilter} onChange={(e) => setTempFilter(e.target.value)}>
                         <option value="">All Packages</option>
                         <option value="true">Active Only</option>
                         <option value="false">Inactive Only</option>
@@ -312,13 +358,7 @@ const ManagePackage = () => {
           </div>
 
           {/* Export */}
-          <PermissionGuard
-            capabilities={[
-              "package.read",
-              "package.export",
-            ]}
-            match="ALL"
-          >
+          <PermissionGuard capabilities={["package.read", "package.export"]} match="ALL">
             <button
               type="button"
               className={commonStyles.secondaryBtn}
@@ -332,16 +372,29 @@ const ManagePackage = () => {
 
           {/* Settings / Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
-            <button className={commonStyles.secondaryBtn} onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={() => {
+                setShowColManager(!showColManager);
+                setShowFilters(false);
+              }}
+            >
               <Settings2 size={14} /> Settings
             </button>
             {showColManager && (
               <>
-                <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
                 <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
                   <div className={commonStyles.popupHeader}>
                     <span>Manage Columns</span>
-                    <X size={14} className={commonStyles.cursorPointer} onClick={() => setShowColManager(false)} />
+                    <X
+                      size={14}
+                      className={commonStyles.cursorPointer}
+                      onClick={() => setShowColManager(false)}
+                    />
                   </div>
                   <div className={commonStyles.optionsList}>
                     {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
@@ -351,7 +404,7 @@ const ManagePackage = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -365,9 +418,11 @@ const ManagePackage = () => {
           </div>
 
           {/* Add New Button */}
-          <PermissionGuard capability="package.create"><button className={commonStyles.primaryBtn} onClick={() => navigate("/packages/add")}>
-            <Plus size={16} /> Add Package
-          </button></PermissionGuard>
+          <PermissionGuard capability="package.create">
+            <button className={commonStyles.primaryBtn} onClick={() => navigate("/packages/add")}>
+              <Plus size={16} /> Add Package
+            </button>
+          </PermissionGuard>
         </div>
       </div>
 
@@ -375,13 +430,14 @@ const ManagePackage = () => {
         {[
           { label: "All", value: "" },
           { label: "Active", value: "true" },
-          { label: "Inactive", value: "false" }
+          { label: "Inactive", value: "false" },
         ].map((tab) => (
           <button
             key={tab.label}
             className={activeFilter === tab.value ? commonStyles.tabActive : commonStyles.tab}
             onClick={() => {
-              setActiveFilter(tab.value); setCurrentPage(1);
+              setActiveFilter(tab.value);
+              setCurrentPage(1);
             }}
           >
             {tab.label}
@@ -390,21 +446,31 @@ const ManagePackage = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={listing.tableScroll}>
           <Table
-            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
+            columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading}
             data={paginatedData}
           />
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={packagesRes?.total ?? 0}
-            onPageChange={setCurrentPage}
-            itemName="packages"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={packagesRes?.total ?? 0}
+              onPageChange={setCurrentPage}
+              itemName="packages"
+            />
+          </div>
         )}
       </div>
     </div>

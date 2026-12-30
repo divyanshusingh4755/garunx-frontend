@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #1B2559;
+  color: #1b2559;
   font-size: 16px;
   font-weight: 700;
   margin-bottom: 24px;
@@ -59,7 +59,7 @@
 }
 
 .imageDropzone:hover {
-  border-color: #0076BE;
+  border-color: #0076be;
   background: #f0f4ff;
 }
 
@@ -101,7 +101,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  color: #A3AED0;
+  color: #a3aed0;
 }
 
 .placeholder strong {
@@ -127,7 +127,7 @@
 .inputGroup label {
   font-size: 12px;
   font-weight: 700;
-  color: #707EAE;
+  color: #707eae;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -142,7 +142,7 @@
   outline: none;
   background: #fdfdfd;
   transition: 0.2s;
-  color: #1B2559;
+  color: #1b2559;
 }
 
 .selectInput {
@@ -158,7 +158,7 @@
 .inputGroup input:focus,
 .inputGroup textarea:focus,
 .selectInput:focus {
-  border-color: #0076BE;
+  border-color: #0076be;
   background: #fff;
   box-shadow: 0 0 0 3px rgba(0, 118, 190, 0.1);
 }
@@ -170,14 +170,14 @@
 .formFooter {
   margin-top: 10px;
   padding-top: 20px;
-  border-top: 1px solid #F4F7FE;
+  border-top: 1px solid #f4f7fe;
 }
 
 /* Submit Button - Compact yet bold */
 .submitBtn {
   width: 100%;
   padding: 14px;
-  background: #0076BE;
+  background: #0076be;
   color: white;
   border: none;
   border-radius: 12px;
@@ -199,7 +199,7 @@
 }
 
 .submitBtn:disabled {
-  background: #A3AED0;
+  background: #a3aed0;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
@@ -249,7 +249,7 @@
 .popup .inputGroup > label:not(.imageDropzone) {
   font-size: 12px;
   line-height: 16px;
-  letter-spacing: .35px;
+  letter-spacing: 0.35px;
 }
 .popup .inputGroup input:not([type="file"]),
 .popup .inputGroup textarea,
@@ -265,7 +265,9 @@
 .popup .selectInput {
   height: 40px;
 }
-.popup .selectInput { padding-right: 36px; }
+.popup .selectInput {
+  padding-right: 36px;
+}
 .popup .inputGroup textarea {
   min-height: 72px;
 }
@@ -278,7 +280,10 @@
   border-radius: 12px;
   min-width: 0;
 }
-.popup .placeholder strong { font-size: 13px; line-height: 18px; }
+.popup .placeholder strong {
+  font-size: 13px;
+  line-height: 18px;
+}
 .popup .formFooter {
   margin-top: 16px;
   padding-top: 14px;
@@ -294,7 +299,15 @@
   border-radius: 10px;
 }
 @media (max-width: 560px) {
-  .popup .inputGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
-  .popup .formFooter { margin-top: 14px; }
-  .popup .submitBtn { width: 100%; }
+  .popup .inputGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .popup .formFooter {
+    margin-top: 14px;
+  }
+  .popup .submitBtn {
+    width: 100%;
+  }
 }

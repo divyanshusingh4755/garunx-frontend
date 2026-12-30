@@ -13,10 +13,18 @@ import {
   User,
   AlertCircle,
   Send,
-  ChevronDown
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { fetchAllQueries, fetchQueryDetails, replyToQuery, updateQueryStatus, updateQueryPriority, updateQueryCategory, assignQuery } from "../../services/queryServices";
+import {
+  fetchAllQueries,
+  fetchQueryDetails,
+  replyToQuery,
+  updateQueryStatus,
+  updateQueryPriority,
+  updateQueryCategory,
+  assignQuery,
+} from "../../services/queryServices";
 import usersStyles from "../Users/users.module.css";
 import Cookies from "js-cookie";
 import Table from "../../components/UI/Table/Table";
@@ -46,14 +54,15 @@ const QueryDetailView = ({ queryId, onBack }) => {
   const [modalValue, setModalValue] = useState("");
   const [modalReason, setModalReason] = useState("");
 
-  const { data: detailData, isLoading, isError } =
-    useQuery({
-      queryKey: ["queryDetails", queryId],
-      queryFn: () => fetchQueryDetails(queryId),
-      enabled:
-        Boolean(queryId) &&
-        canAccess("user_query.read"),
-    });
+  const {
+    data: detailData,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["queryDetails", queryId],
+    queryFn: () => fetchQueryDetails(queryId),
+    enabled: Boolean(queryId) && canAccess("user_query.read"),
+  });
 
   const replyMutation = useMutation({
     mutationFn: (payload) => replyToQuery(queryId, payload),
@@ -67,7 +76,7 @@ const QueryDetailView = ({ queryId, onBack }) => {
     onError: (err) => {
       console.error("Reply Error:", err);
       toast.error(err?.response?.data?.message || err.message || "Failed to send reply");
-    }
+    },
   });
 
   const statusMutation = useMutation({
@@ -158,7 +167,8 @@ const QueryDetailView = ({ queryId, onBack }) => {
   };
 
   if (isLoading) return <Loader fullPage={false} text="Loading Query Details..." />;
-  if (isError) return <div style={{ padding: '20px', color: 'red' }}>Failed to load query details.</div>;
+  if (isError)
+    return <div style={{ padding: "20px", color: "red" }}>Failed to load query details.</div>;
 
   const queryInfo = detailData?.data?.query || detailData?.query || {};
   const messages = detailData?.data?.messages || detailData?.messages || [];
@@ -185,30 +195,80 @@ const QueryDetailView = ({ queryId, onBack }) => {
       if (!modalValue) return toast.error("Please select a value");
       if (!modalReason.trim()) return toast.error("Please provide a reason");
 
-      if (isStatus) canAccess("user_query.status") && statusMutation.mutate({ status: modalValue, reason: modalReason });
-      else if (isPriority) canAccess("user_query.priority") && priorityMutation.mutate({ priority: modalValue, reason: modalReason });
-      else if (isCategory) canAccess("user_query.category") && categoryMutation.mutate({ category: modalValue, reason: modalReason });
+      if (isStatus)
+        canAccess("user_query.status") &&
+          statusMutation.mutate({ status: modalValue, reason: modalReason });
+      else if (isPriority)
+        canAccess("user_query.priority") &&
+          priorityMutation.mutate({ priority: modalValue, reason: modalReason });
+      else if (isCategory)
+        canAccess("user_query.category") &&
+          categoryMutation.mutate({ category: modalValue, reason: modalReason });
     };
 
     return (
-      <div style={{
-        position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-        background: "rgba(0,0,0,0.5)", zIndex: 9999,
-        display: "flex", alignItems: "center", justifyContent: "center"
-      }}>
-        <div style={{ background: "#fff", padding: "24px", borderRadius: "12px", width: "400px", maxWidth: "90%", boxShadow: "0 10px 25px rgba(0,0,0,0.2)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-            <h3 style={{ margin: 0, fontSize: "18px", color: "#1e293b", fontWeight: 600 }}>{title}</h3>
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: "rgba(0,0,0,0.5)",
+          zIndex: 9999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <div
+          style={{
+            background: "#fff",
+            padding: "24px",
+            borderRadius: "12px",
+            width: "400px",
+            maxWidth: "90%",
+            boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "20px",
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: "18px", color: "#1e293b", fontWeight: 600 }}>
+              {title}
+            </h3>
             <X size={20} cursor="pointer" color="#64748b" onClick={() => setActiveModal(null)} />
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div>
-              <label style={{ display: "block", fontSize: "13px", fontWeight: 500, color: "#475569", marginBottom: "6px" }}>Select Value</label>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  color: "#475569",
+                  marginBottom: "6px",
+                }}
+              >
+                Select Value
+              </label>
               <select
                 value={modalValue}
                 onChange={(e) => setModalValue(e.target.value)}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", outline: "none", fontSize: "14px" }}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  outline: "none",
+                  fontSize: "14px",
+                }}
               >
                 <option value="">-- Select --</option>
                 {isStatus && (
@@ -236,27 +296,66 @@ const QueryDetailView = ({ queryId, onBack }) => {
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: "13px", fontWeight: 500, color: "#475569", marginBottom: "6px" }}>Reason / Notes</label>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  color: "#475569",
+                  marginBottom: "6px",
+                }}
+              >
+                Reason / Notes
+              </label>
               <textarea
                 value={modalReason}
                 onChange={(e) => setModalReason(e.target.value)}
                 rows={3}
                 placeholder="Enter reason for this change..."
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", outline: "none", fontSize: "14px", resize: "none" }}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  outline: "none",
+                  fontSize: "14px",
+                  resize: "none",
+                }}
               />
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "8px" }}>
+            <div
+              style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "8px" }}
+            >
               <button
                 onClick={() => setActiveModal(null)}
-                style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid #cbd5e1", background: "#fff", color: "#475569", fontWeight: 600, fontSize: "14px", cursor: "pointer" }}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "1px solid #cbd5e1",
+                  background: "#fff",
+                  color: "#475569",
+                  fontWeight: 600,
+                  fontSize: "14px",
+                  cursor: "pointer",
+                }}
               >
                 Cancel
               </button>
               <button
                 onClick={handleSubmit}
                 disabled={isLoading}
-                style={{ padding: "8px 16px", borderRadius: "8px", border: "none", background: "#0F88CA", color: "#fff", fontWeight: 600, fontSize: "14px", cursor: "pointer", opacity: isLoading ? 0.7 : 1 }}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "none",
+                  background: "#0F88CA",
+                  color: "#fff",
+                  fontWeight: 600,
+                  fontSize: "14px",
+                  cursor: "pointer",
+                  opacity: isLoading ? 0.7 : 1,
+                }}
               >
                 {isLoading ? "Saving..." : "Save Changes"}
               </button>
@@ -279,26 +378,33 @@ const QueryDetailView = ({ queryId, onBack }) => {
         </div>
       </div>
 
-      <div className={styles.tabNav} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div
+        className={styles.tabNav}
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
+      >
         <span className={styles.activeTab}>Overview &amp; Messages</span>
         <div style={{ display: "flex", gap: "16px", alignItems: "center", paddingRight: "8px" }}>
-
           {/* Helper for badge colors */}
           {(() => {
             const getStatusStyle = (val) => {
               switch (val) {
-                case 'ONGOING': return { bg: '#fef3c7', text: '#92400e', border: '#fde68a' };
-                case 'RESOLVED': return { bg: '#dcfce7', text: '#166534', border: '#bbf7d0' };
-                case 'CLOSED': return { bg: '#f1f5f9', text: '#475569', border: '#e2e8f0' };
-                default: return { bg: '#e0f2fe', text: '#075985', border: '#bae6fd' };
+                case "ONGOING":
+                  return { bg: "#fef3c7", text: "#92400e", border: "#fde68a" };
+                case "RESOLVED":
+                  return { bg: "#dcfce7", text: "#166534", border: "#bbf7d0" };
+                case "CLOSED":
+                  return { bg: "#f1f5f9", text: "#475569", border: "#e2e8f0" };
+                default:
+                  return { bg: "#e0f2fe", text: "#075985", border: "#bae6fd" };
               }
             };
             const getPriorityStyle = (val) => {
-              if (val === 'HIGH' || val === 'CRITICAL') return { bg: '#fee2e2', text: '#991b1b', border: '#fecaca' };
-              if (val === 'MEDIUM') return { bg: '#ffedd5', text: '#9a3412', border: '#fed7aa' };
-              return { bg: '#f1f5f9', text: '#475569', border: '#e2e8f0' };
+              if (val === "HIGH" || val === "CRITICAL")
+                return { bg: "#fee2e2", text: "#991b1b", border: "#fecaca" };
+              if (val === "MEDIUM") return { bg: "#ffedd5", text: "#9a3412", border: "#fed7aa" };
+              return { bg: "#f1f5f9", text: "#475569", border: "#e2e8f0" };
             };
-            const getCategoryStyle = () => ({ bg: '#f3e8ff', text: '#6b21a8', border: '#e9d5ff' });
+            const getCategoryStyle = () => ({ bg: "#f3e8ff", text: "#6b21a8", border: "#e9d5ff" });
 
             const sStyle = getStatusStyle(currentStatus);
             const pStyle = getPriorityStyle(currentPriority);
@@ -307,163 +413,344 @@ const QueryDetailView = ({ queryId, onBack }) => {
             return (
               <>
                 <button
-                  disabled={!canAccess("user_query.status")} onClick={() => { if (!canAccess("user_query.status")) return; setActiveModal("STATUS"); setModalValue(currentStatus); setModalReason(""); }}
+                  disabled={!canAccess("user_query.status")}
+                  onClick={() => {
+                    if (!canAccess("user_query.status")) return;
+                    setActiveModal("STATUS");
+                    setModalValue(currentStatus);
+                    setModalReason("");
+                  }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '8px',
-                    padding: '6px 12px', borderRadius: '20px', border: `1px solid ${sStyle.border}`,
-                    background: sStyle.bg, cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "6px 12px",
+                    borderRadius: "20px",
+                    border: `1px solid ${sStyle.border}`,
+                    background: sStyle.bg,
+                    cursor: "pointer",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
                   }}
                 >
-                  <span style={{ fontSize: '12px', color: sStyle.text, opacity: 0.8 }}>Status:</span>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: sStyle.text }}>{currentStatus || "OPEN"}</span>
+                  <span style={{ fontSize: "12px", color: sStyle.text, opacity: 0.8 }}>
+                    Status:
+                  </span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: sStyle.text }}>
+                    {currentStatus || "OPEN"}
+                  </span>
                   <ChevronDown size={14} color={sStyle.text} />
                 </button>
 
                 <button
-                  disabled={!canAccess("user_query.priority")} onClick={() => { if (!canAccess("user_query.priority")) return; setActiveModal("PRIORITY"); setModalValue(currentPriority); setModalReason(""); }}
+                  disabled={!canAccess("user_query.priority")}
+                  onClick={() => {
+                    if (!canAccess("user_query.priority")) return;
+                    setActiveModal("PRIORITY");
+                    setModalValue(currentPriority);
+                    setModalReason("");
+                  }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '8px',
-                    padding: '6px 12px', borderRadius: '20px', border: `1px solid ${pStyle.border}`,
-                    background: pStyle.bg, cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "6px 12px",
+                    borderRadius: "20px",
+                    border: `1px solid ${pStyle.border}`,
+                    background: pStyle.bg,
+                    cursor: "pointer",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
                   }}
                 >
-                  <span style={{ fontSize: '12px', color: pStyle.text, opacity: 0.8 }}>Priority:</span>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: pStyle.text }}>{currentPriority || "NORMAL"}</span>
+                  <span style={{ fontSize: "12px", color: pStyle.text, opacity: 0.8 }}>
+                    Priority:
+                  </span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: pStyle.text }}>
+                    {currentPriority || "NORMAL"}
+                  </span>
                   <ChevronDown size={14} color={pStyle.text} />
                 </button>
 
                 <button
-                  disabled={!canAccess("user_query.category")} onClick={() => { if (!canAccess("user_query.category")) return; setActiveModal("CATEGORY"); setModalValue(currentCategory); setModalReason(""); }}
+                  disabled={!canAccess("user_query.category")}
+                  onClick={() => {
+                    if (!canAccess("user_query.category")) return;
+                    setActiveModal("CATEGORY");
+                    setModalValue(currentCategory);
+                    setModalReason("");
+                  }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: '8px',
-                    padding: '6px 12px', borderRadius: '20px', border: `1px solid ${cStyle.border}`,
-                    background: cStyle.bg, cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "6px 12px",
+                    borderRadius: "20px",
+                    border: `1px solid ${cStyle.border}`,
+                    background: cStyle.bg,
+                    cursor: "pointer",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
                   }}
                 >
-                  <span style={{ fontSize: '12px', color: cStyle.text, opacity: 0.8 }}>Category:</span>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: cStyle.text }}>{currentCategory || "N/A"}</span>
+                  <span style={{ fontSize: "12px", color: cStyle.text, opacity: 0.8 }}>
+                    Category:
+                  </span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: cStyle.text }}>
+                    {currentCategory || "N/A"}
+                  </span>
                   <ChevronDown size={14} color={cStyle.text} />
                 </button>
               </>
             );
           })()}
-
         </div>
       </div>
 
-      <div style={{ padding: '24px', display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
+      <div style={{ padding: "24px", display: "flex", gap: "24px", flexWrap: "wrap" }}>
         {/* Left: Query Info */}
-        <div style={{ flex: '1 1 300px', background: '#fff', borderRadius: '12px', padding: '20px', border: '1px solid #e2e8f0', height: 'fit-content' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#334155', marginBottom: '16px' }}>Query Information</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div
+          style={{
+            flex: "1 1 300px",
+            background: "#fff",
+            borderRadius: "12px",
+            padding: "20px",
+            border: "1px solid #e2e8f0",
+            height: "fit-content",
+          }}
+        >
+          <h3 style={{ fontSize: "16px", fontWeight: 600, color: "#334155", marginBottom: "16px" }}>
+            Query Information
+          </h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <div>
-              <p style={{ fontSize: '12px', color: '#64748b' }}>Requester</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+              <p style={{ fontSize: "12px", color: "#64748b" }}>Requester</p>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}>
                 {queryInfo.requesterId?.profileImage ? (
-                  <img src={queryInfo.requesterId.profileImage} alt="" style={{ width: '24px', height: '24px', borderRadius: '50%' }} />
+                  <img
+                    src={queryInfo.requesterId.profileImage}
+                    alt=""
+                    style={{ width: "24px", height: "24px", borderRadius: "50%" }}
+                  />
                 ) : (
-                  <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={12} /></div>
+                  <div
+                    style={{
+                      width: "24px",
+                      height: "24px",
+                      borderRadius: "50%",
+                      background: "#e2e8f0",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <User size={12} />
+                  </div>
                 )}
-                <span style={{ fontSize: '14px', fontWeight: 500, color: '#334155' }}>{queryInfo.requesterId?.fullName || "Anonymous"}</span>
+                <span style={{ fontSize: "14px", fontWeight: 500, color: "#334155" }}>
+                  {queryInfo.requesterId?.fullName || "Anonymous"}
+                </span>
               </div>
             </div>
             <div>
-              <p style={{ fontSize: '12px', color: '#64748b' }}>Subject</p>
-              <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.subject || "N/A"}</p>
+              <p style={{ fontSize: "12px", color: "#64748b" }}>Subject</p>
+              <p style={{ fontSize: "14px", color: "#334155" }}>{queryInfo.subject || "N/A"}</p>
             </div>
 
             {/* Assignment Section */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px dashed #cbd5e1" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                background: "#f8fafc",
+                padding: "12px",
+                borderRadius: "8px",
+                border: "1px dashed #cbd5e1",
+              }}
+            >
               <div>
-                <p style={{ fontSize: '12px', color: '#64748b', marginBottom: "4px" }}>Assigned To</p>
+                <p style={{ fontSize: "12px", color: "#64748b", marginBottom: "4px" }}>
+                  Assigned To
+                </p>
                 {queryInfo.assignedAdminId ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                     {queryInfo.assignedAdminId.profileImage ? (
-                      <img src={queryInfo.assignedAdminId.profileImage} alt="" style={{ width: '20px', height: '20px', borderRadius: '50%' }} />
+                      <img
+                        src={queryInfo.assignedAdminId.profileImage}
+                        alt=""
+                        style={{ width: "20px", height: "20px", borderRadius: "50%" }}
+                      />
                     ) : (
-                      <div style={{ width: '20px', height: '20px', borderRadius: '50%', background: '#0F88CA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={10} color="#fff" /></div>
+                      <div
+                        style={{
+                          width: "20px",
+                          height: "20px",
+                          borderRadius: "50%",
+                          background: "#0F88CA",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <User size={10} color="#fff" />
+                      </div>
                     )}
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>{queryInfo.assignedAdminId.fullName || "Admin"}</span>
+                    <span style={{ fontSize: "13px", fontWeight: 600, color: "#334155" }}>
+                      {queryInfo.assignedAdminId.fullName || "Admin"}
+                    </span>
                   </div>
                 ) : (
-                  <span style={{ fontSize: '13px', color: '#94a3b8', fontStyle: "italic" }}>Unassigned</span>
+                  <span style={{ fontSize: "13px", color: "#94a3b8", fontStyle: "italic" }}>
+                    Unassigned
+                  </span>
                 )}
               </div>
               <button
                 onClick={handleAssignToMe}
                 disabled={!canAccess("user_query.assign") || assignMutation.isPending}
                 style={{
-                  padding: "6px 12px", borderRadius: "6px", border: "1px solid #0F88CA",
-                  background: "#e0f2fe", color: "#0F88CA", fontWeight: 600,
-                  fontSize: "12px", cursor: "pointer", opacity: assignMutation.isPending ? 0.7 : 1
+                  padding: "6px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid #0F88CA",
+                  background: "#e0f2fe",
+                  color: "#0F88CA",
+                  fontWeight: 600,
+                  fontSize: "12px",
+                  cursor: "pointer",
+                  opacity: assignMutation.isPending ? 0.7 : 1,
                 }}
               >
                 {assignMutation.isPending ? "Assigning..." : "Assign to me"}
               </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
               <div>
-                <p style={{ fontSize: '12px', color: '#64748b' }}>Category</p>
-                <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.category || "N/A"}</p>
+                <p style={{ fontSize: "12px", color: "#64748b" }}>Category</p>
+                <p style={{ fontSize: "14px", color: "#334155" }}>{queryInfo.category || "N/A"}</p>
               </div>
               <div>
-                <p style={{ fontSize: '12px', color: '#64748b' }}>Priority</p>
-                <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.priority || "NORMAL"}</p>
+                <p style={{ fontSize: "12px", color: "#64748b" }}>Priority</p>
+                <p style={{ fontSize: "14px", color: "#334155" }}>
+                  {queryInfo.priority || "NORMAL"}
+                </p>
               </div>
               <div>
-                <p style={{ fontSize: '12px', color: '#64748b' }}>Status</p>
-                <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.status || "PENDING"}</p>
+                <p style={{ fontSize: "12px", color: "#64748b" }}>Status</p>
+                <p style={{ fontSize: "14px", color: "#334155" }}>
+                  {queryInfo.status || "PENDING"}
+                </p>
               </div>
               <div>
-                <p style={{ fontSize: '12px', color: '#64748b' }}>Date Created</p>
-                <p style={{ fontSize: '14px', color: '#334155' }}>{queryInfo.createdAt ? new Date(queryInfo.createdAt).toLocaleDateString() : "—"}</p>
+                <p style={{ fontSize: "12px", color: "#64748b" }}>Date Created</p>
+                <p style={{ fontSize: "14px", color: "#334155" }}>
+                  {queryInfo.createdAt ? new Date(queryInfo.createdAt).toLocaleDateString() : "—"}
+                </p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Right: Messages Thread */}
-        <div style={{ flex: '2 1 400px', background: '#f8fafc', borderRadius: '12px', padding: '20px', border: '1px solid #e2e8f0' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#334155', marginBottom: '16px' }}>Conversation Thread</h3>
+        <div
+          style={{
+            flex: "2 1 400px",
+            background: "#f8fafc",
+            borderRadius: "12px",
+            padding: "20px",
+            border: "1px solid #e2e8f0",
+          }}
+        >
+          <h3 style={{ fontSize: "16px", fontWeight: 600, color: "#334155", marginBottom: "16px" }}>
+            Conversation Thread
+          </h3>
           {messages.length === 0 ? (
-            <p style={{ fontSize: '14px', color: '#64748b', textAlign: 'center', padding: '20px' }}>No messages available.</p>
+            <p style={{ fontSize: "14px", color: "#64748b", textAlign: "center", padding: "20px" }}>
+              No messages available.
+            </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '500px', overflowY: 'auto', paddingRight: '8px' }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "16px",
+                maxHeight: "500px",
+                overflowY: "auto",
+                paddingRight: "8px",
+              }}
+            >
               {messages.map((msg) => {
                 const isUser = msg.senderType === "USER";
                 return (
-                  <div key={msg._id} style={{
-                    display: 'flex', gap: '12px',
-                    flexDirection: isUser ? 'row' : 'row-reverse',
-                    alignSelf: isUser ? 'flex-start' : 'flex-end',
-                    maxWidth: '85%'
-                  }}>
+                  <div
+                    key={msg._id}
+                    style={{
+                      display: "flex",
+                      gap: "12px",
+                      flexDirection: isUser ? "row" : "row-reverse",
+                      alignSelf: isUser ? "flex-start" : "flex-end",
+                      maxWidth: "85%",
+                    }}
+                  >
                     {msg.senderId?.profileImage ? (
-                      <img src={msg.senderId.profileImage} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%', flexShrink: 0 }} />
+                      <img
+                        src={msg.senderId.profileImage}
+                        alt=""
+                        style={{
+                          width: "32px",
+                          height: "32px",
+                          borderRadius: "50%",
+                          flexShrink: 0,
+                        }}
+                      />
                     ) : (
-                      <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <div
+                        style={{
+                          width: "32px",
+                          height: "32px",
+                          borderRadius: "50%",
+                          background: "#cbd5e1",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexShrink: 0,
+                        }}
+                      >
                         <User size={16} color="#fff" />
                       </div>
                     )}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: isUser ? 'flex-start' : 'flex-end', maxWidth: '75%' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: isUser ? "flex-start" : "flex-end",
+                        maxWidth: "75%",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          marginBottom: "4px",
+                        }}
+                      >
+                        <span style={{ fontSize: "12px", fontWeight: 600, color: "#475569" }}>
                           {msg.senderId?.fullName || "System"}
                         </span>
-                        <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+                        <span style={{ fontSize: "10px", color: "#94a3b8" }}>
                           {new Date(msg.createdAt).toLocaleString()}
                         </span>
                       </div>
-                      <div style={{
-                        background: isUser ? '#fff' : '#e0f2fe',
-                        padding: '12px 16px',
-                        borderRadius: '12px',
-                        border: '1px solid',
-                        borderColor: isUser ? '#e2e8f0' : '#bae6fd',
-                        color: '#334155',
-                        fontSize: '14px',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                      }}>
+                      <div
+                        style={{
+                          background: isUser ? "#fff" : "#e0f2fe",
+                          padding: "12px 16px",
+                          borderRadius: "12px",
+                          border: "1px solid",
+                          borderColor: isUser ? "#e2e8f0" : "#bae6fd",
+                          color: "#334155",
+                          fontSize: "14px",
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                        }}
+                      >
                         {msg.message}
                       </div>
                     </div>
@@ -474,18 +761,27 @@ const QueryDetailView = ({ queryId, onBack }) => {
           )}
 
           {/* Reply Box */}
-          <div style={{ marginTop: '20px', borderTop: '1px solid #e2e8f0', paddingTop: '16px', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+          <div
+            style={{
+              marginTop: "20px",
+              borderTop: "1px solid #e2e8f0",
+              paddingTop: "16px",
+              display: "flex",
+              gap: "12px",
+              alignItems: "flex-start",
+            }}
+          >
             <textarea
               style={{
                 flex: 1,
-                padding: '12px',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                fontSize: '14px',
-                resize: 'none',
-                minHeight: '60px',
-                outline: 'none',
-                fontFamily: 'inherit'
+                padding: "12px",
+                border: "1px solid #cbd5e1",
+                borderRadius: "8px",
+                fontSize: "14px",
+                resize: "none",
+                minHeight: "60px",
+                outline: "none",
+                fontFamily: "inherit",
               }}
               placeholder="Type your reply here..."
               value={replyText}
@@ -501,20 +797,24 @@ const QueryDetailView = ({ queryId, onBack }) => {
             />
             <button
               style={{
-                padding: '12px 20px',
-                background: '#1089cb',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
+                padding: "12px 20px",
+                background: "#1089cb",
+                color: "#fff",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
                 fontWeight: 500,
-                opacity: (replyMutation.isPending || !replyText.trim()) ? 0.7 : 1
+                opacity: replyMutation.isPending || !replyText.trim() ? 0.7 : 1,
               }}
-              disabled={!canAccess("user_query.reply") || replyMutation.isPending || !replyText.trim()}
-              onClick={() => canAccess("user_query.reply") && replyMutation.mutate({ message: replyText })}
+              disabled={
+                !canAccess("user_query.reply") || replyMutation.isPending || !replyText.trim()
+              }
+              onClick={() =>
+                canAccess("user_query.reply") && replyMutation.mutate({ message: replyText })
+              }
             >
               <Send size={16} />
               {replyMutation.isPending ? "Sending" : "Send"}
@@ -545,7 +845,12 @@ const ManageQuery = () => {
     priority: "",
   });
 
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
@@ -604,22 +909,15 @@ const ManageQuery = () => {
     page: currentPage,
     limit: itemsPerPage,
 
-    searchTerm:
-      appliedFilters.searchTerm || undefined,
+    searchTerm: appliedFilters.searchTerm || undefined,
 
-    priority:
-      appliedFilters.priority || undefined,
+    priority: appliedFilters.priority || undefined,
 
-    status:
-      activeStatus === "ALL"
-        ? undefined
-        : activeStatus,
+    status: activeStatus === "ALL" ? undefined : activeStatus,
 
     isDeleted: false,
 
-    sortBy:
-      SORT_FIELD_MAP[sortConfig.key] ||
-      "createdAt",
+    sortBy: SORT_FIELD_MAP[sortConfig.key] || "createdAt",
 
     sortOrder: sortConfig.direction,
   };
@@ -633,54 +931,28 @@ const ManageQuery = () => {
     isError: isQueriesError,
     error: queriesError,
   } = useQuery({
-    queryKey: [
-      "queries",
-      "listing",
-      requestParams,
-    ],
+    queryKey: ["queries", "listing", requestParams],
 
-    queryFn: () =>
-      fetchAllQueries(requestParams),
+    queryFn: () => fetchAllQueries(requestParams),
   });
 
-  const paginatedData = Array.isArray(
-    queriesRes?.data
-  )
-    ? queriesRes.data
-    : [];
+  const paginatedData = Array.isArray(queriesRes?.data) ? queriesRes.data : [];
 
-  const totalItems = Number(
-    queriesRes?.total ?? 0
-  );
+  const totalItems = Number(queriesRes?.total ?? 0);
 
-  const totalPages = Math.max(
-    1,
-    Number(queriesRes?.totalPages ?? 0)
-  );
+  const totalPages = Math.max(1, Number(queriesRes?.totalPages ?? 0));
 
   const pageToShow = currentPage;
 
   // Handle deletion or changes to total records.
   useEffect(() => {
-    if (
-      queriesRes &&
-      !isFetching &&
-      currentPage > totalPages
-    ) {
+    if (queriesRes && !isFetching && currentPage > totalPages) {
       setCurrentPage(totalPages);
     }
-  }, [
-    queriesRes,
-    isFetching,
-    currentPage,
-    totalPages,
-  ]);
+  }, [queriesRes, isFetching, currentPage, totalPages]);
 
   if (isQueriesError) {
-    console.error(
-      "Queries API Error:",
-      queriesError
-    );
+    console.error("Queries API Error:", queriesError);
   }
 
   // Handlers
@@ -694,11 +966,8 @@ const ManageQuery = () => {
     setSelectedQueryId(null);
   };
 
-
   const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    );
+    setVisibleKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   const dynamicColumns = useMemo(() => {
@@ -713,28 +982,40 @@ const ManageQuery = () => {
           const req = row.requesterId || {};
           return (
             <div
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+              style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}
               onClick={() => handleView(row)}
               className={styles.locationNameLink}
             >
               {req.profileImage ? (
-                <img src={req.profileImage} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
+                <img
+                  src={req.profileImage}
+                  alt=""
+                  style={{ width: "32px", height: "32px", borderRadius: "50%", objectFit: "cover" }}
+                />
               ) : (
-                <div style={{
-                  width: '32px', height: '32px', borderRadius: '50%', background: '#e2e8f0',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b'
-                }}>
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    background: "#e2e8f0",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#64748b",
+                  }}
+                >
                   <User size={16} />
                 </div>
               )}
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '14px', fontWeight: 500, lineHeight: '1.2' }}>
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <span style={{ fontSize: "14px", fontWeight: 500, lineHeight: "1.2" }}>
                   {req.fullName || "Anonymous"}
                 </span>
               </div>
             </div>
           );
-        }
+        };
       } else if (key === "subject") {
         config.render = (row) => (
           <div
@@ -745,7 +1026,7 @@ const ManageQuery = () => {
               whiteSpace: "nowrap",
               fontSize: "13px",
               fontWeight: 500,
-              color: "#334155"
+              color: "#334155",
             }}
             title={row.subject}
           >
@@ -754,7 +1035,7 @@ const ManageQuery = () => {
         );
       } else if (key === "category") {
         config.render = (row) => (
-          <span style={{ fontSize: "13px", color: "#64748b", textTransform: 'capitalize' }}>
+          <span style={{ fontSize: "13px", color: "#64748b", textTransform: "capitalize" }}>
             {row.category?.toLowerCase() || "N/A"}
           </span>
         );
@@ -762,14 +1043,16 @@ const ManageQuery = () => {
         config.render = (row) => {
           const isHigh = row.priority === "HIGH";
           return (
-            <span style={{
-              fontSize: "12px",
-              padding: "2px 8px",
-              borderRadius: "12px",
-              background: isHigh ? '#fef2f2' : '#f1f5f9',
-              color: isHigh ? '#ef4444' : '#64748b',
-              fontWeight: 500
-            }}>
+            <span
+              style={{
+                fontSize: "12px",
+                padding: "2px 8px",
+                borderRadius: "12px",
+                background: isHigh ? "#fef2f2" : "#f1f5f9",
+                color: isHigh ? "#ef4444" : "#64748b",
+                fontWeight: 500,
+              }}
+            >
               {row.priority}
             </span>
           );
@@ -799,13 +1082,8 @@ const ManageQuery = () => {
 
   const selection = useListingSelection(
     paginatedData,
-    JSON.stringify([
-      pageToShow,
-      activeStatus,
-      appliedFilters,
-      sortConfig,
-    ]),
-    isLoading || isFetching || isQueriesError
+    JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]),
+    isLoading || isFetching || isQueriesError,
   );
 
   const handleExport = () => selection.runExport("/queries/export", "queryIds", "Queries_Report");
@@ -821,7 +1099,16 @@ const ManageQuery = () => {
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Queries..." />}
       {isQueriesError && (
-        <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
+        <div
+          style={{
+            padding: "16px",
+            background: "#fef2f2",
+            color: "#dc2626",
+            borderRadius: "8px",
+            margin: "16px",
+            border: "1px solid #fecaca",
+          }}
+        >
           ⚠️ Failed to load queries. Please check your connection and try again.
         </div>
       )}
@@ -897,16 +1184,10 @@ const ManageQuery = () => {
                     </div>
                   </div>
                   <div className={commonStyles.popupFooter}>
-                    <button
-                      className={commonStyles.resetBtn}
-                      onClick={handleResetFilters}
-                    >
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>
                       Reset
                     </button>
-                    <button
-                      className={commonStyles.applyBtn}
-                      onClick={handleApplyFilters}
-                    >
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>
                       Apply
                     </button>
                   </div>
@@ -915,11 +1196,13 @@ const ManageQuery = () => {
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={["user_query.read", "user_query.export"]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["user_query.read", "user_query.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
             </button>
           </PermissionGuard>
@@ -983,30 +1266,39 @@ const ManageQuery = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isQueriesError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isQueriesError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            loading={isLoading || isFetching} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading || isFetching}
+            columns={[selection.column, ...dynamicColumns]}
             data={isQueriesError ? [] : paginatedData}
             sortConfig={sortConfig}
             onSort={(key) => {
               setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
               }));
             }}
           />
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            onPageChange={setCurrentPage}
-            itemName="queries"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              onPageChange={setCurrentPage}
+              itemName="queries"
+            />
+          </div>
         )}
       </div>
     </div>

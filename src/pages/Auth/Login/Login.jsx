@@ -109,9 +109,15 @@ const Login = () => {
       toast.error("Enter a valid Indian mobile number.");
       return;
     }
-    if (applicationPassword.length < 8 || !/[A-Z]/.test(applicationPassword) ||
-      !/[a-z]/.test(applicationPassword) || !/[0-9]/.test(applicationPassword)) {
-      toast.error("Password must have at least 8 characters, including uppercase, lowercase and a number.");
+    if (
+      applicationPassword.length < 8 ||
+      !/[A-Z]/.test(applicationPassword) ||
+      !/[a-z]/.test(applicationPassword) ||
+      !/[0-9]/.test(applicationPassword)
+    ) {
+      toast.error(
+        "Password must have at least 8 characters, including uppercase, lowercase and a number.",
+      );
       return;
     }
 
@@ -202,7 +208,9 @@ const Login = () => {
                     checked={rememberMe}
                     onChange={handleRememberChange}
                   />
-                  <label htmlFor="remember" title="Save your email or phone number only">Remember me</label>
+                  <label htmlFor="remember" title="Save your email or phone number only">
+                    Remember me
+                  </label>
                 </div>
                 <Link to="/forgot-password" className={styles.forgot}>
                   Forgot Password?
@@ -216,13 +224,10 @@ const Login = () => {
       {/* Right Section: Admin Dashboard Content */}
       <div className={styles.rightSection}>
         <div className={styles.contentBox}>
-          <h2 className={styles.marketingTitle}>
-            The Ultimate Admin Command Center.
-          </h2>
+          <h2 className={styles.marketingTitle}>The Ultimate Admin Command Center.</h2>
           <p className={styles.marketingSub}>
-            Take full control of your operations. Monitor real-time analytics,
-            manage user permissions, and streamline your workflow with one
-            powerful interface.
+            Take full control of your operations. Monitor real-time analytics, manage user
+            permissions, and streamline your workflow with one powerful interface.
           </p>
           <button className={styles.getAccessBtn} onClick={() => setIsRegisterModalOpen(true)}>
             Join Garunx <ArrowRight size={18} />
@@ -230,11 +235,7 @@ const Login = () => {
         </div>
       </div>
 
-      <Modal
-        isOpen={isRegisterModalOpen}
-        onClose={closeRegisterModal}
-        maxWidth="450px"
-      >
+      <Modal isOpen={isRegisterModalOpen} onClose={closeRegisterModal} maxWidth="450px">
         <div style={{ padding: "15px", position: "relative" }}>
           {/* Custom Close Button since we removed the Modal title prop */}
           <button
@@ -242,35 +243,67 @@ const Login = () => {
             aria-label="Close application"
             disabled={registering}
             onClick={closeRegisterModal}
-            style={{ position: "absolute", top: "-5px", right: "-5px", background: "#f4f7fe", border: "none", borderRadius: "50%", padding: "6px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b" }}
+            style={{
+              position: "absolute",
+              top: "-5px",
+              right: "-5px",
+              background: "#f4f7fe",
+              border: "none",
+              borderRadius: "50%",
+              padding: "6px",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#64748b",
+            }}
           >
             <X size={18} />
           </button>
 
           <div style={{ textAlign: "center", marginBottom: "15px" }}>
-            <div style={{
-              width: "50px", height: "50px", background: "#e0f2fe", borderRadius: "50%",
-              display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 10px",
-              color: "#1089cb"
-            }}>
+            <div
+              style={{
+                width: "50px",
+                height: "50px",
+                background: "#e0f2fe",
+                borderRadius: "50%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 10px",
+                color: "#1089cb",
+              }}
+            >
               <UserPlus size={24} />
             </div>
-            <h3 style={{ margin: "0 0 4px 0", fontSize: "20px", color: "#1e293b", fontWeight: "700" }}>
+            <h3
+              style={{ margin: "0 0 4px 0", fontSize: "20px", color: "#1e293b", fontWeight: "700" }}
+            >
               Join GarunX
             </h3>
-            <p style={{
-              color: "#64748b",
-              fontSize: "13px",
-              lineHeight: "1.4",
-              margin: 0
-            }}>
-              Submit your application to join GarunX. Your account will be created after admin approval.
+            <p
+              style={{
+                color: "#64748b",
+                fontSize: "13px",
+                lineHeight: "1.4",
+                margin: 0,
+              }}
+            >
+              Submit your application to join GarunX. Your account will be created after admin
+              approval.
             </p>
           </div>
 
-          <form onSubmit={handleRegister} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <form
+            onSubmit={handleRegister}
+            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          >
             <div className={styles.gxInputGroup} style={{ marginBottom: 0 }}>
-              <User size={16} style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }} />
+              <User
+                size={16}
+                style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }}
+              />
               <input
                 id="application-name"
                 name="fullName"
@@ -284,11 +317,16 @@ const Login = () => {
                 onChange={(e) => setRegData({ ...regData, fullName: e.target.value })}
                 style={{ paddingLeft: "42px", paddingRight: "12px", height: "45px" }}
               />
-              <label htmlFor="application-name" style={{ left: "36px" }}>Full Name</label>
+              <label htmlFor="application-name" style={{ left: "36px" }}>
+                Full Name
+              </label>
             </div>
 
             <div className={styles.gxInputGroup} style={{ marginBottom: 0 }}>
-              <Mail size={16} style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }} />
+              <Mail
+                size={16}
+                style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }}
+              />
               <input
                 id="application-email"
                 name="email"
@@ -300,11 +338,16 @@ const Login = () => {
                 onChange={(e) => setRegData({ ...regData, email: e.target.value })}
                 style={{ paddingLeft: "42px", paddingRight: "12px", height: "45px" }}
               />
-              <label htmlFor="application-email" style={{ left: "36px" }}>Email Address</label>
+              <label htmlFor="application-email" style={{ left: "36px" }}>
+                Email Address
+              </label>
             </div>
 
             <div className={styles.gxInputGroup} style={{ marginBottom: 0 }}>
-              <Phone size={16} style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }} />
+              <Phone
+                size={16}
+                style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }}
+              />
               <input
                 id="application-phone"
                 name="phoneNumber"
@@ -315,11 +358,16 @@ const Login = () => {
                 onChange={(e) => setRegData({ ...regData, phoneNumber: e.target.value })}
                 style={{ paddingLeft: "42px", paddingRight: "12px", height: "45px" }}
               />
-              <label htmlFor="application-phone" style={{ left: "36px" }}>Phone Number (optional)</label>
+              <label htmlFor="application-phone" style={{ left: "36px" }}>
+                Phone Number (optional)
+              </label>
             </div>
 
             <div className={styles.gxInputGroup} style={{ marginBottom: 0 }}>
-              <Lock size={16} style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }} />
+              <Lock
+                size={16}
+                style={{ position: "absolute", left: "15px", top: "15px", color: "#94a3b8" }}
+              />
               <input
                 id="application-password"
                 name="password"
@@ -333,14 +381,24 @@ const Login = () => {
                 onChange={(e) => setRegData({ ...regData, password: e.target.value })}
                 style={{ paddingLeft: "42px", paddingRight: "12px", height: "45px" }}
               />
-              <label htmlFor="application-password" style={{ left: "36px" }}>Password</label>
+              <label htmlFor="application-password" style={{ left: "36px" }}>
+                Password
+              </label>
             </div>
 
             <Button
               type="submit"
               disabled={registering}
               className={`${styles.submitBtn} ${registering ? styles.loadingBtn : ""}`}
-              style={{ marginTop: "5px", marginBottom: 0, padding: "12px", fontSize: "15px", borderRadius: "10px", background: "#1089cb", minHeight: "45px" }}
+              style={{
+                marginTop: "5px",
+                marginBottom: 0,
+                padding: "12px",
+                fontSize: "15px",
+                borderRadius: "10px",
+                background: "#1089cb",
+                minHeight: "45px",
+              }}
             >
               {registering ? "Submitting Application..." : "Submit Application"}
             </Button>

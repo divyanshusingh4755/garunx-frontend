@@ -70,4 +70,3 @@ export const assignQuery = async (id, adminId) => {
     throw error;
   }
 };
-

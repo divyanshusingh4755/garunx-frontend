@@ -69,9 +69,7 @@ const ThemeSettings = () => {
                   <input
                     type="color"
                     value={colors[field.key]}
-                    onChange={(e) =>
-                      handleColorChange(field.key, e.target.value)
-                    }
+                    onChange={(e) => handleColorChange(field.key, e.target.value)}
                     className={styles.colorInput}
                   />
                 </div>
@@ -86,36 +84,22 @@ const ThemeSettings = () => {
               style={{ backgroundColor: colors.background, color: colors.text }}
             >
               <div className={styles.previewContent}>
-                <button
-                  style={{ backgroundColor: colors.primary, color: "#fff" }}
-                >
+                <button style={{ backgroundColor: colors.primary, color: "#fff" }}>
                   Primary Button
                 </button>
-                <button
-                  style={{ backgroundColor: colors.secondary, color: "#fff" }}
-                >
+                <button style={{ backgroundColor: colors.secondary, color: "#fff" }}>
                   Secondary
                 </button>
                 <p>
                   Sample text with{" "}
-                  <span style={{ color: colors.accent, fontWeight: "bold" }}>
-                    Accent Highlight
-                  </span>
+                  <span style={{ color: colors.accent, fontWeight: "bold" }}>Accent Highlight</span>
                 </p>
               </div>
             </div>
           </div>
 
-          <button
-            type="submit"
-            className={styles.saveBtn}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <RefreshCw className={styles.spin} size={18} />
-            ) : (
-              <Save size={18} />
-            )}
+          <button type="submit" className={styles.saveBtn} disabled={isSubmitting}>
+            {isSubmitting ? <RefreshCw className={styles.spin} size={18} /> : <Save size={18} />}
             {isSubmitting ? "Updating..." : "Save Theme Changes"}
           </button>
         </form>

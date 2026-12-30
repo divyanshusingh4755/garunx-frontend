@@ -102,7 +102,7 @@
 .inputGroup input:focus,
 .inputGroup textarea:focus,
 .selectInput:focus {
-  border-color: #0C85C8;
+  border-color: #0c85c8;
 }
 
 .field textarea {

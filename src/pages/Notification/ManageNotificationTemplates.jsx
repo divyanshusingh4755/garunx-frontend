@@ -4,17 +4,8 @@ import local from "./notificationList.module.css";
 import { collectPages, sortRows, matchesSearch } from "../listingBatch.mjs";
 import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Plus,
-  Pencil,
-  Download,
-  X,
-  Settings2,
-  Check,
-} from "lucide-react";
-import {
-  fetchNotificationTemplates,
-} from "../../services/notificationServices";
+import { Plus, Pencil, Download, X, Settings2, Check } from "lucide-react";
+import { fetchNotificationTemplates } from "../../services/notificationServices";
 import usersStyles from "../Users/users.module.css";
 import { exportToCSV } from "../../utils/exportUtils";
 import Table from "../../components/UI/Table/Table";
@@ -43,8 +34,7 @@ const MASTER_COLUMN_CONFIGS = {
 const ManageNotificationTemplates = () => {
   const { canAccess } = usePermission();
   const canExportTemplates =
-    canAccess("notifications.manage_templates") &&
-    canAccess("notifications.template_export");
+    canAccess("notifications.manage_templates") && canAccess("notifications.template_export");
   const canSend = canAccess("notifications.send");
   const queryClient = useQueryClient();
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -53,20 +43,19 @@ const ManageNotificationTemplates = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showColManager, setShowColManager] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    debouncedSearch: appliedSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: () => {
       setCurrentPage(1);
     },
   });
 
-  const [visibleKeys, setVisibleKeys] = useState([
-    "code",
-    "title",
-    "type",
-    "category",
-    "isActive",
-  ]);
+  const [visibleKeys, setVisibleKeys] = useState(["code", "title", "type", "category", "isActive"]);
 
   const [sortConfig, setSortConfig] = useState({
     key: "createdAt",
@@ -74,17 +63,10 @@ const ManageNotificationTemplates = () => {
   });
 
   // --- Fetch Data ---
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["notificationTemplates"],
 
-    queryFn: () =>
-      collectPages(fetchNotificationTemplates),
+    queryFn: () => collectPages(fetchNotificationTemplates),
 
     enabled: canExportTemplates,
   });
@@ -93,7 +75,7 @@ const ManageNotificationTemplates = () => {
     if (!data) return [];
 
     const findArray = (obj) => {
-      if (!obj || typeof obj !== 'object') return null;
+      if (!obj || typeof obj !== "object") return null;
       for (const key in obj) {
         if (Array.isArray(obj[key])) return obj[key];
       }
@@ -110,65 +92,72 @@ const ManageNotificationTemplates = () => {
     else if (data.content && Array.isArray(data.content)) list = data.content;
     else list = findArray(data.data) || findArray(data) || [];
 
-    return sortRows(list.filter(row => matchesSearch(row, appliedSearch, ["code", "title", "type", "category", "message"])), sortConfig);
+    return sortRows(
+      list.filter((row) =>
+        matchesSearch(row, appliedSearch, ["code", "title", "type", "category", "message"]),
+      ),
+      sortConfig,
+    );
   }, [data, appliedSearch, sortConfig]);
 
   const totalPages = Math.max(1, Math.ceil(templates.length / 17));
   const totalItems = templates.length;
   const pageRows = templates.slice((currentPage - 1) * 17, currentPage * 17);
 
-
-
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter((key) => visibleKeys.includes(key))
+      .forEach((key) => {
+        const config = { ...MASTER_COLUMN_CONFIGS[key] };
+        if (!config.key) return;
 
-      if (key === "code") {
-        config.render = (row) => (
-          <span
-            className={`${locationStyles.locationNameLink} ${local.code}`}
-            onClick={() => {
-              if (!canExportTemplates) return;
-              setSelectedTemplate(row);
-              setIsModalOpen(true);
-            }}
-            title={row.code}
-          >
-            {row.code || "N/A"}
-          </span>
-        );
-      } else if (key === "isActive") {
-        config.render = (row) => (
-          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-            {row.isActive ? "Active" : "Inactive"}
-          </span>
-        );
-      } else if (key === "preferenceMode") {
-        config.render = (row) => (
-          <span style={{
-            padding: "4px 8px",
-            borderRadius: "4px",
-            fontSize: "12px",
-            fontWeight: "600",
-            background: row.preferenceMode === "MANDATORY" ? "#fef3c7" : "#e0f2fe",
-            color: row.preferenceMode === "MANDATORY" ? "#92400e" : "#0369a1"
-          }}>
-            {row.preferenceMode || "OPTIONAL"}
-          </span>
-        )
-      } else if (key === "createdAt") {
-        config.render = (row) => (
-          <span className={commonStyles.cellText}>
-            {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
-          </span>
-        );
-      }
+        if (key === "code") {
+          config.render = (row) => (
+            <span
+              className={`${locationStyles.locationNameLink} ${local.code}`}
+              onClick={() => {
+                if (!canExportTemplates) return;
+                setSelectedTemplate(row);
+                setIsModalOpen(true);
+              }}
+              title={row.code}
+            >
+              {row.code || "N/A"}
+            </span>
+          );
+        } else if (key === "isActive") {
+          config.render = (row) => (
+            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {row.isActive ? "Active" : "Inactive"}
+            </span>
+          );
+        } else if (key === "preferenceMode") {
+          config.render = (row) => (
+            <span
+              style={{
+                padding: "4px 8px",
+                borderRadius: "4px",
+                fontSize: "12px",
+                fontWeight: "600",
+                background: row.preferenceMode === "MANDATORY" ? "#fef3c7" : "#e0f2fe",
+                color: row.preferenceMode === "MANDATORY" ? "#92400e" : "#0369a1",
+              }}
+            >
+              {row.preferenceMode || "OPTIONAL"}
+            </span>
+          );
+        } else if (key === "createdAt") {
+          config.render = (row) => (
+            <span className={commonStyles.cellText}>
+              {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
+            </span>
+          );
+        }
 
-      cols.push(config);
-    });
+        cols.push(config);
+      });
 
     cols.push({
       header: "Actions",
@@ -187,32 +176,49 @@ const ManageNotificationTemplates = () => {
             <Pencil size={16} />
           </button>
 
-          {canSend && <button
-            className={commonStyles.editBtn}
-            style={{ color: "#1089CB", background: "#e0f2fe" }}
-            title="Send Push Notification"
-            onClick={async () => {
-              if (!canSend) return;
-              if (window.confirm(`Are you sure you want to send this push notification?`)) {
-                try {
-                  const { sendPushNotification } = await import("../../services/notificationServices");
-                  await sendPushNotification({
-                    title: row.pushTitle || row.title || "Notification",
-                    message: row.pushMessage || row.message || "Notification generated from system",
-                    type: row.type || "SYSTEM"
-                  });
-                } catch (error) {
-                  toast.error(error?.response?.data?.message || error?.message || "Unable to send push notification");
+          {canSend && (
+            <button
+              className={commonStyles.editBtn}
+              style={{ color: "#1089CB", background: "#e0f2fe" }}
+              title="Send Push Notification"
+              onClick={async () => {
+                if (!canSend) return;
+                if (window.confirm(`Are you sure you want to send this push notification?`)) {
+                  try {
+                    const { sendPushNotification } =
+                      await import("../../services/notificationServices");
+                    await sendPushNotification({
+                      title: row.pushTitle || row.title || "Notification",
+                      message:
+                        row.pushMessage || row.message || "Notification generated from system",
+                      type: row.type || "SYSTEM",
+                    });
+                  } catch (error) {
+                    toast.error(
+                      error?.response?.data?.message ||
+                        error?.message ||
+                        "Unable to send push notification",
+                    );
+                  }
                 }
-              }
-            }}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-          </button>}
-
-
-
-
+              }}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          )}
         </div>
       ),
       width: "120px",
@@ -224,74 +230,55 @@ const ManageNotificationTemplates = () => {
   const selection = useListingSelection(
     pageRows,
 
-    JSON.stringify([
-      currentPage,
-      appliedSearch,
-      sortConfig,
-    ]),
+    JSON.stringify([currentPage, appliedSearch, sortConfig]),
 
-    isLoading ||
-    isFetching ||
-    isError ||
-    !canExportTemplates
+    isLoading || isFetching || isError || !canExportTemplates,
   );
 
-  const exportColumns =
-    Object.keys(MASTER_COLUMN_CONFIGS)
-      .filter(key => visibleKeys.includes(key));
+  const exportColumns = Object.keys(MASTER_COLUMN_CONFIGS).filter((key) =>
+    visibleKeys.includes(key),
+  );
 
   const handleExport = () => {
-    if (
-      !canExportTemplates ||
-      selection.disabled ||
-      !exportColumns.length
-    ) {
+    if (!canExportTemplates || selection.disabled || !exportColumns.length) {
       return;
     }
 
-    const dataToExport =
-      selection.exportRows.map(row => ({
-        code:
-          row.code,
+    const dataToExport = selection.exportRows.map((row) => ({
+      code: row.code,
 
-        title:
-          row.title,
+      title: row.title,
 
-        type:
-          row.type,
+      type: row.type,
 
-        category:
-          row.category,
+      category: row.category,
 
-        preferenceMode:
-          row.preferenceMode ||
-          "OPTIONAL",
+      preferenceMode: row.preferenceMode || "OPTIONAL",
 
-        isActive:
-          row.isActive
-            ? "Active"
-            : "Inactive",
+      isActive: row.isActive ? "Active" : "Inactive",
 
-        createdAt:
-          row.createdAt,
-      }));
+      createdAt: row.createdAt,
+    }));
 
     return exportToCSV(
       dataToExport,
 
       "Notification_Templates_Report",
 
-      exportColumns
+      exportColumns,
     );
   };
 
-  useEffect(() => { if (!isLoading && !isError && currentPage > Math.max(1, totalPages)) setCurrentPage(Math.max(1, totalPages)); }, [currentPage, totalPages, isLoading, isError]);
-  useEffect(() => { setCurrentPage(1); }, [appliedSearch, sortConfig]);
+  useEffect(() => {
+    if (!isLoading && !isError && currentPage > Math.max(1, totalPages))
+      setCurrentPage(Math.max(1, totalPages));
+  }, [currentPage, totalPages, isLoading, isError]);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [appliedSearch, sortConfig]);
 
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
-
-
       <div className={commonStyles.header}>
         <h1 className={commonStyles.title}>Notification Templates</h1>
 
@@ -304,15 +291,19 @@ const ManageNotificationTemplates = () => {
             className={listing.search}
           />
 
-          <button className={commonStyles.primaryBtn} onClick={() => { if (!canExportTemplates) return; setSelectedTemplate(null); setIsModalOpen(true); }}>
+          <button
+            className={commonStyles.primaryBtn}
+            onClick={() => {
+              if (!canExportTemplates) return;
+              setSelectedTemplate(null);
+              setIsModalOpen(true);
+            }}
+          >
             <Plus size={14} /> Create Template
           </button>
 
           <PermissionGuard
-            capabilities={[
-              "notifications.manage_templates",
-              "notifications.template_export",
-            ]}
+            capabilities={["notifications.manage_templates", "notifications.template_export"]}
             match="ALL"
           >
             <button
@@ -320,16 +311,9 @@ const ManageNotificationTemplates = () => {
 
               className={commonStyles.secondaryBtn}
 
-              disabled={
-                selection.disabled ||
-                !exportColumns.length
-              }
+              disabled={selection.disabled || !exportColumns.length}
 
-              title={
-                !exportColumns.length
-                  ? "Select at least one export column"
-                  : selection.title
-              }
+              title={!exportColumns.length ? "Select at least one export column" : selection.title}
 
               onClick={handleExport}
             >
@@ -370,9 +354,7 @@ const ManageNotificationTemplates = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key]
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -388,28 +370,37 @@ const ManageNotificationTemplates = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card} ${local.card}`}>
-        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable} ${local.table}`}>
           <Table
-            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading}
+            columns={[selection.column, ...dynamicColumns]}
             data={isError ? [] : pageRows}
             sortConfig={sortConfig}
             onSort={(key) =>
               setSortConfig((prev) => ({
                 key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
               }))
             }
           />
         </div>
-        <div className={listing.paginationShell}><Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          onPageChange={setCurrentPage}
-          itemName="Templates"
-        /></div>
+        <div className={listing.paginationShell}>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            onPageChange={setCurrentPage}
+            itemName="Templates"
+          />
+        </div>
       </div>
 
       <Modal
@@ -421,7 +412,13 @@ const ManageNotificationTemplates = () => {
         title={selectedTemplate ? "Update Template" : "Create Template"}
       >
         <NotificationTemplateForm
-          templateId={selectedTemplate?._id?.$oid || selectedTemplate?._id || selectedTemplate?.id || selectedTemplate?.code || null}
+          templateId={
+            selectedTemplate?._id?.$oid ||
+            selectedTemplate?._id ||
+            selectedTemplate?.id ||
+            selectedTemplate?.code ||
+            null
+          }
           onClose={() => {
             setIsModalOpen(false);
             setSelectedTemplate(null);

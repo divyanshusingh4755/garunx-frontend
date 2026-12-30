@@ -1,7 +1,7 @@
 .rteContainer {
   display: flex;
   flex-direction: column;
-  border: 1px solid #E0E5F2;
+  border: 1px solid #e0e5f2;
   border-radius: 8px;
   overflow: hidden;
   width: 100%;
@@ -10,14 +10,14 @@
 }
 
 .rteContainer:focus-within {
-  border-color: #1089CB;
+  border-color: #1089cb;
 }
 
 .rteToolbar {
   display: flex;
   gap: 8px;
   padding: 8px;
-  border-bottom: 1px solid #E0E5F2;
+  border-bottom: 1px solid #e0e5f2;
   background: #f8fafc;
   flex-wrap: wrap;
 }
@@ -28,18 +28,18 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid #E0E5F2;
+  border: 1px solid #e0e5f2;
   background: #fff;
   border-radius: 4px;
   cursor: pointer;
-  color: #2B3674;
+  color: #2b3674;
   transition: all 0.2s;
 }
 
 .rteToolbar button:hover {
-  background: #1089CB20;
-  color: #1089CB;
-  border-color: #1089CB;
+  background: #1089cb20;
+  color: #1089cb;
+  border-color: #1089cb;
 }
 
 .rteEditor {
@@ -49,17 +49,18 @@
   overflow-y: auto;
   outline: none;
   font-size: 14px;
-  color: #2B3674;
+  color: #2b3674;
   line-height: 1.6;
 }
 
 .rteEditor h3 {
   margin: 10px 0 5px;
-  color: #1089CB;
+  color: #1089cb;
   font-size: 16px;
 }
 
-.rteEditor ul, .rteEditor ol {
+.rteEditor ul,
+.rteEditor ol {
   padding-left: 20px;
   margin: 5px 0;
 }
@@ -69,5 +70,5 @@
 }
 
 .placeholder {
-  color: #A3AED0;
+  color: #a3aed0;
 }

@@ -1,11 +1,7 @@
 import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import React, {
-  useState,
-  useMemo,
-  useEffect,
-} from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
@@ -19,7 +15,7 @@ import {
   User,
   Flag,
   CheckCircle,
-  AlertTriangle
+  AlertTriangle,
 } from "lucide-react";
 import { fetchAllReviews, moderateReview } from "../../services/reviewServices";
 import usersStyles from "../Users/users.module.css";
@@ -70,7 +66,7 @@ const ManageReview = () => {
     },
     onError: (err) => {
       toast.error(err.response?.data?.message || err.message || "Failed to moderate review");
-    }
+    },
   });
 
   // Search & Filter States
@@ -83,7 +79,12 @@ const ManageReview = () => {
     rating: "",
   });
 
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
@@ -118,13 +119,7 @@ const ManageReview = () => {
   });
 
   // Table Config
-  const [visibleKeys, setVisibleKeys] = useState([
-    "user",
-    "rating",
-    "comment",
-    "date",
-    "status",
-  ]);
+  const [visibleKeys, setVisibleKeys] = useState(["user", "rating", "comment", "date", "status"]);
 
   // --- Fetch Data ---
   // Pagination
@@ -148,21 +143,13 @@ const ManageReview = () => {
 
     isDeleted: false,
 
-    searchTerm:
-      appliedFilters.searchTerm || undefined,
+    searchTerm: appliedFilters.searchTerm || undefined,
 
-    rating:
-      appliedFilters.rating
-        ? Number(appliedFilters.rating)
-        : undefined,
+    rating: appliedFilters.rating ? Number(appliedFilters.rating) : undefined,
 
-    direction:
-      DIRECTION_MAP[activeStatus] ||
-      undefined,
+    direction: DIRECTION_MAP[activeStatus] || undefined,
 
-    sortBy:
-      SORT_FIELD_MAP[sortConfig.key] ||
-      "createdAt",
+    sortBy: SORT_FIELD_MAP[sortConfig.key] || "createdAt",
 
     sortOrder: sortConfig.direction,
   };
@@ -175,53 +162,27 @@ const ManageReview = () => {
     isError: isReviewsError,
     error: reviewsError,
   } = useQuery({
-    queryKey: [
-      "reviews",
-      "listing",
-      requestParams,
-    ],
+    queryKey: ["reviews", "listing", requestParams],
 
-    queryFn: () =>
-      fetchAllReviews(requestParams),
+    queryFn: () => fetchAllReviews(requestParams),
   });
 
-  const paginatedData = Array.isArray(
-    reviewsRes?.data
-  )
-    ? reviewsRes.data
-    : [];
+  const paginatedData = Array.isArray(reviewsRes?.data) ? reviewsRes.data : [];
 
-  const totalItems = Number(
-    reviewsRes?.total ?? 0
-  );
+  const totalItems = Number(reviewsRes?.total ?? 0);
 
-  const totalPages = Math.max(
-    1,
-    Number(reviewsRes?.totalPages ?? 0)
-  );
+  const totalPages = Math.max(1, Number(reviewsRes?.totalPages ?? 0));
 
   const pageToShow = currentPage;
 
   useEffect(() => {
-    if (
-      reviewsRes &&
-      !isFetching &&
-      currentPage > totalPages
-    ) {
+    if (reviewsRes && !isFetching && currentPage > totalPages) {
       setCurrentPage(totalPages);
     }
-  }, [
-    reviewsRes,
-    isFetching,
-    currentPage,
-    totalPages,
-  ]);
+  }, [reviewsRes, isFetching, currentPage, totalPages]);
 
   if (isReviewsError) {
-    console.error(
-      "Reviews API Error:",
-      reviewsError
-    );
+    console.error("Reviews API Error:", reviewsError);
   }
 
   // Handlers
@@ -235,11 +196,8 @@ const ManageReview = () => {
     setSelectedReview(null);
   };
 
-
   const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    );
+    setVisibleKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   const dynamicColumns = useMemo(() => {
@@ -253,32 +211,44 @@ const ManageReview = () => {
         config.render = (row) => {
           const reviewer = row.reviewerId || {};
           return (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               {reviewer.profileImage ? (
-                <img src={reviewer.profileImage} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
+                <img
+                  src={reviewer.profileImage}
+                  alt=""
+                  style={{ width: "32px", height: "32px", borderRadius: "50%", objectFit: "cover" }}
+                />
               ) : (
-                <div style={{
-                  width: '32px', height: '32px', borderRadius: '50%', background: '#e2e8f0',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b'
-                }}>
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    background: "#e2e8f0",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#64748b",
+                  }}
+                >
                   <User size={16} />
                 </div>
               )}
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: "flex", flexDirection: "column" }}>
                 <span
                   className={styles.locationNameLink}
                   onClick={() => handleView(row)}
-                  style={{ lineHeight: '1.2' }}
+                  style={{ lineHeight: "1.2" }}
                 >
                   {reviewer.fullName || "Anonymous"}
                 </span>
               </div>
             </div>
           );
-        }
+        };
       } else if (key === "rating") {
         config.render = (row) => (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#f59e0b' }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#f59e0b" }}>
             <span>{row.rating || row.stars || 0}</span>
             <Star size={14} fill="currentColor" />
           </div>
@@ -294,7 +264,7 @@ const ManageReview = () => {
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
                 color: "#475569",
-                fontSize: "13px"
+                fontSize: "13px",
               }}
             >
               {txt}
@@ -314,12 +284,24 @@ const ManageReview = () => {
           const isRowActive = row.status !== false && row.isActive !== false;
           const isFlagged = row.moderationStatus === "FLAGGED";
           return (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
               <span className={isRowActive ? usersStyles.statusActive : usersStyles.statusInactive}>
                 {isRowActive ? "Published" : "Hidden"}
               </span>
               {isFlagged && (
-                <span style={{ fontSize: '10px', background: '#fef2f2', color: '#ef4444', padding: '2px 6px', borderRadius: '4px', border: '1px solid #fecaca', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span
+                  style={{
+                    fontSize: "10px",
+                    background: "#fef2f2",
+                    color: "#ef4444",
+                    padding: "2px 6px",
+                    borderRadius: "4px",
+                    border: "1px solid #fecaca",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                  }}
+                >
                   <AlertTriangle size={10} /> Flagged
                 </span>
               )}
@@ -341,8 +323,13 @@ const ManageReview = () => {
           <div className={commonStyles.actionBtns}>
             <button
               className={commonStyles.editBtn}
-              hidden={!canAccess("review.moderate")} disabled={!canAccess("review.moderate")} title={isFlagged ? "Unflag Review" : "Flag Review"}
-              style={{ background: isFlagged ? '#f0fdf4' : '#fef2f2', color: isFlagged ? '#16a34a' : '#ef4444' }}
+              hidden={!canAccess("review.moderate")}
+              disabled={!canAccess("review.moderate")}
+              title={isFlagged ? "Unflag Review" : "Flag Review"}
+              style={{
+                background: isFlagged ? "#f0fdf4" : "#fef2f2",
+                color: isFlagged ? "#16a34a" : "#ef4444",
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 setModAction(isFlagged ? "UNFLAG" : "FLAG");
@@ -354,7 +341,7 @@ const ManageReview = () => {
             </button>
           </div>
         );
-      }
+      },
     });
 
     return cols;
@@ -363,14 +350,9 @@ const ManageReview = () => {
   const selection = useListingSelection(
     paginatedData,
 
-    JSON.stringify([
-      pageToShow,
-      activeStatus,
-      appliedFilters,
-      sortConfig,
-    ]),
+    JSON.stringify([pageToShow, activeStatus, appliedFilters, sortConfig]),
 
-    isLoading || isFetching || isReviewsError
+    isLoading || isFetching || isReviewsError,
   );
 
   const handleExport = () => selection.runExport("/review/export", "reviewIds", "Reviews_Report");
@@ -393,10 +375,20 @@ const ManageReview = () => {
 
         <div className={styles.detailViewContainer}>
           {[
-            { label: "User", key: "user", value: selectedReview.reviewerId?.fullName || "Anonymous" },
+            {
+              label: "User",
+              key: "user",
+              value: selectedReview.reviewerId?.fullName || "Anonymous",
+            },
             { label: "Role", key: "role", value: selectedReview.reviewerId?.role || "N/A" },
             { label: "Rating", key: "rating", value: `${selectedReview.rating || 0} Stars` },
-            { label: "Date", key: "date", value: selectedReview.createdAt ? new Date(selectedReview.createdAt).toLocaleString() : "—" },
+            {
+              label: "Date",
+              key: "date",
+              value: selectedReview.createdAt
+                ? new Date(selectedReview.createdAt).toLocaleString()
+                : "—",
+            },
             {
               label: "Comment",
               key: "comment",
@@ -406,22 +398,44 @@ const ManageReview = () => {
             <div
               key={field.key}
               className={styles.detailRow}
-              style={field.key === "comment" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+              style={
+                field.key === "comment" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}
+              }
             >
-              <div className={styles.inlineRowWrapper} style={field.key === "comment" ? { flexDirection: "column", alignItems: "flex-start", width: "100%" } : {}}>
-                <label className={styles.fieldLabel} style={field.key === "comment" ? { marginBottom: "12px" } : {}}>{field.label}</label>
-                <div className={styles.fieldValueWrapper} style={field.key === "comment" ? { width: "100%" } : {}}>
+              <div
+                className={styles.inlineRowWrapper}
+                style={
+                  field.key === "comment"
+                    ? { flexDirection: "column", alignItems: "flex-start", width: "100%" }
+                    : {}
+                }
+              >
+                <label
+                  className={styles.fieldLabel}
+                  style={field.key === "comment" ? { marginBottom: "12px" } : {}}
+                >
+                  {field.label}
+                </label>
+                <div
+                  className={styles.fieldValueWrapper}
+                  style={field.key === "comment" ? { width: "100%" } : {}}
+                >
                   {field.key === "comment" ? (
                     <div
                       className={styles.fieldValue}
-                      style={{ flex: 1, padding: '16px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', whiteSpace: 'pre-wrap' }}
+                      style={{
+                        flex: 1,
+                        padding: "16px",
+                        background: "#f8fafc",
+                        borderRadius: "8px",
+                        border: "1px solid #e2e8f0",
+                        whiteSpace: "pre-wrap",
+                      }}
                     >
                       {field.value || "No comment provided."}
                     </div>
                   ) : (
-                    <span className={styles.fieldValue}>
-                      {field.value || "N/A"}
-                    </span>
+                    <span className={styles.fieldValue}>{field.value || "N/A"}</span>
                   )}
                 </div>
               </div>
@@ -436,7 +450,16 @@ const ManageReview = () => {
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       {isLoading && <Loader fullPage={true} text="Loading Reviews..." />}
       {isReviewsError && (
-        <div style={{ padding: "16px", background: "#fef2f2", color: "#dc2626", borderRadius: "8px", margin: "16px", border: "1px solid #fecaca" }}>
+        <div
+          style={{
+            padding: "16px",
+            background: "#fef2f2",
+            color: "#dc2626",
+            borderRadius: "8px",
+            margin: "16px",
+            border: "1px solid #fecaca",
+          }}
+        >
           ⚠️ Failed to load reviews. Please check your connection and try again.
         </div>
       )}
@@ -500,9 +523,7 @@ const ManageReview = () => {
                       <label>Rating</label>
                       <select
                         value={tempFilters.rating}
-                        onChange={(e) =>
-                          setTempFilters({ ...tempFilters, rating: e.target.value })
-                        }
+                        onChange={(e) => setTempFilters({ ...tempFilters, rating: e.target.value })}
                       >
                         <option value="">All Ratings</option>
                         <option value="5">5 Stars</option>
@@ -514,16 +535,10 @@ const ManageReview = () => {
                     </div>
                   </div>
                   <div className={commonStyles.popupFooter}>
-                    <button
-                      className={commonStyles.resetBtn}
-                      onClick={handleResetFilters}
-                    >
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>
                       Reset
                     </button>
-                    <button
-                      className={commonStyles.applyBtn}
-                      onClick={handleApplyFilters}
-                    >
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>
                       Apply
                     </button>
                   </div>
@@ -532,11 +547,13 @@ const ManageReview = () => {
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={["review.read_all", "review.export"]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["review.read_all", "review.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
             </button>
           </PermissionGuard>
@@ -599,10 +616,18 @@ const ManageReview = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isReviewsError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isReviewsError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            loading={isLoading || isFetching} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading || isFetching}
+            columns={[selection.column, ...dynamicColumns]}
             data={isReviewsError ? [] : paginatedData}
             sortConfig={sortConfig}
             onSort={(key) => {
@@ -611,23 +636,21 @@ const ManageReview = () => {
               setSortConfig((prev) => ({
                 key,
 
-                direction:
-                  prev.key === key &&
-                    prev.direction === "asc"
-                    ? "desc"
-                    : "asc",
+                direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
               }));
             }}
           />
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            onPageChange={setCurrentPage}
-            itemName="reviews"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              onPageChange={setCurrentPage}
+              itemName="reviews"
+            />
+          </div>
         )}
       </div>
 
@@ -636,22 +659,40 @@ const ManageReview = () => {
         onClose={() => setModModalOpen(false)}
         title={modAction === "FLAG" ? "Flag Review" : "Unflag Review"}
       >
-        <div style={{ padding: '20px', minWidth: '400px' }}>
-          <p style={{ fontSize: '14px', color: '#475569', marginBottom: '16px' }}>
-            {modAction === "FLAG" ? "Please provide a reason for flagging this review." : "Please provide a reason for unflagging this review."}
+        <div style={{ padding: "20px", minWidth: "400px" }}>
+          <p style={{ fontSize: "14px", color: "#475569", marginBottom: "16px" }}>
+            {modAction === "FLAG"
+              ? "Please provide a reason for flagging this review."
+              : "Please provide a reason for unflagging this review."}
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <label style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>Reason</label>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <label style={{ fontSize: "12px", fontWeight: 600, color: "#334155" }}>Reason</label>
             <textarea
-              style={{ padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', minHeight: '100px', fontSize: '14px', resize: 'vertical' }}
+              style={{
+                padding: "12px",
+                border: "1px solid #cbd5e1",
+                borderRadius: "8px",
+                minHeight: "100px",
+                fontSize: "14px",
+                resize: "vertical",
+              }}
               placeholder="Enter reason..."
               value={modReason}
               onChange={(e) => setModReason(e.target.value)}
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '24px' }}>
+          <div
+            style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "24px" }}
+          >
             <button
-              style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#475569', cursor: 'pointer' }}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "6px",
+                border: "1px solid #cbd5e1",
+                background: "#fff",
+                color: "#475569",
+                cursor: "pointer",
+              }}
               onClick={() => {
                 setModModalOpen(false);
                 setModReason("");
@@ -660,9 +701,25 @@ const ManageReview = () => {
               Cancel
             </button>
             <button
-              style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', background: modAction === "FLAG" ? '#ef4444' : '#1089cb', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "6px",
+                border: "none",
+                background: modAction === "FLAG" ? "#ef4444" : "#1089cb",
+                color: "#fff",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
               disabled={moderateMutation.isPending || !modReason.trim()}
-              onClick={() => canAccess("review.moderate") && moderateMutation.mutate({ id: modReviewId, payload: { action: modAction, reason: modReason } })}
+              onClick={() =>
+                canAccess("review.moderate") &&
+                moderateMutation.mutate({
+                  id: modReviewId,
+                  payload: { action: modAction, reason: modReason },
+                })
+              }
             >
               {moderateMutation.isPending ? "Submitting..." : "Submit"}
             </button>

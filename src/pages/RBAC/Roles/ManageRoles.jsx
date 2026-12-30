@@ -16,10 +16,7 @@ import {
   Loader2,
   Download,
 } from "lucide-react";
-import {
-  fetchAllRoles,
-  updateRole,
-} from "../../../services/rbacServices";
+import { fetchAllRoles, updateRole } from "../../../services/rbacServices";
 import Table from "../../../components/UI/Table/Table";
 import Modal from "../../../components/UI/Modal/Modal";
 import Loader from "../../../components/UI/Loader/Loader";
@@ -52,13 +49,17 @@ const ManageRoles = () => {
 
   // Search & Pagination States
   const [currentPage, setCurrentPage] = useState(1);
-  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    debouncedSearch: appliedSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: () => {
       setCurrentPage(1);
     },
   });
-
 
   const [sortConfig, setSortConfig] = useState({
     key: "name",
@@ -78,26 +79,28 @@ const ManageRoles = () => {
   const [editValue, setEditValue] = useState("");
 
   // --- Fetch Data ---
-  const { data: rolesResponse, isLoading, isError, isFetching } = useQuery({
+  const {
+    data: rolesResponse,
+    isLoading,
+    isError,
+    isFetching,
+  } = useQuery({
     queryKey: ["roles"],
     queryFn: () => collectListing(fetchAllRoles, {}),
   });
 
   const roles = useMemo(() => {
-    return Array.isArray(rolesResponse) ? rolesResponse : (rolesResponse?.data || []);
+    return Array.isArray(rolesResponse) ? rolesResponse : rolesResponse?.data || [];
   }, [rolesResponse]);
 
   const selectedRoleId =
-    selectedRoleState?._id?.$oid ||
-    selectedRoleState?._id ||
-    selectedRoleState?.id;
+    selectedRoleState?._id?.$oid || selectedRoleState?._id || selectedRoleState?.id;
   const selectedRole = useMemo(
     () =>
-      roles.find((role) =>
-        String(role._id?.$oid || role._id || role.id) ===
-        String(selectedRoleId)
+      roles.find(
+        (role) => String(role._id?.$oid || role._id || role.id) === String(selectedRoleId),
       ) || selectedRoleState,
-    [roles, selectedRoleId, selectedRoleState]
+    [roles, selectedRoleId, selectedRoleState],
   );
 
   const updateMutation = useMutation({
@@ -118,10 +121,14 @@ const ManageRoles = () => {
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || err?.message || "Update failed");
-    }
+    },
   });
 
-  const filteredData = useMemo(() => searchSortListing(roles, appliedSearch, ["name", "key", "description", "module"], sortConfig), [roles, appliedSearch, sortConfig]);
+  const filteredData = useMemo(
+    () =>
+      searchSortListing(roles, appliedSearch, ["name", "key", "description", "module"], sortConfig),
+    [roles, appliedSearch, sortConfig],
+  );
   const itemsPerPage = 17;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
@@ -134,7 +141,11 @@ const ManageRoles = () => {
   const pageToShow = Math.min(currentPage, totalPages);
 
   // Handlers
-  const selection = useListingSelection(paginatedData, JSON.stringify([pageToShow, appliedSearch, sortConfig]), isLoading || isError || isFetching);
+  const selection = useListingSelection(
+    paginatedData,
+    JSON.stringify([pageToShow, appliedSearch, sortConfig]),
+    isLoading || isError || isFetching,
+  );
   const handleExport = () => selection.runExport("/rbac/roles/export", "roleIds", "Roles_Report");
 
   const handleEdit = (item) => {
@@ -149,9 +160,7 @@ const ManageRoles = () => {
   };
 
   const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    );
+    setVisibleKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   const handleInlineUpdate = (key) => {
@@ -162,7 +171,7 @@ const ManageRoles = () => {
       name: key === "name" ? editValue : selectedRole.name,
       key: key === "key" ? editValue : selectedRole.key,
       description: key === "description" ? editValue : selectedRole.description,
-      permissions: selectedRole.permissions?.map(p => p._id?.$oid || p._id || p.id || p) || [],
+      permissions: selectedRole.permissions?.map((p) => p._id?.$oid || p._id || p.id || p) || [],
     };
     updateMutation.mutate(payload);
   };
@@ -182,10 +191,7 @@ const ManageRoles = () => {
         );
       } else if (key === "name") {
         config.render = (row) => (
-          <span
-            className={styles.locationNameLink}
-            onClick={() => handleEdit(row)}
-          >
+          <span className={styles.locationNameLink} onClick={() => handleEdit(row)}>
             {row.name}
           </span>
         );
@@ -218,11 +224,7 @@ const ManageRoles = () => {
       key: "actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button
-            className={commonStyles.editBtn}
-            onClick={() => handleEdit(row)}
-            title="Edit"
-          >
+          <button className={commonStyles.editBtn} onClick={() => handleEdit(row)} title="Edit">
             <Pencil size={16} />
           </button>
         </div>
@@ -262,13 +264,25 @@ const ManageRoles = () => {
             <div
               key={field.key}
               className={detailUI.detailRow}
-              style={field.key === "description" ? { gridColumn: "1 / -1", alignItems: "flex-start" } : {}}
+              style={
+                field.key === "description"
+                  ? { gridColumn: "1 / -1", alignItems: "flex-start" }
+                  : {}
+              }
             >
-              <div className={`${detailUI.inlineRowWrapper} ${field.key === "description" ? detailUI.stackedRow : ""}`}>
+              <div
+                className={`${detailUI.inlineRowWrapper} ${field.key === "description" ? detailUI.stackedRow : ""}`}
+              >
                 <label className={detailUI.fieldLabel}>{field.label}</label>
-                <div className={detailUI.fieldValueWrapper} style={field.key === "description" ? { width: "100%" } : {}}>
+                <div
+                  className={detailUI.fieldValueWrapper}
+                  style={field.key === "description" ? { width: "100%" } : {}}
+                >
                   {editingField === field.key ? (
-                    <div className={detailUI.editInputGroup} style={field.key === "description" ? { alignItems: "flex-start" } : {}}>
+                    <div
+                      className={detailUI.editInputGroup}
+                      style={field.key === "description" ? { alignItems: "flex-start" } : {}}
+                    >
                       {field.key === "description" ? (
                         <textarea
                           className={detailUI.inlineInput}
@@ -281,7 +295,11 @@ const ManageRoles = () => {
                         <input
                           className={detailUI.inlineInput}
                           value={editValue}
-                          onChange={(e) => setEditValue(field.key === "key" ? e.target.value.toUpperCase() : e.target.value)}
+                          onChange={(e) =>
+                            setEditValue(
+                              field.key === "key" ? e.target.value.toUpperCase() : e.target.value,
+                            )
+                          }
                           autoFocus
                         />
                       )}
@@ -300,7 +318,14 @@ const ManageRoles = () => {
                     </div>
                   ) : (
                     <>
-                      <span className={detailUI.fieldValue} style={field.key === "description" ? { whiteSpace: "pre-wrap", wordBreak: "break-word" } : {}}>
+                      <span
+                        className={detailUI.fieldValue}
+                        style={
+                          field.key === "description"
+                            ? { whiteSpace: "pre-wrap", wordBreak: "break-word" }
+                            : {}
+                        }
+                      >
                         {field.value || "N/A"}
                       </span>
                       <Pencil
@@ -320,15 +345,28 @@ const ManageRoles = () => {
           ))}
 
           {/* Permissions display */}
-          <div className={detailUI.detailRow} style={{ gridColumn: "1 / -1", alignItems: "flex-start" }}>
+          <div
+            className={detailUI.detailRow}
+            style={{ gridColumn: "1 / -1", alignItems: "flex-start" }}
+          >
             <div className={`${detailUI.inlineRowWrapper} ${detailUI.stackedRow}`}>
               <label className={detailUI.fieldLabel}>Assigned Permissions</label>
               <div className={detailUI.fieldValueWrapper} style={{ width: "100%" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                   {selectedRole.permissions && selectedRole.permissions.length > 0 ? (
                     selectedRole.permissions.map((p, idx) => (
-                      <span key={idx} style={{ padding: "4px 8px", background: "#f1f5f9", borderRadius: "4px", fontSize: "12px", color: "#334155", border: "1px solid #e2e8f0" }}>
-                        {typeof p === 'object' ? p.name : p}
+                      <span
+                        key={idx}
+                        style={{
+                          padding: "4px 8px",
+                          background: "#f1f5f9",
+                          borderRadius: "4px",
+                          fontSize: "12px",
+                          color: "#334155",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        {typeof p === "object" ? p.name : p}
                       </span>
                     ))
                   ) : (
@@ -337,7 +375,15 @@ const ManageRoles = () => {
                 </div>
                 <button
                   onClick={() => setIsModalOpen(true)}
-                  style={{ padding: "6px 12px", background: "#1089cb", color: "white", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "13px" }}
+                  style={{
+                    padding: "6px 12px",
+                    background: "#1089cb",
+                    color: "white",
+                    border: "none",
+                    borderRadius: "4px",
+                    cursor: "pointer",
+                    fontSize: "13px",
+                  }}
                 >
                   Manage Permissions
                 </button>
@@ -347,7 +393,12 @@ const ManageRoles = () => {
         </div>
 
         <Modal
-          isOpen={isModalOpen && (selectedRole ? (canAccess("rbac.manage") && isSuperAdmin) : (canAccess("rbac.manage") && isSuperAdmin))}
+          isOpen={
+            isModalOpen &&
+            (selectedRole
+              ? canAccess("rbac.manage") && isSuperAdmin
+              : canAccess("rbac.manage") && isSuperAdmin)
+          }
           onClose={() => setIsModalOpen(false)}
           title={selectedRole ? "Edit Role" : "Add New Role"}
           width="600px"
@@ -378,11 +429,13 @@ const ManageRoles = () => {
             className={listing.search}
           />
 
-          <PermissionGuard
-            capabilities={["rbac.read", "rbac.role_export"]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["rbac.read", "rbac.role_export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
             </button>
           </PermissionGuard>
@@ -426,16 +479,18 @@ const ManageRoles = () => {
             )}
           </div>
 
-          {(canAccess("rbac.manage") && isSuperAdmin) && (<button
-            onClick={() => {
-              if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
-              setSelectedRole(null);
-              setIsModalOpen(true);
-            }}
-            className={commonStyles.primaryBtn}
-          >
-            <Plus size={18} /> Add Role
-          </button>)}
+          {canAccess("rbac.manage") && isSuperAdmin && (
+            <button
+              onClick={() => {
+                if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
+                setSelectedRole(null);
+                setIsModalOpen(true);
+              }}
+              className={commonStyles.primaryBtn}
+            >
+              <Plus size={18} /> Add Role
+            </button>
+          )}
         </div>
       </div>
 
@@ -446,9 +501,7 @@ const ManageRoles = () => {
               <Loader />
             </div>
           ) : isError ? (
-            <div className={commonStyles.errorState}>
-              Failed to load roles. Please try again.
-            </div>
+            <div className={commonStyles.errorState}>Failed to load roles. Please try again.</div>
           ) : (
             <Table
               columns={[selection.column, ...dynamicColumns]}
@@ -458,26 +511,32 @@ const ManageRoles = () => {
                 setCurrentPage(1);
                 setSortConfig((prev) => ({
                   key,
-                  direction:
-                    prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                  direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
                 }));
               }}
             />
           )}
         </div>
         {!isLoading && !isError && totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={filteredData.length}
-            onPageChange={setCurrentPage}
-            itemName="roles"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={filteredData.length}
+              onPageChange={setCurrentPage}
+              itemName="roles"
+            />
+          </div>
         )}
       </div>
 
       <Modal
-        isOpen={isModalOpen && (selectedRole ? (canAccess("rbac.manage") && isSuperAdmin) : (canAccess("rbac.manage") && isSuperAdmin))}
+        isOpen={
+          isModalOpen &&
+          (selectedRole
+            ? canAccess("rbac.manage") && isSuperAdmin
+            : canAccess("rbac.manage") && isSuperAdmin)
+        }
         onClose={() => setIsModalOpen(false)}
         title={selectedRole ? "Edit Role" : "Add New Role"}
         compact={!selectedRole}

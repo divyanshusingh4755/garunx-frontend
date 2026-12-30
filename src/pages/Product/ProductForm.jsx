@@ -1,13 +1,5 @@
 import React, { useState, useMemo } from "react";
-import {
-  Package,
-  Upload,
-  Loader2,
-  Info,
-  Layers,
-  X,
-  Plus,
-} from "lucide-react";
+import { Package, Upload, Loader2, Info, Layers, X, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { uploadLocationImage } from "../../services/locationServices";
 import { createComponent, updateComponent } from "../../services/productServices";
@@ -46,7 +38,7 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
     else if (Array.isArray(categoriesRes?.categories)) list = categoriesRes.categories;
     else if (Array.isArray(categoriesRes?.data)) list = categoriesRes.data;
 
-    return list.filter(cat => String(cat.type).toLowerCase() === "product");
+    return list.filter((cat) => String(cat.type).toLowerCase() === "product");
   }, [categoriesRes]);
 
   const handleImageUpload = async (e) => {
@@ -55,7 +47,8 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
     setUploading(true);
     try {
       const res = await uploadLocationImage(file);
-      const finalUrl = res?.data?.url || res?.url || (typeof res?.data === "string" ? res.data : "");
+      const finalUrl =
+        res?.data?.url || res?.url || (typeof res?.data === "string" ? res.data : "");
       if (finalUrl) setImageUrl(finalUrl);
     } catch (err) {
       console.error(err);
@@ -155,35 +148,47 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
               />
             </div>
 
-            <div data-form-checks style={{ display: 'flex', gap: '30px', marginTop: '15px' }}>
-              <div className="gx-input-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '10px' }}>
+            <div data-form-checks style={{ display: "flex", gap: "30px", marginTop: "15px" }}>
+              <div
+                className="gx-input-group"
+                style={{ flexDirection: "row", alignItems: "center", gap: "10px" }}
+              >
                 <input
                   type="checkbox"
                   id="isRemovable"
                   checked={formData.isRemovable}
                   onChange={(e) => setFormData({ ...formData, isRemovable: e.target.checked })}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  style={{ width: "18px", height: "18px", cursor: "pointer" }}
                 />
-                <label htmlFor="isRemovable" className="gx-label" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                <label
+                  htmlFor="isRemovable"
+                  className="gx-label"
+                  style={{ marginBottom: 0, cursor: "pointer" }}
+                >
                   IS REMOVABLE
                 </label>
               </div>
 
-              <div className="gx-input-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '10px' }}>
+              <div
+                className="gx-input-group"
+                style={{ flexDirection: "row", alignItems: "center", gap: "10px" }}
+              >
                 <input
                   type="checkbox"
                   id="isBundled"
                   checked={formData.isBundled}
                   onChange={(e) => setFormData({ ...formData, isBundled: e.target.checked })}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  style={{ width: "18px", height: "18px", cursor: "pointer" }}
                 />
-                <label htmlFor="isBundled" className="gx-label" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                <label
+                  htmlFor="isBundled"
+                  className="gx-label"
+                  style={{ marginBottom: 0, cursor: "pointer" }}
+                >
                   IS BUNDLED
                 </label>
               </div>
             </div>
-
-
           </div>
 
           {/* Right: Media */}
@@ -191,13 +196,20 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
             <div className="gx-section-header">
               <Info size={18} /> <span>MEDIA</span>
             </div>
-            <div className={styles.imageDropzone} data-form-dropzone onClick={() => !imageUrl && document.getElementById("compImageInput").click()}>
+            <div
+              className={styles.imageDropzone}
+              data-form-dropzone
+              onClick={() => !imageUrl && document.getElementById("compImageInput").click()}
+            >
               {uploading ? (
                 <Loader2 className="gx-spin" />
               ) : imageUrl ? (
                 <div style={{ position: "relative", width: "100%", height: "100%" }}>
                   <img src={imageUrl} className={styles.previewImage} alt="component" />
-                  <div className={styles.imageEditOverlay} onClick={() => document.getElementById("compImageInput").click()}>
+                  <div
+                    className={styles.imageEditOverlay}
+                    onClick={() => document.getElementById("compImageInput").click()}
+                  >
                     <Upload size={20} />
                     <span>Change Image</span>
                   </div>
@@ -218,7 +230,13 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
                   <span>Upload Component Image</span>
                 </div>
               )}
-              <input id="compImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />
+              <input
+                id="compImageInput"
+                type="file"
+                hidden
+                onChange={handleImageUpload}
+                accept="image/*"
+              />
             </div>
           </div>
         </div>
@@ -227,12 +245,14 @@ const ComponentForm = ({ editData, onClose, onSuccess }) => {
           <button type="button" onClick={onClose} className="gx-btn-neutral">
             Cancel
           </button>
-          <button
-            type="submit"
-            className="gx-btn-primary"
-            disabled={loading || uploading}
-          >
-            {loading ? <Loader2 className="gx-spin" /> : editData ? "Update Component" : "Create Component"}
+          <button type="submit" className="gx-btn-primary" disabled={loading || uploading}>
+            {loading ? (
+              <Loader2 className="gx-spin" />
+            ) : editData ? (
+              "Update Component"
+            ) : (
+              "Create Component"
+            )}
           </button>
         </div>
       </form>

@@ -55,9 +55,7 @@ const Table = ({ columns, data = [], sortConfig, onSort, className, loading = fa
             data.map((row, i) => (
               <tr key={i}>
                 {columns.map((col, j) => (
-                  <td key={j}>
-                    {col.render ? col.render(row) : row[col.key] || "—"}
-                  </td>
+                  <td key={j}>{col.render ? col.render(row) : row[col.key] || "—"}</td>
                 ))}
               </tr>
             ))

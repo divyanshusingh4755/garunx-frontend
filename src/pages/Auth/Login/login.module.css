@@ -2,7 +2,7 @@
   display: flex;
   min-height: 100vh;
   background-color: #f4f7fe;
-  font-family: 'Poppins', sans-serif !important;
+  font-family: "Poppins", sans-serif !important;
 }
 
 /* LEFT SECTION (Login Form) */
@@ -47,7 +47,7 @@
   width: 100%;
   padding: 15px 45px 15px 16px; /* Extra right padding for eye icon */
   font-size: 16px;
-  border: 1px solid #A3AED0;
+  border: 1px solid #a3aed0;
   border-radius: 4px;
   outline: none;
   background-color: transparent;
@@ -60,7 +60,7 @@
   right: 4px;
   top: 50%;
   transform: translateY(-50%);
-  color: #A3AED0;
+  color: #a3aed0;
   cursor: pointer;
   z-index: 5;
   display: flex;
@@ -161,7 +161,7 @@
 /* RIGHT SECTION (Marketing) */
 .rightSection {
   flex: 1.2;
-  background: linear-gradient(135deg, #00A1E0 0%, #0070d2 100%);
+  background: linear-gradient(135deg, #00a1e0 0%, #0070d2 100%);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -206,13 +206,13 @@
 
   /* Form Top par */
   .leftSection {
-    order: 1; 
+    order: 1;
     padding: 40px 20px;
   }
 
   /* Marketing Bottom par */
   .rightSection {
-    order: 2; 
+    order: 2;
     padding: 50px 20px;
     text-align: center;
   }
@@ -269,7 +269,7 @@
     gap: 15px;
     align-items: center;
   }
-  
+
   .logoImg {
     width: 140px;
   }

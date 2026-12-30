@@ -27,11 +27,31 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
   // Queries for dropdowns
-  const { data: servicesRes } = useQuery({ queryKey: ["servicesForBanner"], queryFn: () => fetchServices({}), enabled: formData.redirectType === "SERVICE" });
-  const servicesList = Array.isArray(servicesRes?.data) ? servicesRes.data : Array.isArray(servicesRes?.services) ? servicesRes.services : Array.isArray(servicesRes) ? servicesRes : [];
+  const { data: servicesRes } = useQuery({
+    queryKey: ["servicesForBanner"],
+    queryFn: () => fetchServices({}),
+    enabled: formData.redirectType === "SERVICE",
+  });
+  const servicesList = Array.isArray(servicesRes?.data)
+    ? servicesRes.data
+    : Array.isArray(servicesRes?.services)
+      ? servicesRes.services
+      : Array.isArray(servicesRes)
+        ? servicesRes
+        : [];
 
-  const { data: packagesRes } = useQuery({ queryKey: ["packagesForBanner"], queryFn: () => fetchPackages({}), enabled: formData.redirectType === "PACKAGE" });
-  const packagesList = Array.isArray(packagesRes?.data) ? packagesRes.data : Array.isArray(packagesRes?.packages) ? packagesRes.packages : Array.isArray(packagesRes) ? packagesRes : [];
+  const { data: packagesRes } = useQuery({
+    queryKey: ["packagesForBanner"],
+    queryFn: () => fetchPackages({}),
+    enabled: formData.redirectType === "PACKAGE",
+  });
+  const packagesList = Array.isArray(packagesRes?.data)
+    ? packagesRes.data
+    : Array.isArray(packagesRes?.packages)
+      ? packagesRes.packages
+      : Array.isArray(packagesRes)
+        ? packagesRes
+        : [];
 
   useEffect(() => {
     if (editData) {
@@ -51,7 +71,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
   }, [editData]);
 
   const handleImageUpload = async (e) => {
-    if (!(canAccess(editData?._id ? "banner.update" : "banner.create"))) return;
+    if (!canAccess(editData?._id ? "banner.update" : "banner.create")) return;
     const file = e.target.files[0];
     if (!file) return;
     setIsUploading(true);
@@ -88,7 +108,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!(canAccess(editData?._id ? "banner.update" : "banner.create"))) return;
+    if (!canAccess(editData?._id ? "banner.update" : "banner.create")) return;
 
     if (!formData.image) {
       return toast.error("Please upload an image");
@@ -108,7 +128,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
     }
 
     const isDuplicate = existingData?.some(
-      (item) => item.displayOrder === orderNum && item._id !== editData?._id
+      (item) => item.displayOrder === orderNum && item._id !== editData?._id,
     );
 
     if (isDuplicate) {
@@ -120,7 +140,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
       displayOrder: orderNum,
       redirect: {
         type: formData.redirectType,
-        refId: formData.redirectRefId
+        refId: formData.redirectRefId,
       },
     };
 
@@ -145,9 +165,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <input
             type="text"
             value={formData.name}
-            onChange={(e) =>
-              setFormData({ ...formData, name: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             required
           />
         </div>
@@ -157,9 +175,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <input
             type="text"
             value={formData.description}
-            onChange={(e) =>
-              setFormData({ ...formData, description: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
           />
         </div>
 
@@ -168,9 +184,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <input
             type="text"
             value={formData.buttonText}
-            onChange={(e) =>
-              setFormData({ ...formData, buttonText: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, buttonText: e.target.value })}
           />
         </div>
 
@@ -178,9 +192,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <label>Placement *</label>
           <select
             value={formData.placement}
-            onChange={(e) =>
-              setFormData({ ...formData, placement: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, placement: e.target.value })}
             required
           >
             <option value="HOME_TOP">Home Top</option>
@@ -195,9 +207,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <label>Format *</label>
           <select
             value={formData.format}
-            onChange={(e) =>
-              setFormData({ ...formData, format: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, format: e.target.value })}
             required
           >
             <option value="WEB">Web</option>
@@ -223,18 +233,24 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
           <label>Redirect Target *</label>
           <select
             value={formData.redirectRefId}
-            onChange={(e) =>
-              setFormData({ ...formData, redirectRefId: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, redirectRefId: e.target.value })}
             required
           >
-            <option value="">Select {formData.redirectType === "SERVICE" ? "Service" : "Package"}</option>
-            {formData.redirectType === "SERVICE" && servicesList.map(s => (
-              <option key={s._id || s.id} value={s._id || s.id}>{s.name}</option>
-            ))}
-            {formData.redirectType === "PACKAGE" && packagesList.map(p => (
-              <option key={p._id || p.id} value={p._id || p.id}>{p.name}</option>
-            ))}
+            <option value="">
+              Select {formData.redirectType === "SERVICE" ? "Service" : "Package"}
+            </option>
+            {formData.redirectType === "SERVICE" &&
+              servicesList.map((s) => (
+                <option key={s._id || s.id} value={s._id || s.id}>
+                  {s.name}
+                </option>
+              ))}
+            {formData.redirectType === "PACKAGE" &&
+              packagesList.map((p) => (
+                <option key={p._id || p.id} value={p._id || p.id}>
+                  {p.name}
+                </option>
+              ))}
           </select>
         </div>
 
@@ -244,9 +260,7 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
             type="number"
             min="1"
             value={formData.displayOrder}
-            onChange={(e) =>
-              setFormData({ ...formData, displayOrder: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, displayOrder: e.target.value })}
             required
           />
         </div>
@@ -254,7 +268,17 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
         <div className={styles.field} data-form-field style={{ gridColumn: "1 / -1" }}>
           <label>Upload Image *</label>
 
-          <div data-banner-media style={{ display: "flex", flexWrap: "wrap", gap: "15px", marginTop: "5px", width: "100%", alignItems: "flex-start" }}>
+          <div
+            data-banner-media
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "15px",
+              marginTop: "5px",
+              width: "100%",
+              alignItems: "flex-start",
+            }}
+          >
             {formData.image ? (
               <label
                 style={{ position: "relative", display: "inline-block", cursor: "pointer" }}
@@ -264,17 +288,55 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
                 <img
                   src={formData.image}
                   alt="Banner"
-                  style={{ width: "150px", height: "100px", objectFit: "cover", borderRadius: "8px", border: "1px solid #e0e5f2", boxShadow: "0 2px 5px rgba(0,0,0,0.05)", opacity: isUploading ? 0.5 : 1 }}
+                  style={{
+                    width: "150px",
+                    height: "100px",
+                    objectFit: "cover",
+                    borderRadius: "8px",
+                    border: "1px solid #e0e5f2",
+                    boxShadow: "0 2px 5px rgba(0,0,0,0.05)",
+                    opacity: isUploading ? 0.5 : 1,
+                  }}
                 />
-                <div style={{
-                  position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: "8px", opacity: hoveredIndex === 0 ? 1 : 0, transition: "opacity 0.2s"
-                }}>
-                  {isUploading ? <span style={{ color: "white", fontSize: "12px" }}>Uploading...</span> : <>
-                    <Upload color="white" size={24} />
-                    <span style={{ color: "white", fontSize: "12px", marginTop: "4px", fontWeight: "500" }}>Update</span>
-                  </>}
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    background: "rgba(0,0,0,0.6)",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: "8px",
+                    opacity: hoveredIndex === 0 ? 1 : 0,
+                    transition: "opacity 0.2s",
+                  }}
+                >
+                  {isUploading ? (
+                    <span style={{ color: "white", fontSize: "12px" }}>Uploading...</span>
+                  ) : (
+                    <>
+                      <Upload color="white" size={24} />
+                      <span
+                        style={{
+                          color: "white",
+                          fontSize: "12px",
+                          marginTop: "4px",
+                          fontWeight: "500",
+                        }}
+                      >
+                        Update
+                      </span>
+                    </>
+                  )}
                 </div>
-                <input type="file" style={{ display: "none" }} accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
+                <input
+                  type="file"
+                  style={{ display: "none" }}
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={isUploading}
+                />
 
                 <button
                   type="button"
@@ -298,33 +360,53 @@ const BannerForm = ({ editData, existingData = [], onClose, onSuccess }) => {
                     justifyContent: "center",
                     cursor: "pointer",
                     padding: 0,
-                    boxShadow: "0 2px 4px rgba(238,93,80,0.3)"
+                    boxShadow: "0 2px 4px rgba(238,93,80,0.3)",
                   }}
                 >
                   <X size={14} />
                 </button>
               </label>
             ) : (
-              <label data-banner-dropzone style={{
-                flex: "1 1 100%",
-                height: "120px",
-                border: "2px dashed #0F88CA",
-                borderRadius: "12px",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: isUploading ? "not-allowed" : "pointer",
-                background: "#f4f7fe",
-                color: "#0F88CA",
-                gap: "8px",
-                transition: "all 0.3s ease"
-              }}>
-                {isUploading ? <Loader2 size={32} className="animate-spin" /> : <Upload size={32} />}
-                <span style={{ fontSize: "14px", fontWeight: "600", textAlign: "center", padding: "0 5px" }}>
+              <label
+                data-banner-dropzone
+                style={{
+                  flex: "1 1 100%",
+                  height: "120px",
+                  border: "2px dashed #0F88CA",
+                  borderRadius: "12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: isUploading ? "not-allowed" : "pointer",
+                  background: "#f4f7fe",
+                  color: "#0F88CA",
+                  gap: "8px",
+                  transition: "all 0.3s ease",
+                }}
+              >
+                {isUploading ? (
+                  <Loader2 size={32} className="animate-spin" />
+                ) : (
+                  <Upload size={32} />
+                )}
+                <span
+                  style={{
+                    fontSize: "14px",
+                    fontWeight: "600",
+                    textAlign: "center",
+                    padding: "0 5px",
+                  }}
+                >
                   {isUploading ? "Uploading..." : "Click or drag to upload image"}
                 </span>
-                <input type="file" hidden accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
+                <input
+                  type="file"
+                  hidden
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={isUploading}
+                />
               </label>
             )}
           </div>

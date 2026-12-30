@@ -64,7 +64,7 @@
 }
 
 .active {
-  background: #0076BE !important;
+  background: #0076be !important;
   color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(0, 118, 190, 0.2);
 }
@@ -112,8 +112,14 @@
 }
 
 @keyframes slideDown {
-  from { opacity: 0; transform: translateY(-5px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .subNavItem {
@@ -129,12 +135,12 @@
 }
 
 .subNavItem:hover {
-  color: #0076BE;
+  color: #0076be;
   background: #b9d6f3;
 }
 
 .subActive {
-  color: #0076BE !important;
+  color: #0076be !important;
   font-weight: 600;
 }
 
@@ -160,7 +166,7 @@
 .avatar {
   width: 40px;
   height: 40px;
-  background: #0076BE;
+  background: #0076be;
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -169,8 +175,17 @@
   flex-shrink: 0;
 }
 
-.userRole { font-size: 13px; font-weight: 600; color: #2b3674; margin: 0; }
-.logoutText { font-size: 11px; color: #ee5d50; font-weight: 500; }
+.userRole {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2b3674;
+  margin: 0;
+}
+.logoutText {
+  font-size: 11px;
+  color: #ee5d50;
+  font-weight: 500;
+}
 
 .toggleBtn {
   background: #f8fafc;
@@ -181,8 +196,12 @@
 }
 
 @media (max-width: 768px) {
-  .sidebar { left: -260px; }
-  .sidebarOpen { left: 0 !important; }
+  .sidebar {
+    left: -260px;
+  }
+  .sidebarOpen {
+    left: 0 !important;
+  }
 }
 
 .overlay {
@@ -195,6 +214,20 @@
   transition: 0.3s;
 }
 
-.overlayVisible { opacity: 1; visibility: visible; }
-.accessStatus { padding: 12px; font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
-.accessStatus button { border: 0; background: transparent; color: #0076BE; cursor: pointer; padding: 4px 0; }
+.overlayVisible {
+  opacity: 1;
+  visibility: visible;
+}
+.accessStatus {
+  padding: 12px;
+  font-size: 12px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+.accessStatus button {
+  border: 0;
+  background: transparent;
+  color: #0076be;
+  cursor: pointer;
+  padding: 4px 0;
+}

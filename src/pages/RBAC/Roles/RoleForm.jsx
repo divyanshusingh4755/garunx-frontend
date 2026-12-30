@@ -2,7 +2,12 @@ import { usePermission } from "../../../hooks/usePermission";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, AlignLeft, Shield, Key } from "lucide-react";
-import { createRole, updateRole, fetchAllPermissions, assignPermissionsToRole } from "../../../services/rbacServices";
+import {
+  createRole,
+  updateRole,
+  fetchAllPermissions,
+  assignPermissionsToRole,
+} from "../../../services/rbacServices";
 import styles from "./roles.module.css";
 import { toast } from "react-hot-toast";
 
@@ -13,7 +18,10 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
     name: editData?.name || "",
     key: editData?.key || "",
     description: editData?.description || "",
-    permissions: editData?.permissions?.map(p => typeof p === 'string' ? p : (p._id?.$oid || p._id || p.id)) || [],
+    permissions:
+      editData?.permissions?.map((p) =>
+        typeof p === "string" ? p : p._id?.$oid || p._id || p.id,
+      ) || [],
   });
 
   const { data: permissionsResponse, isLoading: permsLoading } = useQuery({
@@ -21,14 +29,16 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
     queryFn: () => fetchAllPermissions({ isActive: true }),
   });
 
-  const allPermissions = Array.isArray(permissionsResponse) ? permissionsResponse : (permissionsResponse?.data || []);
+  const allPermissions = Array.isArray(permissionsResponse)
+    ? permissionsResponse
+    : permissionsResponse?.data || [];
 
   const mutation = useMutation({
     mutationFn: async (data) => {
       const payload = {
         name: data.name,
         key: data.key,
-        description: data.description
+        description: data.description,
       };
 
       let roleId;
@@ -38,7 +48,12 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
         result = await updateRole({ id: roleId, payload });
       } else {
         result = await createRole(payload);
-        roleId = result?.data?._id?.$oid || result?.data?._id || result?.data?.id || result?._id || result?.id;
+        roleId =
+          result?.data?._id?.$oid ||
+          result?.data?._id ||
+          result?.data?.id ||
+          result?._id ||
+          result?.id;
       }
 
       // Always assign permissions if we have a roleId
@@ -56,7 +71,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || err?.message || "Something went wrong");
-    }
+    },
   });
 
   const handleSubmit = (e) => {
@@ -69,10 +84,10 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
   };
 
   const handlePermissionToggle = (permId) => {
-    setFormData(prev => {
+    setFormData((prev) => {
       const perms = prev.permissions;
       if (perms.includes(permId)) {
-        return { ...prev, permissions: perms.filter(p => p !== permId) };
+        return { ...prev, permissions: perms.filter((p) => p !== permId) };
       } else {
         return { ...prev, permissions: [...perms, permId] };
       }
@@ -82,10 +97,25 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
   return (
     <div className={styles.formContainer} data-compact-form>
       <form onSubmit={handleSubmit}>
-        <div className={styles.formGrid} data-form-grid style={editData ? { gridTemplateColumns: "1fr", gap: "20px" } : undefined}>
-          <div className={styles.inputsColumn} data-form-column style={editData ? { display: "flex", flexDirection: "column", gap: "15px" } : undefined}>
-
-            <div className={styles.fieldRow} data-form-row="pair" style={editData ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" } : undefined}>
+        <div
+          className={styles.formGrid}
+          data-form-grid
+          style={editData ? { gridTemplateColumns: "1fr", gap: "20px" } : undefined}
+        >
+          <div
+            className={styles.inputsColumn}
+            data-form-column
+            style={editData ? { display: "flex", flexDirection: "column", gap: "15px" } : undefined}
+          >
+            <div
+              className={styles.fieldRow}
+              data-form-row="pair"
+              style={
+                editData
+                  ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" }
+                  : undefined
+              }
+            >
               <div className={styles.field} data-form-field>
                 <label>
                   <Shield size={14} /> ROLE NAME
@@ -133,19 +163,31 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
               {permsLoading ? (
                 <Loader2 size={20} className="gx-spin" />
               ) : (
-                <div data-permission-list style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-                  gap: "10px",
-                  maxHeight: "200px",
-                  overflowY: "auto",
-                  padding: "10px",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "8px",
-                  background: "#fafafa"
-                }}>
-                  {allPermissions.map(perm => (
-                    <label key={perm._id?.$oid || perm._id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "13px" }}>
+                <div
+                  data-permission-list
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                    gap: "10px",
+                    maxHeight: "200px",
+                    overflowY: "auto",
+                    padding: "10px",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "8px",
+                    background: "#fafafa",
+                  }}
+                >
+                  {allPermissions.map((perm) => (
+                    <label
+                      key={perm._id?.$oid || perm._id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        cursor: "pointer",
+                        fontSize: "13px",
+                      }}
+                    >
                       <input
                         type="checkbox"
                         checked={formData.permissions.includes(perm._id?.$oid || perm._id)}
@@ -160,24 +202,27 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
                 </div>
               )}
             </div>
-
           </div>
         </div>
 
-        <div className={styles.formActions} data-form-actions style={editData ? { marginTop: "20px" } : undefined}>
+        <div
+          className={styles.formActions}
+          data-form-actions
+          style={editData ? { marginTop: "20px" } : undefined}
+        >
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className={styles.submitBtn}
-          >
+          <button type="submit" disabled={mutation.isPending} className={styles.submitBtn}>
             {mutation.isPending ? (
               <>
                 <Loader2 size={16} className="gx-spin" /> Saving...
               </>
-            ) : editData?._id ? "Update Role" : "Create Role"}
+            ) : editData?._id ? (
+              "Update Role"
+            ) : (
+              "Create Role"
+            )}
           </button>
         </div>
       </form>

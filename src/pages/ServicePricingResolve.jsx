@@ -5,7 +5,7 @@ import {
   fetchServiceFullPricing,
   bulkUpdateServicePricing,
   fetchServiceComponentsByTier,
-  fetchServiceDetail
+  fetchServiceDetail,
 } from "../services/serviceServices";
 import { fetchAllTiersForSelection } from "../services/tierServices";
 import { findId } from "../utils/helpers";
@@ -21,7 +21,7 @@ const resolveTierId = (t, allTiersList) => {
   const found = allTiersList?.find(
     (at) =>
       (at.name || "").toLowerCase() === normalizedId ||
-      (at.tierName || "").toLowerCase() === normalizedId
+      (at.tierName || "").toLowerCase() === normalizedId,
   );
   return findId(found) || id;
 };
@@ -57,10 +57,7 @@ const ServicePricingResolve = () => {
     queryFn: fetchAllTiersForSelection,
     staleTime: 60 * 1000,
   });
-  const allTiersList = useMemo(
-    () => allTiersRes?.data || allTiersRes || [],
-    [allTiersRes],
-  );
+  const allTiersList = useMemo(() => allTiersRes?.data || allTiersRes || [], [allTiersRes]);
 
   // 3. Fetch Full Pricing
   const { data: fullPricingRes, isLoading: isPricingLoading } = useQuery({
@@ -77,17 +74,10 @@ const ServicePricingResolve = () => {
         : "",
     [serviceData.tiers, allTiersList],
   );
-  const defaultLocId = serviceData.locations?.length
-    ? findId(serviceData.locations[0]) || ""
-    : "";
-  const selectedTierId =
-    tierSelection?.serviceId === serviceId
-      ? tierSelection.id
-      : defaultTierId;
+  const defaultLocId = serviceData.locations?.length ? findId(serviceData.locations[0]) || "" : "";
+  const selectedTierId = tierSelection?.serviceId === serviceId ? tierSelection.id : defaultTierId;
   const selectedLocId =
-    locationSelection?.serviceId === serviceId
-      ? locationSelection.id
-      : defaultLocId;
+    locationSelection?.serviceId === serviceId ? locationSelection.id : defaultLocId;
 
   // Fetch components for selected tier to populate dropdown in modal
   const { data: tierComponentsRes } = useQuery({
@@ -100,28 +90,23 @@ const ServicePricingResolve = () => {
   // Extract components and pricing for selected tier & location
   const tierGroup = fullPricingData.components?.[selectedTierId]?.components || [];
   const currentComponents = [];
-  tierGroup.forEach(c => {
+  tierGroup.forEach((c) => {
     const compId = findId(c.componentId);
-    const locPricing = (c.pricing || []).find(p => findId(p.locationId) === selectedLocId);
+    const locPricing = (c.pricing || []).find((p) => findId(p.locationId) === selectedLocId);
     if (locPricing && locPricing.price != null) {
       currentComponents.push({
         componentId: compId,
         price: locPricing.price,
-        name: c.name || compId
+        name: c.name || compId,
       });
     }
   });
 
-  const priceInput =
-    priceInputState.componentId === selectedCompId
-      ? priceInputState.value
-      : "";
+  const priceInput = priceInputState.componentId === selectedCompId ? priceInputState.value : "";
 
   const handleComponentSelect = (componentId) => {
     setSelectedCompId(componentId);
-    const existing = currentComponents.find(
-      (component) => component.componentId === componentId
-    );
+    const existing = currentComponents.find((component) => component.componentId === componentId);
     setPriceInputState({
       componentId,
       value: existing ? String(existing.price) : "",
@@ -159,7 +144,10 @@ const ServicePricingResolve = () => {
     locCompMap[selectedLocId][selectedCompId] = Number(priceInput);
 
     const pricingArray = Object.entries(locCompMap).map(([lId, compMap]) => {
-      const components = Object.entries(compMap).map(([cId, price]) => ({ componentId: cId, price }));
+      const components = Object.entries(compMap).map(([cId, price]) => ({
+        componentId: cId,
+        price,
+      }));
       return { locationId: lId, components };
     });
 
@@ -186,7 +174,10 @@ const ServicePricingResolve = () => {
     }
 
     const pricingArray = Object.entries(locCompMap).map(([lId, compMap]) => {
-      const components = Object.entries(compMap).map(([cId, price]) => ({ componentId: cId, price }));
+      const components = Object.entries(compMap).map(([cId, price]) => ({
+        componentId: cId,
+        price,
+      }));
       return { locationId: lId, components };
     });
 
@@ -206,39 +197,94 @@ const ServicePricingResolve = () => {
       </div>
 
       {/* Tier / Location Selection */}
-      <div style={{ display: "flex", gap: "20px", marginBottom: "20px", background: "#f8fafc", padding: "16px", borderRadius: "8px" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "20px",
+          marginBottom: "20px",
+          background: "#f8fafc",
+          padding: "16px",
+          borderRadius: "8px",
+        }}
+      >
         <div style={{ flex: 1 }}>
-          <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px", fontWeight: 600 }}>1. SELECT TIER</label>
+          <label
+            style={{
+              display: "block",
+              fontSize: "12px",
+              color: "#64748b",
+              marginBottom: "6px",
+              fontWeight: 600,
+            }}
+          >
+            1. SELECT TIER
+          </label>
           <select
-            style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            style={{
+              width: "100%",
+              padding: "8px",
+              borderRadius: "6px",
+              border: "1px solid #cbd5e1",
+            }}
             value={selectedTierId}
-            onChange={e => setTierSelection({ serviceId, id: e.target.value })}
+            onChange={(e) => setTierSelection({ serviceId, id: e.target.value })}
           >
             <option value="">Select Tier</option>
-            {(serviceData.tiers || []).map(t => {
+            {(serviceData.tiers || []).map((t) => {
               const actualId = resolveTierId(t, allTiersList);
-              return <option key={actualId} value={actualId}>{t.name || t.tierName || "Tier"}</option>
+              return (
+                <option key={actualId} value={actualId}>
+                  {t.name || t.tierName || "Tier"}
+                </option>
+              );
             })}
           </select>
         </div>
         <div style={{ flex: 1 }}>
-          <label style={{ display: "block", fontSize: "12px", color: "#64748b", marginBottom: "6px", fontWeight: 600 }}>2. SELECT LOCATION</label>
+          <label
+            style={{
+              display: "block",
+              fontSize: "12px",
+              color: "#64748b",
+              marginBottom: "6px",
+              fontWeight: 600,
+            }}
+          >
+            2. SELECT LOCATION
+          </label>
           <select
-            style={{ width: "100%", padding: "8px", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+            style={{
+              width: "100%",
+              padding: "8px",
+              borderRadius: "6px",
+              border: "1px solid #cbd5e1",
+            }}
             value={selectedLocId}
-            onChange={e => setLocationSelection({ serviceId, id: e.target.value })}
+            onChange={(e) => setLocationSelection({ serviceId, id: e.target.value })}
           >
             <option value="">Select Location</option>
-            {(serviceData.locations || []).map(loc => (
-              <option key={findId(loc)} value={findId(loc)}>{loc.name || loc.cityName}</option>
+            {(serviceData.locations || []).map((loc) => (
+              <option key={findId(loc)} value={findId(loc)}>
+                {loc.name || loc.cityName}
+              </option>
             ))}
           </select>
         </div>
       </div>
 
-      <div className={styles.infoBox} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div
+        className={styles.infoBox}
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
+      >
         <p>Manage Component Pricing for selected Tier & Location.</p>
-        <button className={styles.addBtn} onClick={() => { handleComponentSelect(""); setIsModalOpen(true); }} disabled={!selectedTierId || !selectedLocId}>
+        <button
+          className={styles.addBtn}
+          onClick={() => {
+            handleComponentSelect("");
+            setIsModalOpen(true);
+          }}
+          disabled={!selectedTierId || !selectedLocId}
+        >
           Add / Edit Price
         </button>
       </div>
@@ -253,16 +299,31 @@ const ServicePricingResolve = () => {
             </tr>
           </thead>
           <tbody>
-            {currentComponents.map(c => {
-              const compObj = allTierComponents.find(ac => findId(ac.componentId || ac) === c.componentId);
+            {currentComponents.map((c) => {
+              const compObj = allTierComponents.find(
+                (ac) => findId(ac.componentId || ac) === c.componentId,
+              );
               const compName = compObj?.name || c.name || c.componentId;
               return (
                 <tr key={c.componentId}>
                   <td>{compName}</td>
                   <td>{c.price}</td>
                   <td>
-                    <button className={styles.editBtn} onClick={() => { handleComponentSelect(c.componentId); setIsModalOpen(true); }}>Edit</button>
-                    <button className={styles.deleteBtn} onClick={() => handleDeletePricing(c.componentId)}>Delete</button>
+                    <button
+                      className={styles.editBtn}
+                      onClick={() => {
+                        handleComponentSelect(c.componentId);
+                        setIsModalOpen(true);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className={styles.deleteBtn}
+                      onClick={() => handleDeletePricing(c.componentId)}
+                    >
+                      Delete
+                    </button>
                   </td>
                 </tr>
               );
@@ -270,7 +331,9 @@ const ServicePricingResolve = () => {
           </tbody>
         </table>
       ) : (
-        <p style={{ textAlign: "center", padding: "20px", color: "#94a3b8" }}>No pricing set for this Tier & Location.</p>
+        <p style={{ textAlign: "center", padding: "20px", color: "#94a3b8" }}>
+          No pricing set for this Tier & Location.
+        </p>
       )}
 
       {/* Add Pricing Modal */}
@@ -281,25 +344,37 @@ const ServicePricingResolve = () => {
             <select
               className={styles.select}
               value={selectedCompId}
-              onChange={e => handleComponentSelect(e.target.value)}
+              onChange={(e) => handleComponentSelect(e.target.value)}
             >
               <option value="">Select component to set price</option>
-              {allTierComponents.map(comp => {
+              {allTierComponents.map((comp) => {
                 const cId = findId(comp.componentId || comp);
-                return <option key={cId} value={cId}>{comp.name || cId}</option>
+                return (
+                  <option key={cId} value={cId}>
+                    {comp.name || cId}
+                  </option>
+                );
               })}
             </select>
-            <label className={styles.fieldLabel} style={{ marginTop: "12px" }}>Price (₹)</label>
+            <label className={styles.fieldLabel} style={{ marginTop: "12px" }}>
+              Price (₹)
+            </label>
             <input
               type="number"
               className={styles.input}
               value={priceInput}
-              onChange={e => setPriceInputState({ componentId: selectedCompId, value: e.target.value })}
+              onChange={(e) =>
+                setPriceInputState({ componentId: selectedCompId, value: e.target.value })
+              }
               placeholder="Enter price"
             />
             <div className={styles.actions} style={{ marginTop: "20px" }}>
-              <button className={styles.backBtn} onClick={() => setIsModalOpen(false)}>Cancel</button>
-              <button className={styles.saveBtn} onClick={handleUpdatePricing}>Save</button>
+              <button className={styles.backBtn} onClick={() => setIsModalOpen(false)}>
+                Cancel
+              </button>
+              <button className={styles.saveBtn} onClick={handleUpdatePricing}>
+                Save
+              </button>
             </div>
           </div>
         </Modal>

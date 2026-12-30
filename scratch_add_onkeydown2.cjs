@@ -1,16 +1,16 @@
-const fs = require('fs');
-const path = require('path');
+const fs = require("fs");
+const path = require("path");
 
 function getFiles(dir) {
   let results = [];
   const list = fs.readdirSync(dir);
-  list.forEach(file => {
+  list.forEach((file) => {
     file = path.join(dir, file);
     const stat = fs.statSync(file);
     if (stat && stat.isDirectory()) {
       results = results.concat(getFiles(file));
     } else {
-      if (file.endsWith('.jsx')) {
+      if (file.endsWith(".jsx")) {
         results.push(file);
       }
     }
@@ -18,26 +18,28 @@ function getFiles(dir) {
   return results;
 }
 
-const files = getFiles('src/pages');
+const files = getFiles("src/pages");
 let modifiedCount = 0;
 
-files.forEach(file => {
-  let content = fs.readFileSync(file, 'utf8');
-  
-  if (content.includes('onChange={(e) => setSearchTerm(e.target.value)}') && !content.includes('onKeyDown={(e) => {')) {
-    
+files.forEach((file) => {
+  let content = fs.readFileSync(file, "utf8");
+
+  if (
+    content.includes("onChange={(e) => setSearchTerm(e.target.value)}") &&
+    !content.includes("onKeyDown={(e) => {")
+  ) {
     let setLogic = ``;
-    if (content.includes('setAppliedSearch')) {
+    if (content.includes("setAppliedSearch")) {
       setLogic = `setAppliedSearch(searchTerm);\n                  if (typeof setPage === 'function') setPage(1);\n                  if (typeof setCurrentPage === 'function') setCurrentPage(1);`;
     }
-    
-    if (setLogic !== '') {
+
+    if (setLogic !== "") {
       const targetStr = `onChange={(e) => setSearchTerm(e.target.value)}`;
       const replacementStr = `onChange={(e) => setSearchTerm(e.target.value)}\n              onKeyDown={(e) => {\n                if (e.key === "Enter") {\n                  ${setLogic}\n                }\n              }}`;
-      
+
       const newContent = content.replace(targetStr, replacementStr);
       if (newContent !== content) {
-        fs.writeFileSync(file, newContent, 'utf8');
+        fs.writeFileSync(file, newContent, "utf8");
         console.log(`Modified: ${file}`);
         modifiedCount++;
       }

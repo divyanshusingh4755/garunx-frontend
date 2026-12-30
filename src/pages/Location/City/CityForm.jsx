@@ -1,13 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Loader2,
-  Upload,
-  X,
-  MapPin,
-  Globe,
-  AlignLeft,
-} from "lucide-react";
+import { Loader2, Upload, X, MapPin, Globe, AlignLeft } from "lucide-react";
 import {
   uploadLocationImage,
   createCity,
@@ -21,7 +14,7 @@ const CityForm = ({ editData, onClose, onSuccess }) => {
   const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
-    stateId: editData?.stateIdVal || editData?.stateId || editData?.state?._id || "", 
+    stateId: editData?.stateIdVal || editData?.stateId || editData?.state?._id || "",
     city: editData?.city || editData?.name || "",
     image: editData?.image || "",
     description: editData?.description || "",
@@ -171,10 +164,14 @@ const CityForm = ({ editData, onClose, onSuccess }) => {
             className={styles.submitBtn}
           >
             {mutation.isPending ? (
-               <>
-                 <Loader2 size={16} className="gx-spin" /> Saving...
-               </>
-            ) : editData?._id ? "Update City" : "Create City"}
+              <>
+                <Loader2 size={16} className="gx-spin" /> Saving...
+              </>
+            ) : editData?._id ? (
+              "Update City"
+            ) : (
+              "Create City"
+            )}
           </button>
         </div>
       </form>

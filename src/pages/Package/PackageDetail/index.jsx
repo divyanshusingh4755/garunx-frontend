@@ -37,26 +37,33 @@ const PackageDetail = () => {
     queryFn: () => fetchPackageDetail(id),
   });
 
-
-
   // --- 🪄 AUTO-ACTIVATION EFFECT ---
   React.useEffect(() => {
     if (pkg && pkg.isActive === false) {
       // Run diagnosis in background whenever package data updates
-      fetchPackageDiagnostics(id).then(diag => {
-        if (!diag.isActive) {
-          const issues = diag.issues || [];
-          const actualIssues = issues.filter(i => !i.message.toLowerCase().includes("is inactive"));
-          if (actualIssues.length === 0) {
-            // Background auto-activate
-            updatePackageStatus(id, true).then(() => {
-              queryClient.invalidateQueries({ queryKey: ["packageDetail", id] });
-              queryClient.invalidateQueries({ queryKey: ["packages"] });
-              toast.success(`Package "${pkg.name}" is now fully configured and AUTO-ACTIVATED! 🚀`, { duration: 5000, icon: "✨" });
-            }).catch(console.error);
+      fetchPackageDiagnostics(id)
+        .then((diag) => {
+          if (!diag.isActive) {
+            const issues = diag.issues || [];
+            const actualIssues = issues.filter(
+              (i) => !i.message.toLowerCase().includes("is inactive"),
+            );
+            if (actualIssues.length === 0) {
+              // Background auto-activate
+              updatePackageStatus(id, true)
+                .then(() => {
+                  queryClient.invalidateQueries({ queryKey: ["packageDetail", id] });
+                  queryClient.invalidateQueries({ queryKey: ["packages"] });
+                  toast.success(
+                    `Package "${pkg.name}" is now fully configured and AUTO-ACTIVATED! 🚀`,
+                    { duration: 5000, icon: "✨" },
+                  );
+                })
+                .catch(console.error);
+            }
           }
-        }
-      }).catch(console.error);
+        })
+        .catch(console.error);
     }
   }, [pkg, id, queryClient]);
 
@@ -65,16 +72,11 @@ const PackageDetail = () => {
   if (isError || !pkg)
     return (
       <div className={styles.container}>
-        <button
-          onClick={() => navigate("/packages")}
-          className={styles.backBtn}
-        >
+        <button onClick={() => navigate("/packages")} className={styles.backBtn}>
           <ArrowLeft size={18} /> Back to List
         </button>
         <div className={styles.tableCard}>
-          <h3
-            style={{ textAlign: "center", padding: "40px", color: "#707EAE" }}
-          >
+          <h3 style={{ textAlign: "center", padding: "40px", color: "#707EAE" }}>
             Package not found.
           </h3>
         </div>
@@ -131,7 +133,9 @@ const PackageDetail = () => {
                 } else {
                   const issues = diag.issues || [];
                   // The backend might return an issue saying the package itself is inactive. We ignore that to check real issues.
-                  const actualIssues = issues.filter(i => !i.message.toLowerCase().includes("is inactive"));
+                  const actualIssues = issues.filter(
+                    (i) => !i.message.toLowerCase().includes("is inactive"),
+                  );
 
                   if (actualIssues.length === 0) {
                     try {
@@ -142,7 +146,7 @@ const PackageDetail = () => {
                       toast.error("Auto-activation failed.");
                     }
                   } else {
-                    const issueMessages = actualIssues.map(i => i.message).join(" | ");
+                    const issueMessages = actualIssues.map((i) => i.message).join(" | ");
                     toast.error(`Package is INACTIVE — ${issueMessages}`, { duration: 6000 });
                   }
                 }
@@ -153,7 +157,11 @@ const PackageDetail = () => {
               }
             }}
           >
-            {isDiagnosticsLoading ? <Loader2 size={13} className="gx-spin" /> : <Stethoscope size={13} />}
+            {isDiagnosticsLoading ? (
+              <Loader2 size={13} className="gx-spin" />
+            ) : (
+              <Stethoscope size={13} />
+            )}
             Diagnosis
           </button>
         </div>

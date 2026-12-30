@@ -11,7 +11,7 @@ import {
   X,
   Image as ImageIcon,
   Info,
-  Tag
+  Tag,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -36,13 +36,13 @@ const AddServicePage = () => {
     thumbnailImage: "",
     bannerImage: "",
     commissionPercentage: 0,
-    isActive: true
+    isActive: true,
   });
 
   // --- Data Fetching ---
   const { data: categoriesRes } = useQuery({
     queryKey: ["allCategoriesForServiceAdd"],
-    queryFn: () => fetchCategories({ type: "service", isActive: true })
+    queryFn: () => fetchCategories({ type: "service", isActive: true }),
   });
 
   const categories = useMemo(() => {
@@ -53,8 +53,8 @@ const AddServicePage = () => {
       list = raw;
     } else if (raw?.data && Array.isArray(raw.data)) {
       list = raw.data;
-    } else if (typeof raw === 'object' && raw !== null) {
-      const possibleKeys = Object.keys(raw).filter(k => Array.isArray(raw[k]));
+    } else if (typeof raw === "object" && raw !== null) {
+      const possibleKeys = Object.keys(raw).filter((k) => Array.isArray(raw[k]));
       if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
     }
     return list;
@@ -68,7 +68,7 @@ const AddServicePage = () => {
       const res = await uploadLocationImage(file);
       const url = res.url || res.data?.url || res.imageUrl;
       if (url) {
-        setServiceData(prev => ({ ...prev, [type]: url }));
+        setServiceData((prev) => ({ ...prev, [type]: url }));
       } else {
         toast.error("Failed to get image URL from server");
       }
@@ -102,19 +102,21 @@ const AddServicePage = () => {
       !serviceData.thumbnailImage ||
       !serviceData.bannerImage
     ) {
-      return toast.error("Please fill all required fields (Name, Category, Thumbnail, Banner, Short Description)");
+      return toast.error(
+        "Please fill all required fields (Name, Category, Thumbnail, Banner, Short Description)",
+      );
     }
 
     setIsSubmitting(true);
     try {
       const payload = {
         ...serviceData,
-        commissionPercentage: Number(serviceData.commissionPercentage) || 0
+        commissionPercentage: Number(serviceData.commissionPercentage) || 0,
       };
       console.log("[DEBUG] Creating service with payload:", payload);
       const res = await createService(payload);
       const id = findId(res);
-      
+
       if (id) {
         toast.success("Service created! Now add subservices and locations.");
         navigate(`/services/${id}`);
@@ -145,29 +147,29 @@ const AddServicePage = () => {
           <div className={styles.sectionHeader}>
             <h3>SERVICE BASICS</h3>
           </div>
-          
+
           <div className="gx-input-grid">
             <div className="gx-input-group">
               <label className="gx-label">SERVICE NAME *</label>
-              <input 
-                type="text" 
-                className="gx-input" 
-                placeholder="e.g. Funeral Service" 
-                value={serviceData.name} 
-                onChange={(e) => setServiceData({ ...serviceData, name: e.target.value })} 
+              <input
+                type="text"
+                className="gx-input"
+                placeholder="e.g. Funeral Service"
+                value={serviceData.name}
+                onChange={(e) => setServiceData({ ...serviceData, name: e.target.value })}
                 required
               />
             </div>
             <div className="gx-input-group">
               <label className="gx-label">CATEGORY *</label>
-              <select 
-                className="gx-select" 
-                value={serviceData.categoryId} 
+              <select
+                className="gx-select"
+                value={serviceData.categoryId}
                 onChange={(e) => setServiceData({ ...serviceData, categoryId: e.target.value })}
                 required
               >
                 <option value="">Select Category</option>
-                {categories.map(cat => (
+                {categories.map((cat) => (
                   <option key={cat._id} value={cat._id}>
                     {cat.label || cat.name}
                   </option>
@@ -183,7 +185,9 @@ const AddServicePage = () => {
               className="gx-input"
               placeholder="e.g. 10"
               value={serviceData.commissionPercentage}
-              onChange={(e) => setServiceData({ ...serviceData, commissionPercentage: e.target.value })}
+              onChange={(e) =>
+                setServiceData({ ...serviceData, commissionPercentage: e.target.value })
+              }
               min="0"
               max="100"
             />
@@ -216,13 +220,23 @@ const AddServicePage = () => {
               <div className={styles.uploadContainer}>
                 <label className={styles.uploadStrip}>
                   <Plus size={20} />
-                  <span>{serviceData.thumbnailImage ? "Change Thumbnail" : "Upload Thumbnail"}</span>
-                  <input type="file" hidden onChange={(e) => handleImageUpload(e, "thumbnailImage")} />
+                  <span>
+                    {serviceData.thumbnailImage ? "Change Thumbnail" : "Upload Thumbnail"}
+                  </span>
+                  <input
+                    type="file"
+                    hidden
+                    onChange={(e) => handleImageUpload(e, "thumbnailImage")}
+                  />
                 </label>
                 {serviceData.thumbnailImage && (
                   <div className={styles.previewBox}>
                     <img src={serviceData.thumbnailImage} alt="Thumbnail Preview" />
-                    <button type="button" className={styles.removeImg} onClick={() => setServiceData({ ...serviceData, thumbnailImage: "" })}>
+                    <button
+                      type="button"
+                      className={styles.removeImg}
+                      onClick={() => setServiceData({ ...serviceData, thumbnailImage: "" })}
+                    >
                       <X size={12} />
                     </button>
                   </div>
@@ -241,7 +255,11 @@ const AddServicePage = () => {
                 {serviceData.bannerImage && (
                   <div className={styles.previewBox}>
                     <img src={serviceData.bannerImage} alt="Banner Preview" />
-                    <button type="button" className={styles.removeImg} onClick={() => setServiceData({ ...serviceData, bannerImage: "" })}>
+                    <button
+                      type="button"
+                      className={styles.removeImg}
+                      onClick={() => setServiceData({ ...serviceData, bannerImage: "" })}
+                    >
                       <X size={12} />
                     </button>
                   </div>
@@ -251,7 +269,9 @@ const AddServicePage = () => {
           </div>
 
           <div className={styles.footerActions}>
-            <button type="button" className="gx-btn-neutral" onClick={() => navigate("/services")}>Cancel</button>
+            <button type="button" className="gx-btn-neutral" onClick={() => navigate("/services")}>
+              Cancel
+            </button>
             <button type="submit" className="gx-btn-primary" disabled={isSubmitting}>
               {isSubmitting ? (
                 <>

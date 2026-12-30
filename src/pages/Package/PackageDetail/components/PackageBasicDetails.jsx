@@ -3,7 +3,17 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { updatePackage } from "../../../../services/packageServices";
 import { fetchCategories } from "../../../../services/categoryServices";
-import { Pencil, Check, X, Upload, Bold, Type, List, ListOrdered, Package as PackageIcon } from "lucide-react";
+import {
+  Pencil,
+  Check,
+  X,
+  Upload,
+  Bold,
+  Type,
+  List,
+  ListOrdered,
+  Package as PackageIcon,
+} from "lucide-react";
 import { uploadLocationImage } from "../../../../services/locationServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
@@ -27,9 +37,7 @@ const PackageBasicDetails = ({ pkg }) => {
     } else if (raw?.data && Array.isArray(raw.data)) {
       list = raw.data;
     } else if (typeof raw === "object" && raw !== null) {
-      const possibleKeys = Object.keys(raw).filter((k) =>
-        Array.isArray(raw[k]),
-      );
+      const possibleKeys = Object.keys(raw).filter((k) => Array.isArray(raw[k]));
       if (possibleKeys.length > 0) list = raw[possibleKeys[0]];
     }
     return list;
@@ -39,14 +47,11 @@ const PackageBasicDetails = ({ pkg }) => {
     mutationFn: (payload) => updatePackage(pkg._id || pkg.id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [
-          "packageDetail",
-          pkg._id || pkg.id
-        ],
+        queryKey: ["packageDetail", pkg._id || pkg.id],
       });
       queryClient.invalidateQueries({ queryKey: ["packages"] });
       setEditingField(null);
-    }
+    },
   });
 
   const startEditing = (field, value) => {
@@ -81,8 +86,8 @@ const PackageBasicDetails = ({ pkg }) => {
     if (!cat) return "Not Set";
     if (typeof cat === "object" && (cat.name || cat.label)) return cat.name || cat.label;
     // cat is a plain ID string — look it up in fetched list
-    const catId = typeof cat === "object" ? (cat._id || cat.id) : cat;
-    const found = categoriesList.find(c => (c._id || c.id) === catId);
+    const catId = typeof cat === "object" ? cat._id || cat.id : cat;
+    const found = categoriesList.find((c) => (c._id || c.id) === catId);
     return found?.name || found?.label || found?.value || catId || "Not Set";
   };
 
@@ -108,13 +113,24 @@ const PackageBasicDetails = ({ pkg }) => {
           isEditing={editingField === "categoryId"}
           editValue={editValue}
           setEditValue={setEditValue}
-          onStart={() => startEditing("categoryId", pkg.categoryId || (typeof pkg.category === 'object' ? pkg.category?._id || pkg.category?.id : pkg.category))}
+          onStart={() =>
+            startEditing(
+              "categoryId",
+              pkg.categoryId ||
+                (typeof pkg.category === "object"
+                  ? pkg.category?._id || pkg.category?.id
+                  : pkg.category),
+            )
+          }
           onSave={handleSave}
           onCancel={() => setEditingField(null)}
           type="select"
           options={[
             { value: "", label: "Select Category" },
-            ...categoriesList.map(c => ({ value: c._id || c.id, label: c.name || c.label || c.value }))
+            ...categoriesList.map((c) => ({
+              value: c._id || c.id,
+              label: c.name || c.label || c.value,
+            })),
           ]}
         />
         <EditableRow
@@ -240,7 +256,19 @@ const PackageBasicDetails = ({ pkg }) => {
 };
 
 // --- Sub-component for Editable Row ---
-const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart, onSave, onCancel, type = "text", options = [], canEdit = true }) => {
+const EditableRow = ({
+  label,
+  value,
+  isEditing,
+  editValue,
+  setEditValue,
+  onStart,
+  onSave,
+  onCancel,
+  type = "text",
+  options = [],
+  canEdit = true,
+}) => {
   const editorialRef = useRef(null);
 
   useEffect(() => {
@@ -261,10 +289,34 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
             {type === "html" ? (
               <div className={styles.rteContainer}>
                 <div className={styles.rteToolbar}>
-                  <button type="button" onClick={() => document.execCommand('formatBlock', false, 'h3')} title="Heading"><Type size={16} /></button>
-                  <button type="button" onClick={() => document.execCommand('bold', false, null)} title="Bold"><Bold size={16} /></button>
-                  <button type="button" onClick={() => document.execCommand('insertUnorderedList', false, null)} title="Bullet List"><List size={16} /></button>
-                  <button type="button" onClick={() => document.execCommand('insertOrderedList', false, null)} title="Numbered List"><ListOrdered size={16} /></button>
+                  <button
+                    type="button"
+                    onClick={() => document.execCommand("formatBlock", false, "h3")}
+                    title="Heading"
+                  >
+                    <Type size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => document.execCommand("bold", false, null)}
+                    title="Bold"
+                  >
+                    <Bold size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => document.execCommand("insertUnorderedList", false, null)}
+                    title="Bullet List"
+                  >
+                    <List size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => document.execCommand("insertOrderedList", false, null)}
+                    title="Numbered List"
+                  >
+                    <ListOrdered size={16} />
+                  </button>
                 </div>
                 <div
                   ref={editorialRef}
@@ -287,10 +339,14 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
                 onChange={(e) => setEditValue(e.target.value)}
                 autoFocus
               >
-                {options.map(opt => {
-                  const val = typeof opt === 'object' ? opt.value : opt;
-                  const label = typeof opt === 'object' ? opt.label : opt;
-                  return <option key={val} value={val}>{label}</option>;
+                {options.map((opt) => {
+                  const val = typeof opt === "object" ? opt.value : opt;
+                  const label = typeof opt === "object" ? opt.label : opt;
+                  return (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  );
                 })}
               </select>
             ) : (
@@ -301,24 +357,34 @@ const EditableRow = ({ label, value, isEditing, editValue, setEditValue, onStart
                 onChange={(e) => setEditValue(e.target.value)}
                 autoFocus
               />
-            )
-            }
+            )}
             <div className={styles.editActions}>
-              <PermissionGuard capability="package.update"><button className={styles.saveBtn} onClick={onSave}><Check size={16} /></button></PermissionGuard>
-              <button className={styles.cancelBtn} onClick={onCancel}><X size={16} /></button>
+              <PermissionGuard capability="package.update">
+                <button className={styles.saveBtn} onClick={onSave}>
+                  <Check size={16} />
+                </button>
+              </PermissionGuard>
+              <button className={styles.cancelBtn} onClick={onCancel}>
+                <X size={16} />
+              </button>
             </div>
           </div>
         ) : (
           <div className={styles.displayValueGroup}>
             {type === "html" ? (
-              <div className={styles.htmlContentDisplay} dangerouslySetInnerHTML={{ __html: value || "Not Set" }} />
+              <div
+                className={styles.htmlContentDisplay}
+                dangerouslySetInnerHTML={{ __html: value || "Not Set" }}
+              />
             ) : (
               <span className={styles.fieldDisplayValue}>{value || "Not Set"}</span>
             )}
             {canEdit && (
-              <PermissionGuard capability="package.update"><button className={styles.inlineEditBtn} onClick={onStart}>
-                <Pencil size={14} />
-              </button></PermissionGuard>
+              <PermissionGuard capability="package.update">
+                <button className={styles.inlineEditBtn} onClick={onStart}>
+                  <Pencil size={14} />
+                </button>
+              </PermissionGuard>
             )}
           </div>
         )}

@@ -11,9 +11,7 @@ export const ResetPassword = () => {
       <div className="authContent">
         <div className="authCard">
           <h1 className="authTitle">New Password</h1>
-          <p className="authSubtitle">
-            Set a strong password for your account.
-          </p>
+          <p className="authSubtitle">Set a strong password for your account.</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -21,19 +19,11 @@ export const ResetPassword = () => {
             }}
           >
             <div className="inputGroup">
-              <input
-                type={showPass ? "text" : "password"}
-                placeholder=" "
-                required
-              />
+              <input type={showPass ? "text" : "password"} placeholder=" " required />
               <label>New Password</label>
             </div>
             <div className="inputGroup">
-              <input
-                type={showPass ? "text" : "password"}
-                placeholder=" "
-                required
-              />
+              <input type={showPass ? "text" : "password"} placeholder=" " required />
               <label>Confirm Password</label>
               <span className="eyeIcon" onClick={() => setShowPass(!showPass)}>
                 {showPass ? <EyeOff size={20} /> : <Eye size={20} />}

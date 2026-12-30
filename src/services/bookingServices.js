@@ -45,9 +45,7 @@ export const fetchBookings = async (params = {}) => {
       queryString += `&status=${status}`;
     }
 
-    const response = await axiosInstance.get(
-      `${BOOKING_ENDPOINTS.GET_ALL_BOOKINGS}${queryString}`
-    );
+    const response = await axiosInstance.get(`${BOOKING_ENDPOINTS.GET_ALL_BOOKINGS}${queryString}`);
 
     return response.data;
   } catch (error) {

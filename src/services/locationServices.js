@@ -15,10 +15,7 @@ export const uploadLocationImage = async (file) => {
   formData.append("image", file);
 
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.UPLOAD_IMAGE,
-      formData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.UPLOAD_IMAGE, formData);
     toast.success("Image uploaded!", { id: tid });
     return response.data;
   } catch (error) {
@@ -36,7 +33,7 @@ export const createLocation = async (locationData) => {
     name: locationData.name,
     country: locationData.country || "India",
     stateId: locationData.stateId || locationData.state, // Map from form 'state'
-    cityId: locationData.cityId || locationData.city,   // Map from form 'city'
+    cityId: locationData.cityId || locationData.city, // Map from form 'city'
     fullAddress: locationData.fullAddress,
     pincode: locationData.pincode,
     image: locationData.image,
@@ -48,10 +45,7 @@ export const createLocation = async (locationData) => {
   };
 
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_LOCATION,
-      payload,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_LOCATION, payload);
     toast.success("Location created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -78,7 +72,7 @@ export const fetchLocations = async (filters = {}) => {
         state: item.state?.name || item.state,
         city: item.city?.name || item.city,
         stateId: item.state?.id || item.state?._id || item.stateId,
-        cityId: item.city?.id || item.city?._id || item.cityId
+        cityId: item.city?.id || item.city?._id || item.cityId,
       };
     };
 
@@ -87,7 +81,7 @@ export const fetchLocations = async (filters = {}) => {
     } else if (responseData?.data && Array.isArray(responseData.data)) {
       return {
         ...responseData,
-        data: responseData.data.map(normalize)
+        data: responseData.data.map(normalize),
       };
     }
 
@@ -100,44 +94,26 @@ export const fetchLocations = async (filters = {}) => {
 
 // Fetch one location page while preserving pagination.
 export const fetchLocationsPage = async (params = {}) => {
-  const response = await axiosInstance.get(
-    API_ENDPOINTS.GET_ALL_LOCATIONS,
-    { params }
-  );
+  const response = await axiosInstance.get(API_ENDPOINTS.GET_ALL_LOCATIONS, { params });
 
   const result = response.data;
 
   if (!Array.isArray(result?.data)) {
-    throw new Error(
-      "Unexpected location listing response"
-    );
+    throw new Error("Unexpected location listing response");
   }
 
-  const normalizedData = result.data.map(item => ({
+  const normalizedData = result.data.map((item) => ({
     ...item,
 
-    id:
-      item.id ||
-      item._id?.$oid ||
-      item._id,
+    id: item.id || item._id?.$oid || item._id,
 
-    state:
-      item.state?.name ||
-      item.state,
+    state: item.state?.name || item.state,
 
-    city:
-      item.city?.name ||
-      item.city,
+    city: item.city?.name || item.city,
 
-    stateId:
-      item.state?.id ||
-      item.state?._id ||
-      item.stateId,
+    stateId: item.state?.id || item.state?._id || item.stateId,
 
-    cityId:
-      item.city?.id ||
-      item.city?._id ||
-      item.cityId,
+    cityId: item.city?.id || item.city?._id || item.cityId,
   }));
 
   return {
@@ -146,16 +122,12 @@ export const fetchLocationsPage = async (params = {}) => {
   };
 };
 
-
 // Fetch every active location for catalogue selection.
 export const fetchAllLocationsForSelection = async () => {
-  return collectPages(
-    fetchLocationsPage,
-    {
-      sortBy: "createdAt",
-      sortOrder: "desc",
-    }
-  );
+  return collectPages(fetchLocationsPage, {
+    sortBy: "createdAt",
+    sortOrder: "desc",
+  });
 };
 
 // 3.1 Get Single Location
@@ -163,7 +135,7 @@ export const fetchLocationById = async (id) => {
   if (!id || id === "undefined") return null;
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.GET_SINGLE_LOCATION, {
-      locationIds: [id]
+      locationIds: [id],
     });
     const responseData = response.data?.data || response.data;
     const item = Array.isArray(responseData) ? responseData[0] : responseData;
@@ -173,8 +145,14 @@ export const fetchLocationById = async (id) => {
       ...item,
       state: item.state?.name || item.state,
       city: item.city?.name || item.city,
-      stateId: item.state?._id || item.state?.id || (typeof item.state === 'string' ? item.state : item.stateId),
-      cityId: item.city?._id || item.city?.id || (typeof item.city === 'string' ? item.city : item.cityId),
+      stateId:
+        item.state?._id ||
+        item.state?.id ||
+        (typeof item.state === "string" ? item.state : item.stateId),
+      cityId:
+        item.city?._id ||
+        item.city?.id ||
+        (typeof item.city === "string" ? item.city : item.cityId),
     };
   } catch (error) {
     console.error("Fetch Single Location Error:", error);
@@ -186,7 +164,7 @@ export const fetchLocationsByIds = async (ids) => {
   if (!ids || ids.length === 0) return [];
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.GET_SINGLE_LOCATION, {
-      locationIds: ids
+      locationIds: ids,
     });
     let responseData = response.data?.data || response.data?.locations || response.data;
     if (responseData?.locations) responseData = responseData.locations;
@@ -212,13 +190,9 @@ export const updateLocation = async (id, data) => {
       },
     };
 
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_LOCATION(id),
-      payload,
-      {
-        headers: { "Content-Type": "application/json" },
-      },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_LOCATION(id), payload, {
+      headers: { "Content-Type": "application/json" },
+    });
 
     toast.success("Location updated successfully!", { id: tid });
     return response.data;
@@ -256,20 +230,15 @@ export const removeLocation = async (id) => {
 // 5.1 Toggle Location Status
 export const toggleLocationStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating location..." : "Deactivating location...",
-  );
+  const tid = toast.loading(newStatus ? "Activating location..." : "Deactivating location...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_LOCATION_STATUS(id),
-      { status: newStatus, isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_LOCATION_STATUS(id), {
+      status: newStatus,
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `Location ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`Location ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update location status");
@@ -284,10 +253,7 @@ export const updateLocationStatusAPI = async (id, payload, isChecking = false) =
     : toast.loading("Updating location status...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_LOCATION_STATUS(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_LOCATION_STATUS(id), payload);
 
     if (isChecking) {
       toast.dismiss(tid);
@@ -320,10 +286,7 @@ export const createCity = async (cityData) => {
   };
 
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_CITY,
-      payload,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_CITY, payload);
     toast.success("City created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -355,7 +318,7 @@ export const fetchAllCities = async (params = {}) => {
       result.data = result.data.map(normalize);
     }
 
-    return Array.isArray(result) ? result : (result?.data || []);
+    return Array.isArray(result) ? result : result?.data || [];
   } catch (error) {
     console.error("Fetch Cities Error:", error);
     throw error;
@@ -372,20 +335,17 @@ export const updateCity = async (id, data) => {
     const payload = {
       name: restOfData.name || city || "",
       country: restOfData.country || "India",
-      stateId: restOfData.stateId || (typeof state === 'object' ? state.id || state._id : state),
+      stateId: restOfData.stateId || (typeof state === "object" ? state.id || state._id : state),
       image: restOfData.image || "",
       description: restOfData.description || "",
       isActive: restOfData.isActive !== undefined ? restOfData.isActive : true,
       location: restOfData.location || {
         type: "Point",
-        coordinates: [0, 0]
-      }
+        coordinates: [0, 0],
+      },
     };
 
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_CITY(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_CITY(id), payload);
     toast.success("City updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -414,20 +374,15 @@ export const removeCity = async (id) => {
 // 7.1 Toggle City Status
 export const toggleCityStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating city..." : "Deactivating city...",
-  );
+  const tid = toast.loading(newStatus ? "Activating city..." : "Deactivating city...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_CITY_STATUS(id),
-      { status: newStatus, isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_CITY_STATUS(id), {
+      status: newStatus,
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `City ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`City ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update city status");
@@ -442,10 +397,7 @@ export const updateCityStatusAPI = async (id, payload, isChecking = false) => {
     : toast.loading("Updating city status...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_CITY_STATUS(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_CITY_STATUS(id), payload);
 
     if (isChecking) {
       toast.dismiss(tid);
@@ -477,10 +429,7 @@ export const createState = async (stateData) => {
   };
 
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_STATE,
-      payload,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_STATE, payload);
     toast.success("State created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -500,20 +449,20 @@ export const fetchAllStates = async (params = {}) => {
 
     // Normalize response: Ensure 'state' exists if backend sends 'name'
     if (Array.isArray(result)) {
-      result = result.map(item => ({
+      result = result.map((item) => ({
         ...item,
         id: item.id || item._id?.$oid || item._id,
-        state: item.state || item.name // Backward compatibility for UI
+        state: item.state || item.name, // Backward compatibility for UI
       }));
     } else if (result?.data && Array.isArray(result.data)) {
-      result.data = result.data.map(item => ({
+      result.data = result.data.map((item) => ({
         ...item,
         id: item.id || item._id?.$oid || item._id,
-        state: item.state || item.name
+        state: item.state || item.name,
       }));
     }
 
-    return Array.isArray(result) ? result : (result?.data || []);
+    return Array.isArray(result) ? result : result?.data || [];
   } catch (error) {
     console.error("Fetch States Error:", error);
     throw error;
@@ -535,14 +484,11 @@ export const updateState = async (id, data) => {
       isActive: restOfData.isActive !== undefined ? restOfData.isActive : true,
       location: restOfData.location || {
         type: "Point",
-        coordinates: [0, 0]
-      }
+        coordinates: [0, 0],
+      },
     };
 
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_STATE(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_STATE(id), payload);
     toast.success("State updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -571,20 +517,15 @@ export const removeState = async (id) => {
 // 7.2 Toggle State Status
 export const toggleStateStatus = async (id, currentStatus) => {
   const newStatus = !currentStatus;
-  const tid = toast.loading(
-    newStatus ? "Activating state..." : "Deactivating state...",
-  );
+  const tid = toast.loading(newStatus ? "Activating state..." : "Deactivating state...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_STATE_STATUS(id),
-      { status: newStatus, isActive: newStatus },
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_STATE_STATUS(id), {
+      status: newStatus,
+      isActive: newStatus,
+    });
 
-    toast.success(
-      `State ${newStatus ? "activated" : "deactivated"} successfully`,
-      { id: tid },
-    );
+    toast.success(`State ${newStatus ? "activated" : "deactivated"} successfully`, { id: tid });
     return response.data;
   } catch (error) {
     const msg = handleError(error, "Failed to update state status");

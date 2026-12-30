@@ -15,11 +15,7 @@ import {
   ArrowLeft,
   Check,
 } from "lucide-react";
-import {
-  fetchCoupons,
-  updateCoupon,
-  toggleCouponStatus,
-} from "../../services/couponServices";
+import { fetchCoupons, updateCoupon, toggleCouponStatus } from "../../services/couponServices";
 import { fetchServices } from "../../services/serviceServices";
 import { fetchPackages } from "../../services/packageServices";
 import usersStyles from "../Users/users.module.css";
@@ -56,7 +52,12 @@ const ManageCoupon = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    debouncedSearch: appliedSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: () => {
       setCurrentPage(1);
@@ -92,9 +93,14 @@ const ManageCoupon = () => {
           searchTerm: appliedSearch || undefined,
           sortBy: sortConfig.key,
           sortOrder: sortConfig.direction,
-          isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined,
+          isActive:
+            activeStatusFilter === "Active"
+              ? true
+              : activeStatusFilter === "Inactive"
+                ? false
+                : undefined,
           page,
-          limit: 17
+          limit: 17,
         });
       const result = await requestPage(currentPage);
       const lastPage = Math.max(1, result?.totalPages ?? 1);
@@ -112,16 +118,20 @@ const ManageCoupon = () => {
     queryFn: () => fetchPackages({ limit: 100 }),
   });
 
-  const servicesList = (Array.isArray(servicesData) ? servicesData : (servicesData?.data || [])).filter(s => s.isActive !== false);
-  const packagesList = (Array.isArray(packagesData) ? packagesData : (packagesData?.data || [])).filter(p => p.isActive !== false);
+  const servicesList = (
+    Array.isArray(servicesData) ? servicesData : servicesData?.data || []
+  ).filter((s) => s.isActive !== false);
+  const packagesList = (
+    Array.isArray(packagesData) ? packagesData : packagesData?.data || []
+  ).filter((p) => p.isActive !== false);
 
   const coupons = useMemo(() => {
-    const list = Array.isArray(data) ? data : (data?.data || []);
+    const list = Array.isArray(data) ? data : data?.data || [];
     if (activeStatusFilter === "Active") {
-      return list.filter(c => c.isActive !== false);
+      return list.filter((c) => c.isActive !== false);
     }
     if (activeStatusFilter === "Inactive") {
-      return list.filter(c => c.isActive === false);
+      return list.filter((c) => c.isActive === false);
     }
     return list;
   }, [data, activeStatusFilter]);
@@ -136,7 +146,7 @@ const ManageCoupon = () => {
       const newData = updatedData.data || updatedData;
       setSelectedCoupon(newData);
       setEditingField(null);
-    }
+    },
   });
 
   const statusMutation = useMutation({
@@ -168,34 +178,42 @@ const ManageCoupon = () => {
     }
 
     if (key === "applicableOn") {
-      if (editValue === "SERVICE" && tempSelections.length === 0) return toast.error("Please select at least one service");
-      if (editValue === "PACKAGE" && tempSelections.length === 0) return toast.error("Please select at least one package");
+      if (editValue === "SERVICE" && tempSelections.length === 0)
+        return toast.error("Please select at least one service");
+      if (editValue === "PACKAGE" && tempSelections.length === 0)
+        return toast.error("Please select at least one package");
     }
 
-    if (key === 'discount' && selectedCoupon.discountType === 'PERCENTAGE' && Number(editValue) > 100) {
+    if (
+      key === "discount" &&
+      selectedCoupon.discountType === "PERCENTAGE" &&
+      Number(editValue) > 100
+    ) {
       return toast.error("Percentage discount cannot be greater than 100");
     }
 
     const payload = {
       ...selectedCoupon,
-      [key]: (key === 'discount' || key === 'usageLimit') ? Number(editValue) : editValue
+      [key]: key === "discount" || key === "usageLimit" ? Number(editValue) : editValue,
     };
 
     if (key === "discountType") {
       if (!secondaryEditValue || Number(secondaryEditValue) < 0) {
-        return toast.error(`Please provide a valid ${editValue === 'PERCENTAGE' ? 'percentage' : 'fixed'} value`);
+        return toast.error(
+          `Please provide a valid ${editValue === "PERCENTAGE" ? "percentage" : "fixed"} value`,
+        );
       }
-      if (editValue === 'PERCENTAGE' && Number(secondaryEditValue) > 100) {
+      if (editValue === "PERCENTAGE" && Number(secondaryEditValue) > 100) {
         return toast.error("Percentage discount cannot be greater than 100");
       }
       payload.discount = Number(secondaryEditValue);
     }
 
-    if (key === 'name') {
-      payload.couponCode = editValue.toUpperCase().replace(/\s+/g, '');
+    if (key === "name") {
+      payload.couponCode = editValue.toUpperCase().replace(/\s+/g, "");
     }
 
-    if (key === 'applicableOn') {
+    if (key === "applicableOn") {
       if (editValue === "SERVICE") payload.services = tempSelections;
       if (editValue === "PACKAGE") payload.packages = tempSelections;
     }
@@ -213,10 +231,14 @@ const ManageCoupon = () => {
     }
 
     if (Array.isArray(payload.services)) {
-      payload.services = payload.services.map(s => typeof s === 'object' && s !== null ? (s._id || s.id || s) : s);
+      payload.services = payload.services.map((s) =>
+        typeof s === "object" && s !== null ? s._id || s.id || s : s,
+      );
     }
     if (Array.isArray(payload.packages)) {
-      payload.packages = payload.packages.map(p => typeof p === 'object' && p !== null ? (p._id || p.id || p) : p);
+      payload.packages = payload.packages.map((p) =>
+        typeof p === "object" && p !== null ? p._id || p.id || p : p,
+      );
     }
 
     // Clean up restricted fields
@@ -236,107 +258,107 @@ const ManageCoupon = () => {
     setEditValue((prev) => {
       const currentSelections = Array.isArray(prev) ? prev : [];
       if (currentSelections.includes(value)) {
-        return currentSelections.filter(v => v !== value);
+        return currentSelections.filter((v) => v !== value);
       } else {
         return [...currentSelections, value];
       }
     });
   };
 
-
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter((key) => visibleKeys.includes(key))
+      .forEach((key) => {
+        const config = { ...MASTER_COLUMN_CONFIGS[key] };
+        if (!config.key) return;
 
-      if (key === "_id") {
-        config.render = (row) => (
-          <span className={styles.idText}>
-            {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
-          </span>
-        );
-      } else if (key === "name") {
-        config.render = (row) => (
-          <span
-            className={commonStyles.clickableName}
-            onClick={() => handleEdit(row)}
-          >
-            {row.name}
-          </span>
-        );
-      } else if (key === "discount") {
-        config.render = (row) => (
-          <span>
-            {row.discountType === "PERCENTAGE" ? `${row.discount}%` : `₹${row.discount}`}
-          </span>
-        );
-      } else if (key === "applicableOn") {
-        config.render = (row) => {
-          let label = row.applicableOn || "ALL";
-          if (label === "SERVICE") label = "Service";
-          else if (label === "PACKAGE") label = "Package";
-          else if (label === "ALL") label = "All";
-
-          return (
-            <span style={{
-              padding: "4px 8px",
-              borderRadius: "4px",
-              fontSize: "12px",
-              fontWeight: "600",
-              background: label === "Service" ? "#e0f2fe" : label === "Package" ? "#fef3c7" : "#f3f4f6",
-              color: label === "Service" ? "#0369a1" : label === "Package" ? "#92400e" : "#4b5563"
-            }}>
-              {label}
+        if (key === "_id") {
+          config.render = (row) => (
+            <span className={styles.idText}>
+              {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
             </span>
           );
-        };
-      } else if (key === "isActive") {
-        config.render = (row) => (
-          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-            {row.isActive ? "Active" : "Inactive"}
-          </span>
-        );
-      } else if (key === "validTill" || key === "createdAt") {
-        config.render = (row) => (
-          <span className={commonStyles.cellText}>
-            {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
-          </span>
-        );
-      }
+        } else if (key === "name") {
+          config.render = (row) => (
+            <span className={commonStyles.clickableName} onClick={() => handleEdit(row)}>
+              {row.name}
+            </span>
+          );
+        } else if (key === "discount") {
+          config.render = (row) => (
+            <span>
+              {row.discountType === "PERCENTAGE" ? `${row.discount}%` : `₹${row.discount}`}
+            </span>
+          );
+        } else if (key === "applicableOn") {
+          config.render = (row) => {
+            let label = row.applicableOn || "ALL";
+            if (label === "SERVICE") label = "Service";
+            else if (label === "PACKAGE") label = "Package";
+            else if (label === "ALL") label = "All";
 
-      cols.push(config);
-    });
+            return (
+              <span
+                style={{
+                  padding: "4px 8px",
+                  borderRadius: "4px",
+                  fontSize: "12px",
+                  fontWeight: "600",
+                  background:
+                    label === "Service" ? "#e0f2fe" : label === "Package" ? "#fef3c7" : "#f3f4f6",
+                  color:
+                    label === "Service" ? "#0369a1" : label === "Package" ? "#92400e" : "#4b5563",
+                }}
+              >
+                {label}
+              </span>
+            );
+          };
+        } else if (key === "isActive") {
+          config.render = (row) => (
+            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {row.isActive ? "Active" : "Inactive"}
+            </span>
+          );
+        } else if (key === "validTill" || key === "createdAt") {
+          config.render = (row) => (
+            <span className={commonStyles.cellText}>
+              {row[key] ? new Date(row[key]).toLocaleDateString("en-GB") : "N/A"}
+            </span>
+          );
+        }
+
+        cols.push(config);
+      });
 
     cols.push({
       header: "Actions",
       key: "actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button
-            className={commonStyles.editBtn}
-            onClick={() => handleEdit(row)}
-            title="Edit"
-          >
+          <button className={commonStyles.editBtn} onClick={() => handleEdit(row)} title="Edit">
             <Pencil size={16} />
           </button>
-          <PermissionGuard capability="coupon.status"><button
-            className={commonStyles.deleteBtn}
-            title={row.isActive ? "Deactivate" : "Activate"}
-            onClick={() => {
-              const id = row._id?.$oid || row._id;
-              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this coupon?`)) {
-                statusMutation.mutate({ id, currentStatus: row.isActive });
-              }
-            }}
-          >
-            {row.isActive ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
-          </button></PermissionGuard>
+          <PermissionGuard capability="coupon.status">
+            <button
+              className={commonStyles.deleteBtn}
+              title={row.isActive ? "Deactivate" : "Activate"}
+              onClick={() => {
+                const id = row._id?.$oid || row._id;
+                if (
+                  window.confirm(
+                    `Are you sure you want to ${row.isActive ? "deactivate" : "activate"} this coupon?`,
+                  )
+                ) {
+                  statusMutation.mutate({ id, currentStatus: row.isActive });
+                }
+              }}
+            >
+              {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#1089CB" />}
+            </button>
+          </PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -345,7 +367,11 @@ const ManageCoupon = () => {
     return cols;
   }, [visibleKeys, statusMutation]);
 
-  const selection = useListingSelection(coupons, JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]), isLoading || isError || isFetching);
+  const selection = useListingSelection(
+    coupons,
+    JSON.stringify([pageToShow, activeStatusFilter, appliedSearch, sortConfig]),
+    isLoading || isError || isFetching,
+  );
   const handleExport = () => selection.runExport("/coupon/export", "couponIds", "Coupons_Report");
 
   if (view === "detail" && selectedCoupon) {
@@ -353,10 +379,7 @@ const ManageCoupon = () => {
       <div className={locationStyles.container}>
         <div className={locationStyles.tableCard}>
           <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "20px" }}>
-            <button
-              className={commonStyles.backBtn}
-              onClick={handleBackToList}
-            >
+            <button className={commonStyles.backBtn} onClick={handleBackToList}>
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={locationStyles.tableTitle}>Coupon Detail</h2>
@@ -382,8 +405,20 @@ const ManageCoupon = () => {
                 { label: "Coupon Code", key: "couponCode", value: selectedCoupon.couponCode },
                 { label: "Discount", key: "discount", value: selectedCoupon.discount },
                 { label: "Usage Limit", key: "usageLimit", value: selectedCoupon.usageLimit },
-                { label: "Valid From", key: "validFrom", value: selectedCoupon.validFrom ? new Date(selectedCoupon.validFrom).toLocaleDateString("en-GB") : "N/A" },
-                { label: "Valid Till", key: "validTill", value: selectedCoupon.validTill ? new Date(selectedCoupon.validTill).toLocaleDateString("en-GB") : "N/A" },
+                {
+                  label: "Valid From",
+                  key: "validFrom",
+                  value: selectedCoupon.validFrom
+                    ? new Date(selectedCoupon.validFrom).toLocaleDateString("en-GB")
+                    : "N/A",
+                },
+                {
+                  label: "Valid Till",
+                  key: "validTill",
+                  value: selectedCoupon.validTill
+                    ? new Date(selectedCoupon.validTill).toLocaleDateString("en-GB")
+                    : "N/A",
+                },
               ].map((field) => (
                 <div key={field.key} className={locationStyles.detailRow}>
                   <div className={locationStyles.inlineRowWrapper}>
@@ -393,20 +428,33 @@ const ManageCoupon = () => {
                         <div className={locationStyles.editInputGroup}>
                           <input
                             className={locationStyles.inlineInput}
-                            type={(field.key === 'discount' || field.key === 'usageLimit') ? 'number' : (field.key === 'validFrom' || field.key === 'validTill') ? 'date' : 'text'}
+                            type={
+                              field.key === "discount" || field.key === "usageLimit"
+                                ? "number"
+                                : field.key === "validFrom" || field.key === "validTill"
+                                  ? "date"
+                                  : "text"
+                            }
                             value={editValue}
                             onChange={(e) => {
-                              if (field.key === "discount" && selectedCoupon.discountType === "PERCENTAGE" && Number(e.target.value) > 100) return;
+                              if (
+                                field.key === "discount" &&
+                                selectedCoupon.discountType === "PERCENTAGE" &&
+                                Number(e.target.value) > 100
+                              )
+                                return;
                               setEditValue(e.target.value);
                             }}
                             autoFocus
                             onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
                           />
-                          <PermissionGuard capability="coupon.update"><Check
-                            size={16}
-                            className={locationStyles.saveIcon}
-                            onClick={() => handleInlineUpdate(field.key)}
-                          /></PermissionGuard>
+                          <PermissionGuard capability="coupon.update">
+                            <Check
+                              size={16}
+                              className={locationStyles.saveIcon}
+                              onClick={() => handleInlineUpdate(field.key)}
+                            />
+                          </PermissionGuard>
                           <X
                             size={16}
                             className={locationStyles.cancelIcon}
@@ -418,22 +466,28 @@ const ManageCoupon = () => {
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon}>
-                          <span className={locationStyles.fieldValue}>
-                            {field.value || "---"}
-                          </span>
+                          <span className={locationStyles.fieldValue}>{field.value || "---"}</span>
                           {field.key !== "couponCode" && (
-                            <PermissionGuard capability="coupon.update"><Pencil
-                              size={14}
-                              className={locationStyles.editIconSmall}
-                              onClick={() => {
-                                setEditingField(field.key);
-                                if (field.key === "validFrom" || field.key === "validTill") {
-                                  setEditValue(selectedCoupon[field.key] ? new Date(selectedCoupon[field.key]).toISOString().split('T')[0] : "");
-                                } else {
-                                  setEditValue(selectedCoupon[field.key]);
-                                }
-                              }}
-                            /></PermissionGuard>
+                            <PermissionGuard capability="coupon.update">
+                              <Pencil
+                                size={14}
+                                className={locationStyles.editIconSmall}
+                                onClick={() => {
+                                  setEditingField(field.key);
+                                  if (field.key === "validFrom" || field.key === "validTill") {
+                                    setEditValue(
+                                      selectedCoupon[field.key]
+                                        ? new Date(selectedCoupon[field.key])
+                                            .toISOString()
+                                            .split("T")[0]
+                                        : "",
+                                    );
+                                  } else {
+                                    setEditValue(selectedCoupon[field.key]);
+                                  }
+                                }}
+                              />
+                            </PermissionGuard>
                           )}
                         </div>
                       )}
@@ -449,7 +503,14 @@ const ManageCoupon = () => {
                   <label className={locationStyles.fieldLabel}>Applicable On</label>
                   <div className={locationStyles.fieldValueWrapper}>
                     {editingField === "applicableOn" ? (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "10px",
+                          width: "100%",
+                        }}
+                      >
                         <div className={locationStyles.editInputGroup}>
                           <select
                             className={locationStyles.inlineInput}
@@ -463,11 +524,13 @@ const ManageCoupon = () => {
                             <option value="SERVICE">Service</option>
                             <option value="PACKAGE">Package</option>
                           </select>
-                          <PermissionGuard capability="coupon.update"><Check
-                            size={16}
-                            className={locationStyles.saveIcon}
-                            onClick={() => handleInlineUpdate("applicableOn")}
-                          /></PermissionGuard>
+                          <PermissionGuard capability="coupon.update">
+                            <Check
+                              size={16}
+                              className={locationStyles.saveIcon}
+                              onClick={() => handleInlineUpdate("applicableOn")}
+                            />
+                          </PermissionGuard>
                           <X
                             size={16}
                             className={locationStyles.cancelIcon}
@@ -479,16 +542,43 @@ const ManageCoupon = () => {
                         </div>
 
                         {editValue === "SERVICE" && (
-                          <div style={{ maxHeight: "150px", overflowY: "auto", border: "1px solid #e0e5f2", borderRadius: "12px", padding: "10px", background: "#fdfdfd", display: "flex", flexDirection: "column", gap: "8px" }}>
-                            {servicesList.map(s => {
+                          <div
+                            style={{
+                              maxHeight: "150px",
+                              overflowY: "auto",
+                              border: "1px solid #e0e5f2",
+                              borderRadius: "12px",
+                              padding: "10px",
+                              background: "#fdfdfd",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "8px",
+                            }}
+                          >
+                            {servicesList.map((s) => {
                               const id = s._id || s.id;
                               return (
-                                <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
+                                <label
+                                  key={id}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    cursor: "pointer",
+                                    fontSize: "14px",
+                                    color: "#1b2559",
+                                    fontWeight: "normal",
+                                  }}
+                                >
                                   <input
                                     type="checkbox"
                                     checked={tempSelections.includes(id)}
                                     onChange={() => {
-                                      setTempSelections(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
+                                      setTempSelections((prev) =>
+                                        prev.includes(id)
+                                          ? prev.filter((v) => v !== id)
+                                          : [...prev, id],
+                                      );
                                     }}
                                     style={{ width: "16px", height: "16px", margin: 0 }}
                                   />
@@ -500,16 +590,43 @@ const ManageCoupon = () => {
                         )}
 
                         {editValue === "PACKAGE" && (
-                          <div style={{ maxHeight: "150px", overflowY: "auto", border: "1px solid #e0e5f2", borderRadius: "12px", padding: "10px", background: "#fdfdfd", display: "flex", flexDirection: "column", gap: "8px" }}>
-                            {packagesList.map(p => {
+                          <div
+                            style={{
+                              maxHeight: "150px",
+                              overflowY: "auto",
+                              border: "1px solid #e0e5f2",
+                              borderRadius: "12px",
+                              padding: "10px",
+                              background: "#fdfdfd",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "8px",
+                            }}
+                          >
+                            {packagesList.map((p) => {
                               const id = p._id || p.id;
                               return (
-                                <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
+                                <label
+                                  key={id}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    cursor: "pointer",
+                                    fontSize: "14px",
+                                    color: "#1b2559",
+                                    fontWeight: "normal",
+                                  }}
+                                >
                                   <input
                                     type="checkbox"
                                     checked={tempSelections.includes(id)}
                                     onChange={() => {
-                                      setTempSelections(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]);
+                                      setTempSelections((prev) =>
+                                        prev.includes(id)
+                                          ? prev.filter((v) => v !== id)
+                                          : [...prev, id],
+                                      );
                                     }}
                                     style={{ width: "16px", height: "16px", margin: 0 }}
                                   />
@@ -522,21 +639,32 @@ const ManageCoupon = () => {
                       </div>
                     ) : (
                       <div className={locationStyles.valueWithIcon}>
-                        <span className={locationStyles.fieldValue}>{selectedCoupon.applicableOn}</span>
-                        <PermissionGuard capability="coupon.update"><Pencil
-                          size={14}
-                          className={locationStyles.editIconSmall}
-                          onClick={() => {
-                            setEditingField("applicableOn");
-                            setEditValue(selectedCoupon.applicableOn);
+                        <span className={locationStyles.fieldValue}>
+                          {selectedCoupon.applicableOn}
+                        </span>
+                        <PermissionGuard capability="coupon.update">
+                          <Pencil
+                            size={14}
+                            className={locationStyles.editIconSmall}
+                            onClick={() => {
+                              setEditingField("applicableOn");
+                              setEditValue(selectedCoupon.applicableOn);
 
-                            // Initialize selections if they already have some mapped
-                            setTempSelections(
-                              selectedCoupon.applicableOn === "SERVICE" ? (selectedCoupon.services || []).map(v => typeof v === 'object' ? (v._id || v.id || v) : v) :
-                                selectedCoupon.applicableOn === "PACKAGE" ? (selectedCoupon.packages || []).map(v => typeof v === 'object' ? (v._id || v.id || v) : v) : []
-                            );
-                          }}
-                        /></PermissionGuard>
+                              // Initialize selections if they already have some mapped
+                              setTempSelections(
+                                selectedCoupon.applicableOn === "SERVICE"
+                                  ? (selectedCoupon.services || []).map((v) =>
+                                      typeof v === "object" ? v._id || v.id || v : v,
+                                    )
+                                  : selectedCoupon.applicableOn === "PACKAGE"
+                                    ? (selectedCoupon.packages || []).map((v) =>
+                                        typeof v === "object" ? v._id || v.id || v : v,
+                                      )
+                                    : [],
+                              );
+                            }}
+                          />
+                        </PermissionGuard>
                       </div>
                     )}
                   </div>
@@ -544,105 +672,199 @@ const ManageCoupon = () => {
               </div>
 
               {/* Array field conditionally shown and editable */}
-              {(selectedCoupon.applicableOn === "SERVICE" || selectedCoupon.applicableOn === "PACKAGE") && (
+              {(selectedCoupon.applicableOn === "SERVICE" ||
+                selectedCoupon.applicableOn === "PACKAGE") && (
                 <div className={locationStyles.detailRow}>
-                  <div className={locationStyles.inlineRowWrapper} style={{ alignItems: "flex-start" }}>
+                  <div
+                    className={locationStyles.inlineRowWrapper}
+                    style={{ alignItems: "flex-start" }}
+                  >
                     <label className={locationStyles.fieldLabel}>
-                      {selectedCoupon.applicableOn === "SERVICE" ? "Selected Services" : "Selected Packages"}
+                      {selectedCoupon.applicableOn === "SERVICE"
+                        ? "Selected Services"
+                        : "Selected Packages"}
                     </label>
                     <div className={locationStyles.fieldValueWrapper}>
-                      {editingField === (selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages") ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}>
-                          <div style={{
-                            maxHeight: "150px",
-                            overflowY: "auto",
-                            border: "1px solid #e0e5f2",
-                            borderRadius: "12px",
-                            padding: "10px",
-                            background: "#fdfdfd",
+                      {editingField ===
+                      (selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages") ? (
+                        <div
+                          style={{
                             display: "flex",
                             flexDirection: "column",
-                            gap: "8px",
-                            width: "100%"
-                          }}>
-                            {selectedCoupon.applicableOn === "SERVICE" ? (
-                              servicesList.map(s => {
-                                const id = s._id || s.id;
-                                return (
-                                  <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
-                                    <input
-                                      type="checkbox"
-                                      checked={Array.isArray(editValue) && editValue.includes(id)}
-                                      onChange={() => handleCheckboxToggle(id)}
-                                      style={{ width: "16px", height: "16px", margin: 0 }}
-                                    />
-                                    {s.name || s.title}
-                                  </label>
-                                );
-                              })
-                            ) : (
-                              packagesList.map(p => {
-                                const id = p._id || p.id;
-                                return (
-                                  <label key={id} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontSize: "14px", color: "#1b2559", fontWeight: "normal" }}>
-                                    <input
-                                      type="checkbox"
-                                      checked={Array.isArray(editValue) && editValue.includes(id)}
-                                      onChange={() => handleCheckboxToggle(id)}
-                                      style={{ width: "16px", height: "16px", margin: 0 }}
-                                    />
-                                    {p.name || p.title}
-                                  </label>
-                                );
-                              })
-                            )}
+                            gap: "10px",
+                            width: "100%",
+                          }}
+                        >
+                          <div
+                            style={{
+                              maxHeight: "150px",
+                              overflowY: "auto",
+                              border: "1px solid #e0e5f2",
+                              borderRadius: "12px",
+                              padding: "10px",
+                              background: "#fdfdfd",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "8px",
+                              width: "100%",
+                            }}
+                          >
+                            {selectedCoupon.applicableOn === "SERVICE"
+                              ? servicesList.map((s) => {
+                                  const id = s._id || s.id;
+                                  return (
+                                    <label
+                                      key={id}
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "8px",
+                                        cursor: "pointer",
+                                        fontSize: "14px",
+                                        color: "#1b2559",
+                                        fontWeight: "normal",
+                                      }}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={Array.isArray(editValue) && editValue.includes(id)}
+                                        onChange={() => handleCheckboxToggle(id)}
+                                        style={{ width: "16px", height: "16px", margin: 0 }}
+                                      />
+                                      {s.name || s.title}
+                                    </label>
+                                  );
+                                })
+                              : packagesList.map((p) => {
+                                  const id = p._id || p.id;
+                                  return (
+                                    <label
+                                      key={id}
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "8px",
+                                        cursor: "pointer",
+                                        fontSize: "14px",
+                                        color: "#1b2559",
+                                        fontWeight: "normal",
+                                      }}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={Array.isArray(editValue) && editValue.includes(id)}
+                                        onChange={() => handleCheckboxToggle(id)}
+                                        style={{ width: "16px", height: "16px", margin: 0 }}
+                                      />
+                                      {p.name || p.title}
+                                    </label>
+                                  );
+                                })}
                           </div>
                           <div style={{ display: "flex", gap: "10px" }}>
-                            <PermissionGuard capability="coupon.update"><button
-                              onClick={() => handleInlineUpdate(selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages")}
-                              style={{ padding: "6px 12px", background: "#0F88CA", color: "white", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "13px" }}
-                            >
-                              Save Changes
-                            </button></PermissionGuard>
+                            <PermissionGuard capability="coupon.update">
+                              <button
+                                onClick={() =>
+                                  handleInlineUpdate(
+                                    selectedCoupon.applicableOn === "SERVICE"
+                                      ? "services"
+                                      : "packages",
+                                  )
+                                }
+                                style={{
+                                  padding: "6px 12px",
+                                  background: "#0F88CA",
+                                  color: "white",
+                                  borderRadius: "6px",
+                                  border: "none",
+                                  cursor: "pointer",
+                                  fontSize: "13px",
+                                }}
+                              >
+                                Save Changes
+                              </button>
+                            </PermissionGuard>
                             <button
                               onClick={() => setEditingField(null)}
-                              style={{ padding: "6px 12px", background: "white", color: "#ee5d50", border: "1px solid #ee5d50", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}
+                              style={{
+                                padding: "6px 12px",
+                                background: "white",
+                                color: "#ee5d50",
+                                border: "1px solid #ee5d50",
+                                borderRadius: "6px",
+                                cursor: "pointer",
+                                fontSize: "13px",
+                              }}
                             >
                               Cancel
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className={locationStyles.valueWithIcon} style={{ flexWrap: "wrap", alignItems: "center" }}>
+                        <div
+                          className={locationStyles.valueWithIcon}
+                          style={{ flexWrap: "wrap", alignItems: "center" }}
+                        >
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", flex: 1 }}>
                             {(() => {
-                              const arr = selectedCoupon.applicableOn === "SERVICE" ? (selectedCoupon.services || []) : (selectedCoupon.packages || []);
-                              const list = selectedCoupon.applicableOn === "SERVICE" ? servicesList : packagesList;
+                              const arr =
+                                selectedCoupon.applicableOn === "SERVICE"
+                                  ? selectedCoupon.services || []
+                                  : selectedCoupon.packages || [];
+                              const list =
+                                selectedCoupon.applicableOn === "SERVICE"
+                                  ? servicesList
+                                  : packagesList;
 
-                              if (arr.length === 0) return <span className={locationStyles.fieldValue}>No items selected</span>;
-
-                              return arr.map(v => {
-                                const actualId = typeof v === 'object' ? (v._id || v.id || v) : v;
-                                const item = list.find(x => (x._id || x.id) === actualId);
-                                const displayName = item ? (item.name || item.title) : (typeof v === 'object' ? (v.name || v.title || actualId) : actualId);
+                              if (arr.length === 0)
                                 return (
-                                  <span key={String(actualId)} style={{ padding: "4px 8px", background: "#f4f7fe", borderRadius: "4px", fontSize: "13px", color: "#1b2559" }}>
+                                  <span className={locationStyles.fieldValue}>
+                                    No items selected
+                                  </span>
+                                );
+
+                              return arr.map((v) => {
+                                const actualId = typeof v === "object" ? v._id || v.id || v : v;
+                                const item = list.find((x) => (x._id || x.id) === actualId);
+                                const displayName = item
+                                  ? item.name || item.title
+                                  : typeof v === "object"
+                                    ? v.name || v.title || actualId
+                                    : actualId;
+                                return (
+                                  <span
+                                    key={String(actualId)}
+                                    style={{
+                                      padding: "4px 8px",
+                                      background: "#f4f7fe",
+                                      borderRadius: "4px",
+                                      fontSize: "13px",
+                                      color: "#1b2559",
+                                    }}
+                                  >
                                     {String(displayName)}
                                   </span>
                                 );
                               });
                             })()}
                           </div>
-                          <PermissionGuard capability="coupon.update"><Pencil
-                            size={14}
-                            className={locationStyles.editIconSmall}
-                            onClick={() => {
-                              const field = selectedCoupon.applicableOn === "SERVICE" ? "services" : "packages";
-                              setEditingField(field);
-                              const arr = selectedCoupon[field] || [];
-                              setEditValue(arr.map(v => typeof v === 'object' ? (v._id || v.id || v) : v));
-                            }}
-                          /></PermissionGuard>
+                          <PermissionGuard capability="coupon.update">
+                            <Pencil
+                              size={14}
+                              className={locationStyles.editIconSmall}
+                              onClick={() => {
+                                const field =
+                                  selectedCoupon.applicableOn === "SERVICE"
+                                    ? "services"
+                                    : "packages";
+                                setEditingField(field);
+                                const arr = selectedCoupon[field] || [];
+                                setEditValue(
+                                  arr.map((v) => (typeof v === "object" ? v._id || v.id || v : v)),
+                                );
+                              }}
+                            />
+                          </PermissionGuard>
                         </div>
                       )}
                     </div>
@@ -677,11 +899,13 @@ const ManageCoupon = () => {
                           className={locationStyles.inlineInput}
                           style={{ width: "120px" }}
                         />
-                        <PermissionGuard capability="coupon.update"><Check
-                          size={16}
-                          className={locationStyles.saveIcon}
-                          onClick={() => handleInlineUpdate("discountType")}
-                        /></PermissionGuard>
+                        <PermissionGuard capability="coupon.update">
+                          <Check
+                            size={16}
+                            className={locationStyles.saveIcon}
+                            onClick={() => handleInlineUpdate("discountType")}
+                          />
+                        </PermissionGuard>
                         <X
                           size={16}
                           className={locationStyles.cancelIcon}
@@ -693,43 +917,41 @@ const ManageCoupon = () => {
                       </div>
                     ) : (
                       <div className={locationStyles.valueWithIcon}>
-                        <span className={locationStyles.fieldValue}>{selectedCoupon.discountType}</span>
-                        <PermissionGuard capability="coupon.update"><Pencil
-                          size={14}
-                          className={locationStyles.editIconSmall}
-                          onClick={() => {
-                            setEditingField("discountType");
-                            setEditValue(selectedCoupon.discountType);
-                            setSecondaryEditValue(selectedCoupon.discount);
-                          }}
-                        /></PermissionGuard>
+                        <span className={locationStyles.fieldValue}>
+                          {selectedCoupon.discountType}
+                        </span>
+                        <PermissionGuard capability="coupon.update">
+                          <Pencil
+                            size={14}
+                            className={locationStyles.editIconSmall}
+                            onClick={() => {
+                              setEditingField("discountType");
+                              setEditValue(selectedCoupon.discountType);
+                              setSecondaryEditValue(selectedCoupon.discount);
+                            }}
+                          />
+                        </PermissionGuard>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-
-
-
-
             </div>
           </div>
         </div>
 
-        <PermissionGuard capability={selectedCoupon ? "coupon.update" : "coupon.create"}><Modal
-          isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
-          title="Update Coupon"
-        >
-          <CouponForm
-            editData={selectedCoupon}
-            onClose={() => setIsModalOpen(false)}
-            onSuccess={() => {
-              queryClient.invalidateQueries({ queryKey: ["coupons"] });
-              setView("list");
-            }}
-          />
-        </Modal></PermissionGuard>
+        <PermissionGuard capability={selectedCoupon ? "coupon.update" : "coupon.create"}>
+          <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Update Coupon">
+            <CouponForm
+              editData={selectedCoupon}
+              onClose={() => setIsModalOpen(false)}
+              onSuccess={() => {
+                queryClient.invalidateQueries({ queryKey: ["coupons"] });
+                setView("list");
+              }}
+            />
+          </Modal>
+        </PermissionGuard>
       </div>
     );
   }
@@ -750,16 +972,16 @@ const ManageCoupon = () => {
             className={listing.search}
           />
 
-          <PermissionGuard
-            capabilities={[
-              "coupon.read",
-              "coupon.export",
-            ]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["coupon.read", "coupon.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
-            </button></PermissionGuard>
+            </button>
+          </PermissionGuard>
 
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
             <button
@@ -792,9 +1014,7 @@ const ManageCoupon = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key]
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -807,15 +1027,17 @@ const ManageCoupon = () => {
             )}
           </div>
 
-          <PermissionGuard capability="coupon.create"><button
-            className={commonStyles.primaryBtn}
-            onClick={() => {
-              setSelectedCoupon(null);
-              setIsModalOpen(true);
-            }}
-          >
-            <Plus size={16} /> Add Coupon
-          </button></PermissionGuard>
+          <PermissionGuard capability="coupon.create">
+            <button
+              className={commonStyles.primaryBtn}
+              onClick={() => {
+                setSelectedCoupon(null);
+                setIsModalOpen(true);
+              }}
+            >
+              <Plus size={16} /> Add Coupon
+            </button>
+          </PermissionGuard>
         </div>
       </div>
 
@@ -835,50 +1057,61 @@ const ManageCoupon = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            loading={isLoading} columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading}
+            columns={[selection.column, ...dynamicColumns]}
             data={isError ? [] : coupons}
             sortConfig={sortConfig}
             onSort={(key) => {
               setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
               }));
             }}
           />
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={data?.total || coupons.length}
-            onPageChange={setCurrentPage}
-            itemName="coupons"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={data?.total || coupons.length}
+              onPageChange={setCurrentPage}
+              itemName="coupons"
+            />
+          </div>
         )}
       </div>
 
-      <PermissionGuard capability={selectedCoupon ? "coupon.update" : "coupon.create"}><Modal
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedCoupon(null);
-        }}
-        title={selectedCoupon ? "Update Coupon" : "Add New Coupon"}
-      >
-        <CouponForm
-          editData={selectedCoupon}
+      <PermissionGuard capability={selectedCoupon ? "coupon.update" : "coupon.create"}>
+        <Modal
+          isOpen={isModalOpen}
           onClose={() => {
             setIsModalOpen(false);
             setSelectedCoupon(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["coupons"] })}
-        />
-      </Modal></PermissionGuard>
+          title={selectedCoupon ? "Update Coupon" : "Add New Coupon"}
+        >
+          <CouponForm
+            editData={selectedCoupon}
+            onClose={() => {
+              setIsModalOpen(false);
+              setSelectedCoupon(null);
+            }}
+            onSuccess={() => queryClient.invalidateQueries({ queryKey: ["coupons"] })}
+          />
+        </Modal>
+      </PermissionGuard>
     </div>
   );
 };

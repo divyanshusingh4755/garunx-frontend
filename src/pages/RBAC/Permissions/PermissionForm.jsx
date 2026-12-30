@@ -18,22 +18,30 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
 
   const mutation = useMutation({
     mutationFn: (data) =>
-      editData?._id ? updatePermission({ id: editData._id?.$oid || editData._id, payload: data }) : createPermission(data),
+      editData?._id
+        ? updatePermission({ id: editData._id?.$oid || editData._id, payload: data })
+        : createPermission(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["permissions"] });
       if (onSuccess) onSuccess();
       if (onClose) onClose();
-      toast.success(editData?._id ? "Permission updated successfully" : "Permission created successfully");
+      toast.success(
+        editData?._id ? "Permission updated successfully" : "Permission created successfully",
+      );
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message || err?.message || "Something went wrong");
-    }
+    },
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
-    if (!formData.name || !formData.module || !/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(formData.key.trim())) {
+    if (
+      !formData.name ||
+      !formData.module ||
+      !/^[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(formData.key.trim())
+    ) {
       return toast.error("Name, module and a valid permission key are required");
     }
     mutation.mutate({ ...formData, key: formData.key.trim() });
@@ -42,11 +50,26 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
   return (
     <div className={styles.formContainer} data-compact-form>
       <form onSubmit={handleSubmit}>
-        <div className={styles.formGrid} data-form-grid style={editData ? { gridTemplateColumns: "1fr", gap: "20px" } : undefined}>
+        <div
+          className={styles.formGrid}
+          data-form-grid
+          style={editData ? { gridTemplateColumns: "1fr", gap: "20px" } : undefined}
+        >
           {/* Full Width Column */}
-          <div className={styles.inputsColumn} data-form-column style={editData ? { display: "flex", flexDirection: "column", gap: "15px" } : undefined}>
-
-            <div className={styles.fieldRow} data-form-row="pair" style={editData ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" } : undefined}>
+          <div
+            className={styles.inputsColumn}
+            data-form-column
+            style={editData ? { display: "flex", flexDirection: "column", gap: "15px" } : undefined}
+          >
+            <div
+              className={styles.fieldRow}
+              data-form-row="pair"
+              style={
+                editData
+                  ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px" }
+                  : undefined
+              }
+            >
               <div className={styles.field} data-form-field>
                 <label>
                   <Shield size={14} /> PERMISSION NAME
@@ -75,8 +98,16 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
             </div>
 
             <div className={styles.field} data-form-field>
-              <label><Shield size={14} /> PERMISSION KEY</label>
-              <input type="text" value={formData.key} onChange={(e) => setFormData({ ...formData, key: e.target.value })} placeholder="e.g. finance.wallet_read" required />
+              <label>
+                <Shield size={14} /> PERMISSION KEY
+              </label>
+              <input
+                type="text"
+                value={formData.key}
+                onChange={(e) => setFormData({ ...formData, key: e.target.value })}
+                placeholder="e.g. finance.wallet_read"
+                required
+              />
             </div>
 
             <div className={styles.field} data-form-field>
@@ -94,20 +125,24 @@ const PermissionForm = ({ editData, onClose, onSuccess }) => {
           </div>
         </div>
 
-        <div className={styles.formActions} data-form-actions style={editData ? { marginTop: "20px" } : undefined}>
+        <div
+          className={styles.formActions}
+          data-form-actions
+          style={editData ? { marginTop: "20px" } : undefined}
+        >
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className={styles.submitBtn}
-          >
+          <button type="submit" disabled={mutation.isPending} className={styles.submitBtn}>
             {mutation.isPending ? (
               <>
                 <Loader2 size={16} className="gx-spin" /> Saving...
               </>
-            ) : editData?._id ? "Update Permission" : "Create Permission"}
+            ) : editData?._id ? (
+              "Update Permission"
+            ) : (
+              "Create Permission"
+            )}
           </button>
         </div>
       </form>

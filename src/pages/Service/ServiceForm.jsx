@@ -1,14 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  X,
-  Plus,
-  Trash2,
-  Layout,
-  ChevronRight,
-  Package,
-  Loader2,
-} from "lucide-react";
+import { X, Plus, Trash2, Layout, ChevronRight, Package, Loader2 } from "lucide-react";
 import { createService, updateService } from "../../services/serviceServices";
 import { fetchComponents } from "../../services/productServices";
 import { fetchCategories } from "../../services/categoryServices";
@@ -23,20 +15,20 @@ const ServiceForm = ({ initialData, onClose }) => {
   const [formData, setFormData] = useState(() =>
     initialData
       ? {
-        ...initialData,
-        locations: initialData.locations || [],
-        subServices: initialData.subServices || [],
-      }
+          ...initialData,
+          locations: initialData.locations || [],
+          subServices: initialData.subServices || [],
+        }
       : {
-        name: "",
-        category: "",
-        shortDescription: "",
-        fullDescription: "",
-        thumbnailImage: "",
-        bannerImage: "",
-        locations: [],
-        subServices: [],
-      },
+          name: "",
+          category: "",
+          shortDescription: "",
+          fullDescription: "",
+          thumbnailImage: "",
+          bannerImage: "",
+          locations: [],
+          subServices: [],
+        },
   );
 
   // --- UI State ---
@@ -64,13 +56,13 @@ const ServiceForm = ({ initialData, onClose }) => {
     queryKey: ["serviceCategories"],
     queryFn: () => fetchCategories({ type: "service", isActive: true }),
   });
-  const categoriesList = Array.isArray(categoriesRes) ? categoriesRes : (categoriesRes?.categories || categoriesRes?.data || []);
+  const categoriesList = Array.isArray(categoriesRes)
+    ? categoriesRes
+    : categoriesRes?.categories || categoriesRes?.data || [];
 
   const mutation = useMutation({
     mutationFn: (data) =>
-      isEdit
-        ? updateService(initialData._id?.$oid || initialData._id, data)
-        : createService(data),
+      isEdit ? updateService(initialData._id?.$oid || initialData._id, data) : createService(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["services"] });
       onClose();
@@ -79,19 +71,19 @@ const ServiceForm = ({ initialData, onClose }) => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value
+      [name]: type === "checkbox" ? checked : value,
     }));
   };
 
   const handleAddLocation = (e) => {
-    if (e.key === 'Enter' && newLocation.trim()) {
+    if (e.key === "Enter" && newLocation.trim()) {
       e.preventDefault();
       if (!formData.locations.includes(newLocation.trim())) {
-        setFormData(prev => ({
+        setFormData((prev) => ({
           ...prev,
-          locations: [...prev.locations, newLocation.trim()]
+          locations: [...prev.locations, newLocation.trim()],
         }));
       }
       setNewLocation("");
@@ -99,9 +91,9 @@ const ServiceForm = ({ initialData, onClose }) => {
   };
 
   const removeLocation = (loc) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      locations: prev.locations.filter(l => l !== loc)
+      locations: prev.locations.filter((l) => l !== loc),
     }));
   };
 
@@ -111,26 +103,35 @@ const ServiceForm = ({ initialData, onClose }) => {
     updatedSubServices[index] = { ...updatedSubServices[index], [field]: value };
 
     if (field === "name") {
-      updatedSubServices[index].slug = value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      updatedSubServices[index].slug = value
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9-]/g, "");
     }
 
-    setFormData(prev => ({ ...prev, subServices: updatedSubServices }));
+    setFormData((prev) => ({ ...prev, subServices: updatedSubServices }));
   };
 
   const addSubService = () => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       subServices: [
         ...prev.subServices,
-        { name: "", slug: "", description: "", displayOrder: prev.subServices.length, productIds: [] }
-      ]
+        {
+          name: "",
+          slug: "",
+          description: "",
+          displayOrder: prev.subServices.length,
+          productIds: [],
+        },
+      ],
     }));
   };
 
   const removeSubService = (index) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      subServices: prev.subServices.filter((_, i) => i !== index)
+      subServices: prev.subServices.filter((_, i) => i !== index),
     }));
   };
 
@@ -139,12 +140,14 @@ const ServiceForm = ({ initialData, onClose }) => {
     const currentComponentIds = updatedSubServices[ssIndex].componentIds || [];
 
     if (currentComponentIds.includes(componentId)) {
-      updatedSubServices[ssIndex].componentIds = currentComponentIds.filter(id => id !== componentId);
+      updatedSubServices[ssIndex].componentIds = currentComponentIds.filter(
+        (id) => id !== componentId,
+      );
     } else {
       updatedSubServices[ssIndex].componentIds = [...currentComponentIds, componentId];
     }
 
-    setFormData(prev => ({ ...prev, subServices: updatedSubServices }));
+    setFormData((prev) => ({ ...prev, subServices: updatedSubServices }));
   };
 
   const handleSubmit = (e) => {
@@ -162,7 +165,7 @@ const ServiceForm = ({ initialData, onClose }) => {
       shortDescription: formData.shortDescription,
       fullDescription: formData.fullDescription,
       thumbnailImage: formData.thumbnailImage,
-      bannerImage: formData.bannerImage || ""
+      bannerImage: formData.bannerImage || "",
     };
 
     mutation.mutate(payload);
@@ -210,7 +213,13 @@ const ServiceForm = ({ initialData, onClose }) => {
 
               <div className="gx-input-group">
                 <label className="gx-label">CATEGORY *</label>
-                <select className="gx-select" name="category" value={formData.category} onChange={handleChange} required>
+                <select
+                  className="gx-select"
+                  name="category"
+                  value={formData.category}
+                  onChange={handleChange}
+                  required
+                >
                   <option value="">Select Category</option>
                   {categoriesList.map((cat, i) => (
                     <option key={cat._id || i} value={cat.name || cat.label}>
@@ -303,20 +312,30 @@ const ServiceForm = ({ initialData, onClose }) => {
                 checked={formData.isActive}
                 onChange={handleChange}
               />
-              <label className="gx-label" htmlFor="isActive" style={{ marginLeft: '8px', cursor: 'pointer' }}>SERVICE IS ACTIVE</label>
+              <label
+                className="gx-label"
+                htmlFor="isActive"
+                style={{ marginLeft: "8px", cursor: "pointer" }}
+              >
+                SERVICE IS ACTIVE
+              </label>
             </div>
           </div>
         ) : (
           <div className="gx-form-container">
             <div className={styles.subServiceList}>
               {formData.subServices.map((ss, index) => (
-                <div key={index} className="gx-form-card" style={{ marginBottom: '20px' }}>
-                  <div className="gx-section-header" style={{ justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div key={index} className="gx-form-card" style={{ marginBottom: "20px" }}>
+                  <div className="gx-section-header" style={{ justifyContent: "space-between" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <Package size={18} /> <span>Sub-Service #{index + 1}</span>
                     </div>
                     {formData.subServices.length > 1 && (
-                      <button type="button" onClick={() => removeSubService(index)} className={styles.removeBtn}>
+                      <button
+                        type="button"
+                        onClick={() => removeSubService(index)}
+                        className={styles.removeBtn}
+                      >
                         <Trash2 size={16} />
                       </button>
                     )}
@@ -342,7 +361,7 @@ const ServiceForm = ({ initialData, onClose }) => {
                         value={ss.slug}
                         readOnly
                         placeholder="slug-will-auto-generate"
-                        style={{ backgroundColor: '#f4f7fe', cursor: 'not-allowed' }}
+                        style={{ backgroundColor: "#f4f7fe", cursor: "not-allowed" }}
                       />
                     </div>
                   </div>
@@ -358,24 +377,26 @@ const ServiceForm = ({ initialData, onClose }) => {
                   </div>
 
                   <div className="gx-input-group">
-                    <label className="gx-label"><Package size={16} /> ASSOCIATED COMPONENTS</label>
+                    <label className="gx-label">
+                      <Package size={16} /> ASSOCIATED COMPONENTS
+                    </label>
                     <div className={styles.productSelection}>
-                      {componentsList.map(component => (
+                      {componentsList.map((component) => (
                         <div
                           key={component._id}
                           className={`${styles.productItem} ${ss.componentIds?.includes(component._id) ? styles.selectedProduct : ""}`}
                           onClick={() => handleComponentToggle(index, component._id)}
                         >
-
-                          <span style={{ fontSize: '13px' }}>{component.name}</span>
+                          <span style={{ fontSize: "13px" }}>{component.name}</span>
                           {ss.componentIds?.includes(component._id) && <ChevronRight size={14} />}
                         </div>
                       ))}
                       {componentsList.length === 0 && (
                         <div className={styles.noProducts}>
                           No components found. Add components first.
-                          <br /><br />
-                          <small style={{ color: 'red', wordBreak: 'break-all' }}>
+                          <br />
+                          <br />
+                          <small style={{ color: "red", wordBreak: "break-all" }}>
                             DEBUG: {JSON.stringify(componentsRes)}
                           </small>
                         </div>
@@ -385,16 +406,29 @@ const ServiceForm = ({ initialData, onClose }) => {
                 </div>
               ))}
             </div>
-            <button type="button" onClick={addSubService} className="gx-btn-neutral" style={{ width: '100%', justifyContent: 'center' }}>
+            <button
+              type="button"
+              onClick={addSubService}
+              className="gx-btn-neutral"
+              style={{ width: "100%", justifyContent: "center" }}
+            >
               <Plus size={18} /> Add Sub-Service
             </button>
           </div>
         )}
 
         <div className="gx-form-actions">
-          <button type="button" className="gx-btn-neutral" onClick={onClose}>Cancel</button>
+          <button type="button" className="gx-btn-neutral" onClick={onClose}>
+            Cancel
+          </button>
           <button type="submit" className="gx-btn-primary" disabled={mutation.isPending}>
-            {mutation.isPending ? <Loader2 className="gx-spin" size={18} /> : (isEdit ? "Update Service" : "Create Service")}
+            {mutation.isPending ? (
+              <Loader2 className="gx-spin" size={18} />
+            ) : isEdit ? (
+              "Update Service"
+            ) : (
+              "Create Service"
+            )}
           </button>
         </div>
       </form>

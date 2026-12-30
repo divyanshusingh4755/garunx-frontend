@@ -30,12 +30,12 @@
   padding: 0;
   border-radius: 0;
   font-weight: 600;
-  color: #2B3674;
+  color: #2b3674;
   font-size: 16px;
 }
 
 .bookingIdBadge svg {
-  color: #015F9D;
+  color: #015f9d;
 }
 
 .editBtn {
@@ -44,7 +44,7 @@
   gap: 6px;
   background: none;
   border: none;
-  color: #015F9D;
+  color: #015f9d;
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
@@ -87,34 +87,34 @@
 }
 
 .stepCompleted {
-  background-color: #05A660;
+  background-color: #05a660;
   color: white;
 }
 
 .stepActive {
-  background-color: #015F9D;
+  background-color: #015f9d;
   color: white;
 }
 
 .stepInactive {
-  background-color: #F4F7FE;
-  color: #A3AED0;
-  border: 1px solid #E2E8F0;
+  background-color: #f4f7fe;
+  color: #a3aed0;
+  border: 1px solid #e2e8f0;
 }
 
 .stepLine {
   flex: 1;
   height: 2px;
-  background-color: #E2E8F0;
+  background-color: #e2e8f0;
   margin: 0 10px;
 }
 
 .stepLineActive {
-  background-color: #05A660;
+  background-color: #05a660;
 }
 
 .markCompleteBtn {
-  background-color: #015F9D;
+  background-color: #015f9d;
   color: white;
   border: none;
   border-radius: 20px;
@@ -129,7 +129,7 @@
 .tabsContainer {
   display: flex;
   gap: 30px;
-  border-bottom: 2px solid #E2E8F0;
+  border-bottom: 2px solid #e2e8f0;
   margin-bottom: 24px;
   padding: 0 20px;
   overflow-x: auto;
@@ -141,13 +141,13 @@
   padding: 10px 0;
   font-size: 14px;
   font-weight: 500;
-  color: #A3AED0;
+  color: #a3aed0;
   cursor: pointer;
   position: relative;
 }
 
 .tabBtnActive {
-  color: #2B3674;
+  color: #2b3674;
   font-weight: 700;
 }
 
@@ -158,7 +158,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  background-color: #2B3674;
+  background-color: #2b3674;
 }
 
 /* Accordion Styles */
@@ -175,20 +175,20 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 20px;
-  background-color: #F8FAFC;
+  background-color: #f8fafc;
   cursor: pointer;
-  border-bottom: 1px solid #E2E8F0;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .accordionTitle {
   font-size: 16px;
   font-weight: 600;
-  color: #2B3674;
+  color: #2b3674;
   margin: 0;
 }
 
 .accordionIcon {
-  color: #A3AED0;
+  color: #a3aed0;
   transition: transform 0.2s ease;
 }
 
@@ -211,24 +211,24 @@
   display: flex;
   align-items: center;
   font-size: 14px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid #f1f5f9;
   padding-bottom: 6px;
 }
 
 .infoLabel {
   width: 40%;
-  color: #64748B;
+  color: #64748b;
   font-weight: 500;
 }
 
 .infoValue {
   width: 60%;
-  color: #2B3674;
+  color: #2b3674;
   font-weight: 500;
 }
 
 .infoLink {
-  color: #015F9D;
+  color: #015f9d;
   text-decoration: none;
   cursor: pointer;
 }
@@ -251,7 +251,7 @@
 .relatedTableSection {
   background: #fff;
   border-radius: 8px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   margin-bottom: 24px;
 }
 
@@ -260,8 +260,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 20px;
-  background-color: #F8FAFC;
-  border-bottom: 1px solid #E2E8F0;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
 }
@@ -269,18 +269,18 @@
 .relatedTableTitle {
   font-size: 14px;
   font-weight: 600;
-  color: #2B3674;
+  color: #2b3674;
 }
 
 .newBtn {
   background: #fff;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   padding: 4px 12px;
   border-radius: 4px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  color: #64748B;
+  color: #64748b;
 }
 
 .relatedTable {
@@ -288,27 +288,28 @@
   border-collapse: collapse;
 }
 
-.relatedTable th, .relatedTable td {
+.relatedTable th,
+.relatedTable td {
   padding: 12px 20px;
   text-align: left;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid #f1f5f9;
   font-size: 13px;
 }
 
 .relatedTable th {
-  color: #64748B;
+  color: #64748b;
   font-weight: 500;
 }
 
 .relatedTable td {
-  color: #2B3674;
+  color: #2b3674;
 }
 
 .viewAllLink {
   display: block;
   text-align: center;
   padding: 12px;
-  color: #015F9D;
+  color: #015f9d;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
@@ -327,7 +328,7 @@
 .quickLinksTitle {
   font-size: 14px;
   font-weight: 600;
-  color: #2B3674;
+  color: #2b3674;
   margin-bottom: 12px;
   display: flex;
   align-items: center;
@@ -341,7 +342,7 @@
 }
 
 .quickLinkItem {
-  color: #015F9D;
+  color: #015f9d;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -351,69 +352,280 @@
 }
 
 /* Detail-only spacing refinement */
-.container { padding:16px 20px 24px; min-width:0; }
-.headerCard,.accordion,.relatedTableSection { border-radius:15px; border:1px solid #e0e5f2; box-shadow:none; }
-.headerTop { gap:16px; flex-wrap:wrap; margin-bottom:16px; }
-.bookingIdBadge { font-size:20px; overflow-wrap:anywhere; min-width:0; }
-.progressWrapper,.progressWrapper > div { min-width:0; }
-.tabsContainer { gap:24px; padding:0; margin-bottom:16px; }
-.tabBtn { white-space:nowrap; }
-.accordionContent { padding:12px 20px; }
-.grid2Col { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; }
-.infoRow { padding:12px 0; gap:12px; min-width:0; align-items:flex-start; }
-.infoLabel { flex:0 0 40%; width:auto; }
-.infoValue { flex:1; width:auto; min-width:0; font-weight:400; overflow-wrap:anywhere; }
-.relatedTableSection { overflow-x:auto; }
-.relatedTable th,.relatedTable td { padding:8px 12px; font-size:14px; }
-.quickLinksGrid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-@media(max-width:900px){.container{padding:12px;}.grid2Col{grid-template-columns:minmax(0,1fr);}.quickLinksGrid{grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media(max-width:480px){.accordionContent,.headerCard{padding:12px;}.bookingIdBadge{font-size:16px;}.quickLinksGrid{grid-template-columns:1fr;}}
+.container {
+  padding: 16px 20px 24px;
+  min-width: 0;
+}
+.headerCard,
+.accordion,
+.relatedTableSection {
+  border-radius: 15px;
+  border: 1px solid #e0e5f2;
+  box-shadow: none;
+}
+.headerTop {
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.bookingIdBadge {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.progressWrapper,
+.progressWrapper > div {
+  min-width: 0;
+}
+.tabsContainer {
+  gap: 24px;
+  padding: 0;
+  margin-bottom: 16px;
+}
+.tabBtn {
+  white-space: nowrap;
+}
+.accordionContent {
+  padding: 12px 20px;
+}
+.grid2Col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+}
+.infoRow {
+  padding: 12px 0;
+  gap: 12px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.infoLabel {
+  flex: 0 0 40%;
+  width: auto;
+}
+.infoValue {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.relatedTableSection {
+  overflow-x: auto;
+}
+.relatedTable th,
+.relatedTable td {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.quickLinksGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .container {
+    padding: 12px;
+  }
+  .grid2Col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quickLinksGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .accordionContent,
+  .headerCard {
+    padding: 12px;
+  }
+  .bookingIdBadge {
+    font-size: 16px;
+  }
+  .quickLinksGrid {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* All visible booking tabs: content-sized layouts. */
-.headerCard { padding:16px 20px; margin-bottom:16px; }
-.bookingIdBadge { font-size:24px; font-weight:700; }
-.headerTop > div:last-child { flex-wrap:wrap; }
-.progressSteps { gap:0; }
-.stepLine { min-width:16px; }
-.tabsContainer { border-bottom-width:1px; }
-.tabBtnActive::after { bottom:0; }
-.tabBtn:focus-visible,.editBtn:focus-visible,.markCompleteBtn:focus-visible { outline:2px solid #015f9d; outline-offset:2px; }
-.tabContent { min-width:0; }
-.accordionHeader,.relatedTableHeader { padding:12px 20px; gap:12px; }
-.accordionContent { padding:8px 20px 12px; }
-.infoLabel { flex:0 1 40%; min-width:0; overflow-wrap:anywhere; }
-.infoValue { flex:1 1 0; }
-.infoRow { line-height:1.5; }
-.sectionBody { padding:4px 0; overflow-wrap:anywhere; }
-.emptyState { padding:20px 16px; margin:12px; text-align:center; color:#64748b; font-size:14px; line-height:1.5; background:#f8fafc; border:1px dashed #e2e8f0; border-radius:8px; }
-.accordionContent > .emptyState { margin:4px 0; }
-.mediaGrid,.familyGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); gap:12px; min-width:0; }
-.mediaGrid { padding:16px; }
-.familyGrid { padding:8px 0; }
-.familyCard { background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; min-width:0; overflow-wrap:anywhere; }
-.familyCard > div { min-width:0; }
-.familyCard img { flex-shrink:0; }
-.familyCard > div:last-child > div { gap:8px; }
-.familyCard > div:last-child > div > span:last-child { text-align:right; min-width:0; }
-@media(max-width:600px){ .bookingIdBadge{font-size:18px;} .headerCard,.accordionHeader,.relatedTableHeader{padding:12px;} .accordionContent{padding:8px 12px 12px;} .tabsContainer{gap:16px;} .infoRow{gap:8px;} .mediaGrid{padding:12px;} }
+.headerCard {
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.bookingIdBadge {
+  font-size: 24px;
+  font-weight: 700;
+}
+.headerTop > div:last-child {
+  flex-wrap: wrap;
+}
+.progressSteps {
+  gap: 0;
+}
+.stepLine {
+  min-width: 16px;
+}
+.tabsContainer {
+  border-bottom-width: 1px;
+}
+.tabBtnActive::after {
+  bottom: 0;
+}
+.tabBtn:focus-visible,
+.editBtn:focus-visible,
+.markCompleteBtn:focus-visible {
+  outline: 2px solid #015f9d;
+  outline-offset: 2px;
+}
+.tabContent {
+  min-width: 0;
+}
+.accordionHeader,
+.relatedTableHeader {
+  padding: 12px 20px;
+  gap: 12px;
+}
+.accordionContent {
+  padding: 8px 20px 12px;
+}
+.infoLabel {
+  flex: 0 1 40%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.infoValue {
+  flex: 1 1 0;
+}
+.infoRow {
+  line-height: 1.5;
+}
+.sectionBody {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.emptyState {
+  padding: 20px 16px;
+  margin: 12px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 8px;
+}
+.accordionContent > .emptyState {
+  margin: 4px 0;
+}
+.mediaGrid,
+.familyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.mediaGrid {
+  padding: 16px;
+}
+.familyGrid {
+  padding: 8px 0;
+}
+.familyCard {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.familyCard > div {
+  min-width: 0;
+}
+.familyCard img {
+  flex-shrink: 0;
+}
+.familyCard > div:last-child > div {
+  gap: 8px;
+}
+.familyCard > div:last-child > div > span:last-child {
+  text-align: right;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .bookingIdBadge {
+    font-size: 18px;
+  }
+  .headerCard,
+  .accordionHeader,
+  .relatedTableHeader {
+    padding: 12px;
+  }
+  .accordionContent {
+    padding: 8px 12px 12px;
+  }
+  .tabsContainer {
+    gap: 16px;
+  }
+  .infoRow {
+    gap: 8px;
+  }
+  .mediaGrid {
+    padding: 12px;
+  }
+}
 
 /* Payment distribution: reuse approved booking detail spacing. */
-.distributionNote { margin: 10px 0 4px; font-size: 13px; line-height: 1.5; color: #64748b; }
-.distributionTableWrap { overflow-x: auto; max-width: 100%; }
-.distributionTableWrap td { overflow-wrap: anywhere; }
+.distributionNote {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748b;
+}
+.distributionTableWrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.distributionTableWrap td {
+  overflow-wrap: anywhere;
+}
 
 /* Service-level financial breakdown */
-.commissionTable { min-width: 1050px; }
+.commissionTable {
+  min-width: 1050px;
+}
 /* Align physical columns, including the footer's two-column label. */
-.commissionTable th, .commissionTable td { vertical-align: middle; padding: 8px 12px; }
-.commissionTable thead th:nth-child(n+3),
-.commissionTable tbody td:nth-child(n+3),
-.commissionTable tfoot td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.commissionTable th,
+.commissionTable td {
+  vertical-align: middle;
+  padding: 8px 12px;
+}
+.commissionTable thead th:nth-child(n + 3),
+.commissionTable tbody td:nth-child(n + 3),
+.commissionTable tfoot td {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .commissionTable thead th:nth-child(6),
 .commissionTable tbody td:nth-child(6),
-.commissionTable tfoot td:nth-child(5) { text-align: center; }
-.commissionTable tfoot th { text-align: left; }
-.commissionTable th:nth-child(2), .commissionTable tbody td:nth-child(2) { white-space: nowrap; }
-.commissionTable td:first-child { min-width: 160px; }
-.commissionPackage { display:block; color:#64748b; font-size:11px; margin-top:4px; line-height:1.4; }
-.commissionTable tfoot { background:#f8fafc; font-weight:600; }
+.commissionTable tfoot td:nth-child(5) {
+  text-align: center;
+}
+.commissionTable tfoot th {
+  text-align: left;
+}
+.commissionTable th:nth-child(2),
+.commissionTable tbody td:nth-child(2) {
+  white-space: nowrap;
+}
+.commissionTable td:first-child {
+  min-width: 160px;
+}
+.commissionPackage {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.commissionTable tfoot {
+  background: #f8fafc;
+  font-weight: 600;
+}

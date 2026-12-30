@@ -67,8 +67,8 @@
 }
 
 .active .stepCircle {
-  background: #1089CB;
-  border-color: #1089CB;
+  background: #1089cb;
+  border-color: #1089cb;
   color: #fff;
   box-shadow: 0 10px 20px rgba(16, 137, 203, 0.2);
 }
@@ -89,7 +89,7 @@
 }
 
 .active .stepLine {
-  background: #1089CB;
+  background: #1089cb;
 }
 
 /* Content Card */
@@ -193,17 +193,17 @@
 }
 
 .selectionIconSimple.isPicked {
-  color: #1089CB;
+  color: #1089cb;
 }
 
 .miniProdCard:hover {
   transform: translateY(-4px);
-  border-color: #1089CB;
+  border-color: #1089cb;
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
 }
 
 .miniProdCard.picked {
-  border-color: #1089CB;
+  border-color: #1089cb;
   background: #f0f7ff;
 }
 
@@ -242,8 +242,14 @@
 }
 
 @keyframes popIn {
-  0% { transform: scale(0.5); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 /* Custom UI Toggle Switch */
@@ -292,7 +298,7 @@
   right: 0;
   bottom: 0;
   background-color: #e0e5f2;
-  transition: .3s;
+  transition: 0.3s;
   border-radius: 20px;
 }
 
@@ -304,9 +310,9 @@
   left: 3px;
   bottom: 3px;
   background-color: white;
-  transition: .3s;
+  transition: 0.3s;
   border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 input:checked + .slider {
@@ -499,7 +505,7 @@ input:checked + .slider:before {
   gap: 10px;
   margin-bottom: 25px;
   font-weight: 800;
-  color: #1089CB;
+  color: #1089cb;
   text-transform: uppercase;
   font-size: 13px;
   letter-spacing: 0.5px;
@@ -522,7 +528,7 @@ input:checked + .slider:before {
 }
 
 .pSearchInline:focus-within {
-  border-color: #1089CB;
+  border-color: #1089cb;
   box-shadow: 0 0 0 4px rgba(16, 137, 203, 0.1);
 }
 
@@ -543,7 +549,7 @@ input:checked + .slider:before {
   width: 100%;
   margin-top: 30px;
   padding: 15px;
-  background: #1089CB;
+  background: #1089cb;
   color: #fff;
   border: none;
   border-radius: 12px;
@@ -573,8 +579,8 @@ input:checked + .slider:before {
   margin-top: 15px;
   padding: 10px;
   background: #fff;
-  color: #1089CB;
-  border: 1px solid #1089CB;
+  color: #1089cb;
+  border: 1px solid #1089cb;
   border-radius: 8px;
   font-weight: 700;
   cursor: pointer;
@@ -608,7 +614,7 @@ input:checked + .slider:before {
 .uploadStrip {
   flex: 1;
   height: 120px;
-  border: 2px dashed #CBD5E0;
+  border: 2px dashed #cbd5e0;
   border-radius: 12px;
   display: flex;
   flex-direction: column;
@@ -624,9 +630,9 @@ input:checked + .slider:before {
 }
 
 .uploadStrip:hover {
-  border-color: #1089CB;
+  border-color: #1089cb;
   background: #f4f7fe;
-  color: #1089CB;
+  color: #1089cb;
 }
 
 .previewBox {
@@ -634,7 +640,7 @@ input:checked + .slider:before {
   height: 120px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   position: relative;
   background: #f4f7fe;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
@@ -674,7 +680,7 @@ input:checked + .slider:before {
 
 .locBadge {
   background: #eef8ff;
-  color: #1089CB;
+  color: #1089cb;
   padding: 6px 14px;
   border-radius: 20px;
   font-size: 12px;
@@ -757,13 +763,13 @@ input:checked + .slider:before {
 }
 
 .variantCardPremium:hover {
-  border-color: #1089CB;
+  border-color: #1089cb;
   transform: translateY(-2px);
   box-shadow: 0 10px 20px rgba(16, 137, 203, 0.08);
 }
 
 .vSelected {
-  border-color: #1089CB;
+  border-color: #1089cb;
   background: #f0f7ff;
   box-shadow: 0 10px 20px rgba(16, 137, 203, 0.1);
 }
@@ -776,7 +782,7 @@ input:checked + .slider:before {
 
 .vLocation {
   font-weight: 700;
-  color: #1089CB;
+  color: #1089cb;
   font-size: 0.85rem;
   background: #eef7ff;
   padding: 4px 10px;
@@ -821,7 +827,7 @@ input:checked + .slider:before {
 }
 
 .vSelectBtn:hover {
-  background: #1089CB;
+  background: #1089cb;
   color: white;
 }
 

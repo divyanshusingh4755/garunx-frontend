@@ -33,7 +33,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!(canAccess(editData?._id ? "policy.update" : "policy.create"))) return;
+    if (!canAccess(editData?._id ? "policy.update" : "policy.create")) return;
     if (editData) {
       updateMutation.mutate({ title: formData.title, content: formData.content });
     } else {
@@ -53,9 +53,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
               value={formData.type}
               disabled={Boolean(editData) || isPending}
               title={editData ? "Policy type cannot be changed after creation" : undefined}
-              onChange={(e) =>
-                setFormData({ ...formData, type: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, type: e.target.value })}
               required
             >
               <option value="TERMS">Terms and Conditions</option>
@@ -70,9 +68,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
               value={formData.userType}
               disabled={Boolean(editData) || isPending}
               title={editData ? "User type cannot be changed after creation" : undefined}
-              onChange={(e) =>
-                setFormData({ ...formData, userType: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, userType: e.target.value })}
               required
             >
               <option value="User">User</option>
@@ -87,9 +83,7 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
             type="text"
             placeholder="Enter policy title"
             value={formData.title}
-            onChange={(e) =>
-              setFormData({ ...formData, title: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
             required
           />
         </div>
@@ -98,19 +92,12 @@ const PolicyForm = ({ editData, onClose, onSuccess }) => {
           <label>Content *</label>
           <RichTextEditor
             value={formData.content}
-            onChange={(newContent) =>
-              setFormData({ ...formData, content: newContent })
-            }
+            onChange={(newContent) => setFormData({ ...formData, content: newContent })}
           />
         </div>
 
         <div className={styles.formActions} data-form-actions>
-          <button
-            type="button"
-            className={styles.cancelBtn}
-            onClick={onClose}
-            disabled={isPending}
-          >
+          <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={isPending}>
             Cancel
           </button>
           <button

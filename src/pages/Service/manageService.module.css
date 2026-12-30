@@ -35,7 +35,7 @@
   gap: 10px;
   width: 280px;
   border: 1px solid #e0e5f2;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
 }
 
 .searchInput {
@@ -47,7 +47,8 @@
   color: #2b3674;
 }
 
-.ghostBtn, .primaryBtn {
+.ghostBtn,
+.primaryBtn {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -100,7 +101,7 @@
   background: #fff;
   min-width: 240px;
   border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
   z-index: 999;
   padding: 20px;
   border: 1px solid #eef2f6;
@@ -140,7 +141,7 @@
   background: #fff;
   border-radius: 20px;
   padding: 20px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
 
 /* Cell Styling */
@@ -173,7 +174,6 @@
   font-size: 12px;
   color: #a3aed0;
 }
-
 
 .badgeContainer {
   display: flex;
@@ -212,7 +212,8 @@
   gap: 8px;
 }
 
-.viewBtn, .deleteBtn {
+.viewBtn,
+.deleteBtn {
   padding: 8px;
   border-radius: 10px;
   border: 1px solid #e0e5f2;
@@ -224,11 +225,21 @@
   justify-content: center;
 }
 
-.viewBtn { color: #4318ff; }
-.viewBtn:hover { background: #f4f7fe; border-color: #4318ff; }
+.viewBtn {
+  color: #4318ff;
+}
+.viewBtn:hover {
+  background: #f4f7fe;
+  border-color: #4318ff;
+}
 
-.deleteBtn { color: #ee5d50; }
-.deleteBtn:hover { background: #fff5f5; border-color: #ee5d50; }
+.deleteBtn {
+  color: #ee5d50;
+}
+.deleteBtn:hover {
+  background: #fff5f5;
+  border-color: #ee5d50;
+}
 
 /* Detail View Styles */
 .detailHeader {
@@ -250,7 +261,9 @@
   font-size: 16px;
 }
 
-.backBtn:hover { color: #2b3674; }
+.backBtn:hover {
+  color: #2b3674;
+}
 
 .detailContent {
   display: flex;
@@ -262,7 +275,7 @@
   background: #fff;
   border-radius: 24px;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
 
 .detailHero {
@@ -282,7 +295,7 @@
   left: 0;
   right: 0;
   padding: 30px;
-  background: linear-gradient(transparent, rgba(0,0,0,0.8));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
   color: #fff;
 }
 
@@ -317,7 +330,8 @@
   letter-spacing: 1px;
 }
 
-.infoItem p, .longDesc {
+.infoItem p,
+.longDesc {
   font-size: 16px;
   color: #2b3674;
   line-height: 1.6;
@@ -327,7 +341,7 @@
   background: #fff;
   padding: 30px;
   border-radius: 24px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 }
 
 .subServicesSection h3 {

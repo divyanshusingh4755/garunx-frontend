@@ -71,7 +71,12 @@ const AddState = () => {
     state: "",
   });
 
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch, clearSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+    clearSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, searchTerm: value }));
@@ -123,16 +128,24 @@ const AddState = () => {
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["states", appliedFilters, sortConfig, activeStatus, currentPage],
     queryFn: async () => {
-      const fetchPage = (page) => axiosInstance.get("/state/admin", {
-        params: {
-          searchTerm: appliedFilters.searchTerm || undefined,
-          stateFilter: appliedFilters.state || undefined,
-          sortBy: sortConfig.key === "state" ? "name" : sortConfig.key,
-          sortOrder: sortConfig.direction,
-          isActive: activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
-          page, limit: itemsPerPage,
-        }
-      }).then(({ data }) => ({ ...data, data: data.data.map(row => ({ ...row, id: row._id, state: row.name })) }));
+      const fetchPage = (page) =>
+        axiosInstance
+          .get("/state/admin", {
+            params: {
+              searchTerm: appliedFilters.searchTerm || undefined,
+              stateFilter: appliedFilters.state || undefined,
+              sortBy: sortConfig.key === "state" ? "name" : sortConfig.key,
+              sortOrder: sortConfig.direction,
+              isActive:
+                activeStatus === "Active" ? true : activeStatus === "Inactive" ? false : undefined,
+              page,
+              limit: itemsPerPage,
+            },
+          })
+          .then(({ data }) => ({
+            ...data,
+            data: data.data.map((row) => ({ ...row, id: row._id, state: row.name })),
+          }));
       const response = await fetchPage(currentPage);
       const pageCount = Math.max(1, response?.totalPages ?? 1);
       return currentPage > pageCount ? fetchPage(pageCount) : response;
@@ -141,7 +154,7 @@ const AddState = () => {
 
   const states = useMemo(() => {
     // fetchAllStates already returns a normalized array directly
-    const list = Array.isArray(data) ? data : (data?.data || []);
+    const list = Array.isArray(data) ? data : data?.data || [];
     if (!Array.isArray(list)) return [];
     // Backend-side filtering by isActive is done via params
     // but client-side filter as fallback
@@ -159,10 +172,8 @@ const AddState = () => {
 
   const paginatedData = states;
 
-
   const updateMutation = useMutation({
-    mutationFn: (payload) =>
-      updateState(selectedState._id?.$oid || selectedState._id, payload),
+    mutationFn: (payload) => updateState(selectedState._id?.$oid || selectedState._id, payload),
     onSuccess: (updatedData) => {
       queryClient.invalidateQueries({ queryKey: ["states"] });
       const newData = updatedData.data || updatedData;
@@ -194,13 +205,15 @@ const AddState = () => {
     setEditingField(null);
   };
 
-  const selection = useListingSelection(paginatedData, JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]), isLoading || !!isError || isFetching);
+  const selection = useListingSelection(
+    paginatedData,
+    JSON.stringify([currentPage, activeStatus, appliedFilters, sortConfig]),
+    isLoading || !!isError || isFetching,
+  );
   const handleExport = () => selection.runExport("/state/export", "stateIds", "States_Report");
 
   const toggleColumn = (key) => {
-    setVisibleKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    );
+    setVisibleKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   };
 
   const handleInlineUpdate = (key) => {
@@ -258,10 +271,7 @@ const AddState = () => {
         );
       } else if (key === "state") {
         config.render = (row) => (
-          <span
-            className={styles.locationNameLink}
-            onClick={() => handleEdit(row)}
-          >
+          <span className={styles.locationNameLink} onClick={() => handleEdit(row)}>
             {row.state}
           </span>
         );
@@ -298,32 +308,32 @@ const AddState = () => {
       key: "actions",
       render: (row) => (
         <div className={commonStyles.actionBtns}>
-          <button
-            className={commonStyles.editBtn}
-            onClick={() => handleEdit(row)}
-            title="Edit"
-          >
+          <button className={commonStyles.editBtn} onClick={() => handleEdit(row)} title="Edit">
             <Pencil size={16} />
           </button>
-          <PermissionGuard capability="state.status"><button
-            className={commonStyles.deleteBtn}
-            title={row.status !== false && row.isActive !== false ? "Deactivate" : "Activate"}
-            onClick={() => {
-              const stateId = row._id?.$oid || row._id;
-              const isRowActive = row.status !== false && row.isActive !== false;
-              if (
-                window.confirm(`Are you sure you want to ${isRowActive ? 'deactivate' : 'activate'} this state?`)
-              ) {
-                statusMutation.mutate({ id: stateId, currentStatus: isRowActive });
-              }
-            }}
-          >
-            {row.status !== false && row.isActive !== false ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
-          </button></PermissionGuard>
+          <PermissionGuard capability="state.status">
+            <button
+              className={commonStyles.deleteBtn}
+              title={row.status !== false && row.isActive !== false ? "Deactivate" : "Activate"}
+              onClick={() => {
+                const stateId = row._id?.$oid || row._id;
+                const isRowActive = row.status !== false && row.isActive !== false;
+                if (
+                  window.confirm(
+                    `Are you sure you want to ${isRowActive ? "deactivate" : "activate"} this state?`,
+                  )
+                ) {
+                  statusMutation.mutate({ id: stateId, currentStatus: isRowActive });
+                }
+              }}
+            >
+              {row.status !== false && row.isActive !== false ? (
+                <Trash2 size={16} />
+              ) : (
+                <UserCheck size={16} color="#1089CB" />
+              )}
+            </button>
+          </PermissionGuard>
         </div>
       ),
       width: "120px",
@@ -378,10 +388,7 @@ const AddState = () => {
                     <div className={detailStyles.editInputGroup}>
                       {field.key === "description" ? (
                         <div className={detailStyles.richEditor}>
-                          <RichTextEditor
-                            value={editValue}
-                            onChange={(val) => setEditValue(val)}
-                          />
+                          <RichTextEditor value={editValue} onChange={(val) => setEditValue(val)} />
                         </div>
                       ) : (
                         <input
@@ -391,17 +398,17 @@ const AddState = () => {
                           autoFocus
                         />
                       )}
-                      <PermissionGuard capability="state.update"><Check
-                        size={18}
-                        className={detailStyles.saveIcon}
-                        onClick={() => handleInlineUpdate(field.key)}
-
-                      /></PermissionGuard>
+                      <PermissionGuard capability="state.update">
+                        <Check
+                          size={18}
+                          className={detailStyles.saveIcon}
+                          onClick={() => handleInlineUpdate(field.key)}
+                        />
+                      </PermissionGuard>
                       <X
                         size={18}
                         className={detailStyles.cancelIcon}
                         onClick={() => setEditingField(null)}
-
                       />
                     </div>
                   ) : (
@@ -413,18 +420,18 @@ const AddState = () => {
                           style={{ flex: 1 }}
                         />
                       ) : (
-                        <span className={detailStyles.fieldValue}>
-                          {field.value || "N/A"}
-                        </span>
+                        <span className={detailStyles.fieldValue}>{field.value || "N/A"}</span>
                       )}
-                      <PermissionGuard capability="state.update"><Pencil
-                        size={18}
-                        className={detailStyles.editIcon}
-                        onClick={() => {
-                          setEditingField(field.key);
-                          setEditValue(field.value || "");
-                        }}
-                      /></PermissionGuard>
+                      <PermissionGuard capability="state.update">
+                        <Pencil
+                          size={18}
+                          className={detailStyles.editIcon}
+                          onClick={() => {
+                            setEditingField(field.key);
+                            setEditValue(field.value || "");
+                          }}
+                        />
+                      </PermissionGuard>
                     </>
                   )}
                 </div>
@@ -458,7 +465,13 @@ const AddState = () => {
                       <span>Upload Image</span>
                     </div>
                   )}
-                  <input id="stateDetailImageInput" type="file" hidden accept="image/*" onChange={handleImageUpdate} />
+                  <input
+                    id="stateDetailImageInput"
+                    type="file"
+                    hidden
+                    accept="image/*"
+                    onChange={handleImageUpdate}
+                  />
                 </div>
               </div>
             </div>
@@ -518,23 +531,15 @@ const AddState = () => {
                       <input
                         placeholder="Filter by state"
                         value={tempFilters.state}
-                        onChange={(e) =>
-                          setTempFilters({ ...tempFilters, state: e.target.value })
-                        }
+                        onChange={(e) => setTempFilters({ ...tempFilters, state: e.target.value })}
                       />
                     </div>
                   </div>
                   <div className={commonStyles.popupFooter}>
-                    <button
-                      className={commonStyles.resetBtn}
-                      onClick={handleResetFilters}
-                    >
+                    <button className={commonStyles.resetBtn} onClick={handleResetFilters}>
                       Reset
                     </button>
-                    <button
-                      className={commonStyles.applyBtn}
-                      onClick={handleApplyFilters}
-                    >
+                    <button className={commonStyles.applyBtn} onClick={handleApplyFilters}>
                       Apply
                     </button>
                   </div>
@@ -543,16 +548,16 @@ const AddState = () => {
             )}
           </div>
 
-          <PermissionGuard
-            capabilities={[
-              "state.read",
-              "state.export",
-            ]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} onClick={handleExport} disabled={selection.disabled} title="Select records to export">
+          <PermissionGuard capabilities={["state.read", "state.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              onClick={handleExport}
+              disabled={selection.disabled}
+              title="Select records to export"
+            >
               <Download size={14} /> {selection.label}
-            </button></PermissionGuard>
+            </button>
+          </PermissionGuard>
 
           {/* Column Manager */}
           <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
@@ -595,12 +600,11 @@ const AddState = () => {
             )}
           </div>
 
-          <PermissionGuard capability="state.create"><button
-            className={commonStyles.primaryBtn}
-            onClick={() => setIsModalOpen(true)}
-          >
-            <Plus size={16} /> Add State
-          </button></PermissionGuard>
+          <PermissionGuard capability="state.create">
+            <button className={commonStyles.primaryBtn} onClick={() => setIsModalOpen(true)}>
+              <Plus size={16} /> Add State
+            </button>
+          </PermissionGuard>
         </div>
       </div>
 
@@ -619,44 +623,55 @@ const AddState = () => {
       </div>
 
       <div className={`${commonStyles.card} ${listing.card}`}>
-        {isError && <div className={listing.errorState}>Unable to load records. <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>Retry</button></div>}
+        {isError && (
+          <div className={listing.errorState}>
+            Unable to load records.{" "}
+            <button className={commonStyles.secondaryBtn} onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className={`${listing.tableScroll} ${listing.selectionTable}`}>
           <Table
-            columns={[selection.column, ...dynamicColumns]} loading={isLoading}
+            columns={[selection.column, ...dynamicColumns]}
+            loading={isLoading}
             data={paginatedData}
             sortConfig={sortConfig}
             onSort={(key) => {
               setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
               }));
             }}
           />
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={data?.total ?? 0}
-            onPageChange={setCurrentPage}
-            itemName="states"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={data?.total ?? 0}
+              onPageChange={setCurrentPage}
+              itemName="states"
+            />
+          </div>
         )}
       </div>
 
-      <PermissionGuard capability="state.create"><Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Add New State"
-        compact
-      >
-        <StateForm
+      <PermissionGuard capability="state.create">
+        <Modal
+          isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["states"] })}
-        />
-      </Modal></PermissionGuard>
+          title="Add New State"
+          compact
+        >
+          <StateForm
+            onClose={() => setIsModalOpen(false)}
+            onSuccess={() => queryClient.invalidateQueries({ queryKey: ["states"] })}
+          />
+        </Modal>
+      </PermissionGuard>
     </div>
   );
 };

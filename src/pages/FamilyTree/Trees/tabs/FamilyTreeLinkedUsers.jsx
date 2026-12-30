@@ -2,9 +2,7 @@ import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, RefreshCw } from "lucide-react";
 
-import {
-    fetchFamilyTreeLinkedUsers,
-} from "../../../../services/familyTreeServices";
+import { fetchFamilyTreeLinkedUsers } from "../../../../services/familyTreeServices";
 
 import Table from "../../../../components/UI/Table/Table";
 
@@ -14,281 +12,204 @@ import useDebouncedSearch from "../../../../hooks/useDebouncedSearch";
 
 import FamilyTreeTabState from "./FamilyTreeTabState";
 
-import {
-    formatStatus,
-} from "../../Research/researchUtils";
+import { formatStatus } from "../../Research/researchUtils";
 
 import commonStyles from "../../../../styles/manageLayout.module.css";
 
 import listing from "../../../../styles/listing.module.css";
 
-const FamilyTreeLinkedUsers = ({
-    treeOwnerId,
-    onViewMember,
-}) => {
-    // Shared search functionality.
-    const {
-        search,
-        debouncedSearch: appliedSearch,
-        setSearch,
-        submitSearch,
-    } = useDebouncedSearch({
-        delay: 400,
+const FamilyTreeLinkedUsers = ({ treeOwnerId, onViewMember }) => {
+  // Shared search functionality.
+  const {
+    search,
+    debouncedSearch: appliedSearch,
+    setSearch,
+    submitSearch,
+  } = useDebouncedSearch({
+    delay: 400,
+  });
+
+  // Fetch the complete authorized linked-user dataset.
+  const query = useQuery({
+    queryKey: ["familyTreeLinkedUsers", treeOwnerId],
+
+    queryFn: () => fetchFamilyTreeLinkedUsers(treeOwnerId),
+
+    enabled: Boolean(treeOwnerId),
+
+    retry: false,
+  });
+
+  const users = useMemo(() => query.data?.data?.users || [], [query.data]);
+
+  const totalUsers = query.data?.data?.totalUsers ?? users.length;
+
+  // Search locally within the selected family tree.
+  const filteredUsers = useMemo(() => {
+    const term = appliedSearch.trim().toLowerCase();
+
+    if (!term) {
+      return users;
+    }
+
+    return users.filter((row) => {
+      const searchableValues = [
+        row.fullName,
+        row.email,
+        row.phoneNumber,
+        row.userReference,
+        row.userId,
+        row.memberId,
+        row.accessType,
+        formatStatus(row.accessType),
+        row.relation,
+        formatStatus(row.relation),
+
+        typeof row.isActive === "boolean" ? (row.isActive ? "Active" : "Inactive") : "",
+      ];
+
+      return searchableValues.some((value) =>
+        String(value ?? "")
+          .toLowerCase()
+          .includes(term),
+      );
     });
+  }, [users, appliedSearch]);
 
-    // Fetch the complete authorized linked-user dataset.
-    const query = useQuery({
-        queryKey: [
-            "familyTreeLinkedUsers",
-            treeOwnerId,
-        ],
+  const columns = useMemo(
+    () => [
+      {
+        header: "Full Name",
+        key: "fullName",
 
-        queryFn: () =>
-            fetchFamilyTreeLinkedUsers(
-                treeOwnerId
-            ),
+        render: (row) => row.fullName || "—",
+      },
 
-        enabled: Boolean(treeOwnerId),
+      {
+        header: "Email",
+        key: "email",
 
-        retry: false,
-    });
+        render: (row) => row.email || "—",
+      },
 
-    const users = useMemo(
-        () => query.data?.data?.users || [],
-        [query.data]
-    );
+      {
+        header: "Phone",
+        key: "phoneNumber",
 
-    const totalUsers =
-        query.data?.data?.totalUsers ??
-        users.length;
+        render: (row) => row.phoneNumber || "—",
+      },
 
-    // Search locally within the selected family tree.
-    const filteredUsers = useMemo(() => {
-        const term = appliedSearch
-            .trim()
-            .toLowerCase();
+      {
+        header: "Access Type",
+        key: "accessType",
 
-        if (!term) {
-            return users;
-        }
+        render: (row) => formatStatus(row.accessType),
+      },
 
-        return users.filter(row => {
-            const searchableValues = [
-                row.fullName,
-                row.email,
-                row.phoneNumber,
-                row.userReference,
-                row.userId,
-                row.memberId,
-                row.accessType,
-                formatStatus(row.accessType),
-                row.relation,
-                formatStatus(row.relation),
+      {
+        header: "Relationship",
+        key: "relation",
 
-                typeof row.isActive === "boolean"
-                    ? row.isActive
-                        ? "Active"
-                        : "Inactive"
-                    : "",
-            ];
+        render: (row) => formatStatus(row.relation),
+      },
 
-            return searchableValues.some(
-                value =>
-                    String(value ?? "")
-                        .toLowerCase()
-                        .includes(term)
-            );
-        });
-    }, [
-        users,
-        appliedSearch,
-    ]);
+      {
+        header: "Account Status",
+        key: "isActive",
 
-    const columns = useMemo(
-        () => [
-            {
-                header: "Full Name",
-                key: "fullName",
+        render: (row) =>
+          typeof row.isActive === "boolean" ? (row.isActive ? "Active" : "Inactive") : "—",
+      },
 
-                render: row =>
-                    row.fullName || "—",
-            },
+      {
+        header: "Actions",
 
-            {
-                header: "Email",
-                key: "email",
+        render: (row) => (
+          <div className={commonStyles.actionBtns}>
+            <button
+              type="button"
 
-                render: row =>
-                    row.email || "—",
-            },
+              className={commonStyles.viewBtn}
 
-            {
-                header: "Phone",
-                key: "phoneNumber",
+              title="View Linked Family Member"
 
-                render: row =>
-                    row.phoneNumber || "—",
-            },
+              aria-label="View Linked Family Member"
 
-            {
-                header: "Access Type",
-                key: "accessType",
+              disabled={!row.memberId}
 
-                render: row =>
-                    formatStatus(
-                        row.accessType
-                    ),
-            },
-
-            {
-                header: "Relationship",
-                key: "relation",
-
-                render: row =>
-                    formatStatus(
-                        row.relation
-                    ),
-            },
-
-            {
-                header: "Account Status",
-                key: "isActive",
-
-                render: row =>
-                    typeof row.isActive === "boolean"
-                        ? row.isActive
-                            ? "Active"
-                            : "Inactive"
-                        : "—",
-            },
-
-            {
-                header: "Actions",
-
-                render: row => (
-                    <div
-                        className={
-                            commonStyles.actionBtns
-                        }
-                    >
-                        <button
-                            type="button"
-
-                            className={
-                                commonStyles.viewBtn
-                            }
-
-                            title="View Linked Family Member"
-
-                            aria-label="View Linked Family Member"
-
-                            disabled={!row.memberId}
-
-                            onClick={() =>
-                                onViewMember(
-                                    row.memberId
-                                )
-                            }
-                        >
-                            <Eye size={16} />
-                        </button>
-                    </div>
-                ),
-            },
-        ],
-
-        [onViewMember]
-    );
-
-    return (
-        <>
-            <div className={commonStyles.header}>
-                <h3>
-                    Registered Users (
-                    {appliedSearch
-                        ? `${filteredUsers.length} of ${totalUsers}`
-                        : totalUsers}
-                    )
-                </h3>
-
-                <div
-                    className={
-                        commonStyles.actions
-                    }
-                >
-                    <SearchInput
-                        value={search}
-
-                        onChange={setSearch}
-
-                        onSearch={submitSearch}
-
-                        ariaLabel="Search linked family tree users"
-
-                        maxLength={120}
-
-                        className={listing.search}
-                    />
-
-                    <button
-                        type="button"
-
-                        className={
-                            commonStyles.secondaryBtn
-                        }
-
-                        disabled={
-                            query.isFetching
-                        }
-
-                        onClick={() =>
-                            query.refetch()
-                        }
-                    >
-                        <RefreshCw
-                            size={16}
-
-                            className={
-                                query.isFetching
-                                    ? commonStyles.spin
-                                    : ""
-                            }
-                        />
-
-                        Refresh
-                    </button>
-                </div>
-            </div>
-
-            <FamilyTreeTabState
-                query={query}
-
-                loadingText="Loading Linked Users..."
+              onClick={() => onViewMember(row.memberId)}
             >
-                <div
-                    className={
-                        commonStyles.card
-                    }
-                >
-                    <div
-                        className={
-                            commonStyles.responsiveTable
-                        }
-                    >
-                        <Table
-                            columns={columns}
+              <Eye size={16} />
+            </button>
+          </div>
+        ),
+      },
+    ],
 
-                            data={filteredUsers}
+    [onViewMember],
+  );
 
-                            loading={
-                                query.isFetching
-                            }
-                        />
-                    </div>
-                </div>
-            </FamilyTreeTabState>
-        </>
-    );
+  return (
+    <>
+      <div className={commonStyles.header}>
+        <h3>
+          Registered Users (
+          {appliedSearch ? `${filteredUsers.length} of ${totalUsers}` : totalUsers})
+        </h3>
+
+        <div className={commonStyles.actions}>
+          <SearchInput
+            value={search}
+
+            onChange={setSearch}
+
+            onSearch={submitSearch}
+
+            ariaLabel="Search linked family tree users"
+
+            maxLength={120}
+
+            className={listing.search}
+          />
+
+          <button
+            type="button"
+
+            className={commonStyles.secondaryBtn}
+
+            disabled={query.isFetching}
+
+            onClick={() => query.refetch()}
+          >
+            <RefreshCw
+              size={16}
+
+              className={query.isFetching ? commonStyles.spin : ""}
+            />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <FamilyTreeTabState
+        query={query}
+
+        loadingText="Loading Linked Users..."
+      >
+        <div className={commonStyles.card}>
+          <div className={commonStyles.responsiveTable}>
+            <Table
+              columns={columns}
+
+              data={filteredUsers}
+
+              loading={query.isFetching}
+            />
+          </div>
+        </div>
+      </FamilyTreeTabState>
+    </>
+  );
 };
 
 export default FamilyTreeLinkedUsers;

@@ -9,10 +9,7 @@ const handleError = (error, defaultMessage) => {
 const findId = (obj) => {
   if (!obj) return null;
   if (typeof obj === "string") return obj;
-  const val =
-    obj._id ||
-    obj.id ||
-    obj;
+  const val = obj._id || obj.id || obj;
 
   if (!val) return null;
   if (typeof val === "string") return val;
@@ -94,7 +91,9 @@ export const updatePackageStatus = async (id, isActive) => {
   const packageId = findId(id);
   const tid = toast.loading(`${isActive ? "Activating" : "Deactivating"} package...`);
   try {
-    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_STATUS(packageId), { isActive });
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_STATUS(packageId), {
+      isActive,
+    });
     toast.success(`Package ${isActive ? "activated" : "deactivated"} successfully!`, { id: tid });
     return response.data;
   } catch (error) {
@@ -123,7 +122,9 @@ export const addPackageLocations = async (id, locations, isDelete = false) => {
 
   const tid = toast.loading(loadingMsg);
   try {
-    const response = await axiosInstance.post(API_ENDPOINTS.ADD_PACKAGE_LOCATIONS(id), { locations });
+    const response = await axiosInstance.post(API_ENDPOINTS.ADD_PACKAGE_LOCATIONS(id), {
+      locations,
+    });
     toast.success(successMsg, { id: tid });
     return response.data;
   } catch (error) {
@@ -153,7 +154,9 @@ export const addPackageTiers = async (id, tiers, isDelete = false) => {
 export const deletePackageLocation = async (packageId, locId) => {
   const tid = toast.loading("Removing location...");
   try {
-    const response = await axiosInstance.delete(API_ENDPOINTS.REMOVE_PACKAGE_LOCATION(packageId, locId));
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.REMOVE_PACKAGE_LOCATION(packageId, locId),
+    );
     toast.success("Location removed successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -166,7 +169,9 @@ export const deletePackageLocation = async (packageId, locId) => {
 export const deletePackageTier = async (packageId, tierId) => {
   const tid = toast.loading("Removing tier...");
   try {
-    const response = await axiosInstance.delete(API_ENDPOINTS.REMOVE_PACKAGE_TIER(packageId, tierId));
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.REMOVE_PACKAGE_TIER(packageId, tierId),
+    );
     toast.success("Tier removed successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -191,8 +196,12 @@ export const removePackageLocation = async (id, locations) => {
 // 9. Bulk Save Package Tier Services Map (POST /package-tier-map/bulk)
 export const bulkSavePackageTierMap = async ({ payload, isDelete = false }) => {
   const loadingMsg = isDelete ? "Removing service mapping..." : "Saving package services...";
-  const successMsg = isDelete ? "Service mapping removed successfully!" : "Package services saved successfully!";
-  const errorMsg = isDelete ? "Failed to remove service mapping" : "Failed to save package services";
+  const successMsg = isDelete
+    ? "Service mapping removed successfully!"
+    : "Package services saved successfully!";
+  const errorMsg = isDelete
+    ? "Failed to remove service mapping"
+    : "Failed to save package services";
 
   const tid = toast.loading(loadingMsg);
   try {
@@ -220,7 +229,9 @@ export const fetchPackageServicesByTier = async (packageId, tierId) => {
 export const deletePackageTierMap = async (packageId, tierId) => {
   const tid = toast.loading("Removing service mapping...");
   try {
-    const response = await axiosInstance.delete(API_ENDPOINTS.DELETE_PACKAGE_TIER_MAP(packageId, tierId));
+    const response = await axiosInstance.delete(
+      API_ENDPOINTS.DELETE_PACKAGE_TIER_MAP(packageId, tierId),
+    );
     toast.success("Service mapping removed successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -247,7 +258,7 @@ export const bulkSavePackagePricing = async (payload, _isDelete = false, showToa
 export const fetchPackagePricingByTier = async (packageId, tierId) => {
   try {
     const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_TIER_PRICING, {
-      params: { packageId, tierId }
+      params: { packageId, tierId },
     });
     return response.data?.data || response.data || [];
   } catch (error) {
@@ -260,7 +271,7 @@ export const fetchPackagePricingByTier = async (packageId, tierId) => {
 export const fetchResolvedPackagePricing = async (packageId, tierId, locationId) => {
   try {
     const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_TIER_PRICING, {
-      params: { packageId, tierId, locationId }
+      params: { packageId, tierId, locationId },
     });
     return response.data?.data || response.data || null;
   } catch (error) {
@@ -272,7 +283,9 @@ export const fetchResolvedPackagePricing = async (packageId, tierId, locationId)
 // 13. Fetch Package Full Details (GET /package/:id/full)
 export const fetchPackageFullDetails = async (id, customHeaders = {}) => {
   try {
-    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_FULL(id), { headers: customHeaders });
+    const response = await axiosInstance.get(API_ENDPOINTS.GET_PACKAGE_FULL(id), {
+      headers: customHeaders,
+    });
     return response.data?.data || response.data;
   } catch (error) {
     console.error("Fetch Package Full Details Error:", error);

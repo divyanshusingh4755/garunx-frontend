@@ -1,96 +1,164 @@
-.page { min-height: 0; min-width: 0; padding-bottom: 20px; }
-.actions { min-width: 0; }
-.search { gap: 8px; min-width: 0; }
-.search input { min-width: 0; max-width: 100%; }
-.card { flex: 0 0 auto; min-width: 0; margin-top: 16px; padding: 12px 20px 16px; }
-.card > div { margin: 0; width: 100%; }
-.card table { min-width: 940px; }
-.card table th { padding: 12px 16px; font-weight: 600; }
-.card table td { padding: 12px 16px; height: 48px; box-sizing: border-box; }
-.card table th:first-child, .card table td:first-child { padding-left: 16px !important; }
-.card table td:nth-child(4), .card table td:nth-child(5) { font-variant-numeric: tabular-nums; }
-.card table td:nth-child(7) { white-space: nowrap; }
-.card a { text-decoration: none; }
-.card a:hover { text-decoration: underline; }
-.pagination { margin-top: 12px; min-width: 0; }
-.pagination > div { position: static; box-sizing: border-box; }
-.error { flex: 0 0 auto; margin-top: 16px; padding: 20px; align-items: flex-start; gap: 12px; }
-.error p { margin: 0; }
-.page button:disabled { cursor: not-allowed; opacity: .6; }
-@media (max-width: 600px) {
-  .actions { width: 100%; margin-left: 0; justify-content: flex-start; }
-  .search { width: 100%; }
-  .search input { flex: 1; width: 0; }
-  .card { padding: 8px 12px 12px; }
+.page {
+  min-height: 0;
+  min-width: 0;
+  padding-bottom: 20px;
 }
-
+.actions {
+  min-width: 0;
+}
+.search {
+  gap: 8px;
+  min-width: 0;
+}
+.search input {
+  min-width: 0;
+  max-width: 100%;
+}
+.card {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-top: 16px;
+  padding: 12px 20px 16px;
+}
+.card > div {
+  margin: 0;
+  width: 100%;
+}
+.card table {
+  min-width: 940px;
+}
+.card table th {
+  padding: 12px 16px;
+  font-weight: 600;
+}
+.card table td {
+  padding: 12px 16px;
+  height: 48px;
+  box-sizing: border-box;
+}
+.card table th:first-child,
+.card table td:first-child {
+  padding-left: 16px !important;
+}
+.card table td:nth-child(4),
+.card table td:nth-child(5) {
+  font-variant-numeric: tabular-nums;
+}
+.card table td:nth-child(7) {
+  white-space: nowrap;
+}
+.card a {
+  text-decoration: none;
+}
+.card a:hover {
+  text-decoration: underline;
+}
+.pagination {
+  margin-top: 12px;
+  min-width: 0;
+}
+.pagination > div {
+  position: static;
+  box-sizing: border-box;
+}
+.error {
+  flex: 0 0 auto;
+  margin-top: 16px;
+  padding: 20px;
+  align-items: flex-start;
+  gap: 12px;
+}
+.error p {
+  margin: 0;
+}
+.page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+@media (max-width: 600px) {
+  .actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .search {
+    width: 100%;
+  }
+  .search input {
+    flex: 1;
+    width: 0;
+  }
+  .card {
+    padding: 8px 12px 12px;
+  }
+}
 
 /* Family Tree Members toolbar */
 
 .membersToolbar {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
 
-    width: 100%;
-    min-width: 0;
-    margin: 0 0 12px;
-    box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 12px;
+  box-sizing: border-box;
 }
 
 .membersSearch {
-    flex: 0 1 250px;
-    width: 250px;
-    min-width: 0;
+  flex: 0 1 250px;
+  width: 250px;
+  min-width: 0;
 }
 
 .membersSearch > div {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .membersSearch input {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .membersFilter {
-    flex: 0 1 190px;
-    width: 190px;
-    min-width: 0;
+  flex: 0 1 190px;
+  width: 190px;
+  min-width: 0;
 }
 
 .membersFilter select {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .membersRefresh {
-    flex: 0 0 auto;
-    white-space: nowrap;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* Tablet and mobile layout */
 
 @media (max-width: 600px) {
-    .membersToolbar {
-        justify-content: flex-start;
-        gap: 10px;
-    }
+  .membersToolbar {
+    justify-content: flex-start;
+    gap: 10px;
+  }
 
-    .membersSearch {
-        flex: 1 1 100%;
-        width: 100%;
-    }
+  .membersSearch {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 
-    .membersFilter {
-        flex: 1 1 150px;
-        width: auto;
-    }
+  .membersFilter {
+    flex: 1 1 150px;
+    width: auto;
+  }
 }

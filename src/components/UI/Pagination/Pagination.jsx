@@ -1,14 +1,8 @@
-import React from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import styles from './Pagination.module.css';
+import React from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import styles from "./Pagination.module.css";
 
-const Pagination = ({ 
-  currentPage, 
-  totalPages, 
-  totalItems, 
-  onPageChange,
-  itemName = "items"
-}) => {
+const Pagination = ({ currentPage, totalPages, totalItems, onPageChange, itemName = "items" }) => {
   // The pagination footer usually acts as the bottom bar of the table,
   // so we render it even if totalPages <= 1 to show the total items count.
 

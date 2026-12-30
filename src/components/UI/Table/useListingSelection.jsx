@@ -1,83 +1,44 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 
-import {
-  extractExportId,
-  exportDataAPI,
-} from "../../../utils/exportUtils";
+import { extractExportId, exportDataAPI } from "../../../utils/exportUtils";
 
-
-export default function useListingSelection(
-  rows,
-  scope,
-  unavailable,
-  getId = extractExportId
-) {
+export default function useListingSelection(rows, scope, unavailable, getId = extractExportId) {
   const [selection, setSelection] = useState({
     scope,
     ids: [],
   });
 
-  const [isExporting, setIsExporting] =
-    useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const lock = useRef(false);
-
 
   // Extract unique IDs from the current page.
   const ids = [
     ...new Set(
-      rows
-        .map(row => getId(row))
-        .filter(
-          id =>
-            typeof id === "string" &&
-            id.length > 0
-        )
+      rows.map((row) => getId(row)).filter((id) => typeof id === "string" && id.length > 0),
     ),
   ];
 
   const idSet = new Set(ids);
 
-
   // Ignore selections belonging to another scope.
-  const scopedSelection =
-    selection.scope === scope
-      ? selection.ids
-      : [];
-
+  const scopedSelection = selection.scope === scope ? selection.ids : [];
 
   // Retain only records present on the current page.
-  const selected = scopedSelection.filter(
-    id => idSet.has(id)
-  );
+  const selected = scopedSelection.filter((id) => idSet.has(id));
 
   const selectedSet = new Set(selected);
 
-
   // Detect when all explicitly selected records
   // have disappeared after a data refresh.
-  const staleSelection =
-    scopedSelection.length > 0 &&
-    selected.length === 0;
-
+  const staleSelection = scopedSelection.length > 0 && selected.length === 0;
 
   // Preserve displayed record order.
-  const exportIds = scopedSelection.length
-    ? ids.filter(id => selectedSet.has(id))
-    : ids;
-
+  const exportIds = scopedSelection.length ? ids.filter((id) => selectedSet.has(id)) : ids;
 
   const exportIdSet = new Set(exportIds);
 
-
-  const exportRows = rows.filter(
-    row => exportIdSet.has(getId(row))
-  );
-
+  const exportRows = rows.filter((row) => exportIdSet.has(getId(row)));
 
   // Reset selection when the listing scope changes.
   useEffect(() => {
@@ -86,7 +47,6 @@ export default function useListingSelection(
       ids: [],
     });
   }, [scope]);
-
 
   // Remove missing IDs after a successful refresh.
   // Retain a completely stale selection until the
@@ -98,23 +58,16 @@ export default function useListingSelection(
       return;
     }
 
-    const currentIds = new Set(
-      JSON.parse(pageIdsKey)
-    );
+    const currentIds = new Set(JSON.parse(pageIdsKey));
 
-    setSelection(previous => {
+    setSelection((previous) => {
       if (previous.scope !== scope) {
         return previous;
       }
 
-      const nextIds = previous.ids.filter(
-        id => currentIds.has(id)
-      );
+      const nextIds = previous.ids.filter((id) => currentIds.has(id));
 
-      if (
-        nextIds.length === previous.ids.length ||
-        nextIds.length === 0
-      ) {
+      if (nextIds.length === previous.ids.length || nextIds.length === 0) {
         return previous;
       }
 
@@ -125,16 +78,9 @@ export default function useListingSelection(
     });
   }, [scope, pageIdsKey, unavailable]);
 
+  const busy = unavailable || isExporting;
 
-  const busy =
-    unavailable ||
-    isExporting;
-
-
-  const all =
-    ids.length > 0 &&
-    selected.length === ids.length;
-
+  const all = ids.length > 0 && selected.length === ids.length;
 
   const clearSelection = () => {
     setSelection({
@@ -142,7 +88,6 @@ export default function useListingSelection(
       ids: [],
     });
   };
-
 
   const column = {
     key: "__selection",
@@ -157,35 +102,25 @@ export default function useListingSelection(
 
         checked={all}
 
-        disabled={
-          busy ||
-          (!ids.length && !staleSelection)
-        }
+        disabled={busy || (!ids.length && !staleSelection)}
 
-        ref={element => {
+        ref={(element) => {
           if (element) {
-            element.indeterminate =
-              (
-                selected.length > 0 &&
-                !all
-              ) ||
-              staleSelection;
+            element.indeterminate = (selected.length > 0 && !all) || staleSelection;
           }
         }}
 
-        onChange={event => {
+        onChange={(event) => {
           setSelection({
             scope,
 
-            ids: event.target.checked
-              ? ids
-              : [],
+            ids: event.target.checked ? ids : [],
           });
         }}
       />
     ),
 
-    render: row => {
+    render: (row) => {
       const id = getId(row);
 
       return (
@@ -194,35 +129,21 @@ export default function useListingSelection(
 
           aria-label={`Select record ${id || ""}`}
 
-          checked={
-            !!id &&
-            selectedSet.has(id)
-          }
+          checked={!!id && selectedSet.has(id)}
 
-          disabled={
-            busy ||
-            typeof id !== "string" ||
-            !id
-          }
+          disabled={busy || typeof id !== "string" || !id}
 
-          onClick={event => {
+          onClick={(event) => {
             event.stopPropagation();
           }}
 
-          onChange={event => {
+          onChange={(event) => {
             setSelection({
               scope,
 
               ids: event.target.checked
-                ? [
-                  ...new Set([
-                    ...selected,
-                    id,
-                  ]),
-                ]
-                : selected.filter(
-                  value => value !== id
-                ),
+                ? [...new Set([...selected, id])]
+                : selected.filter((value) => value !== id),
             });
           }}
         />
@@ -230,18 +151,8 @@ export default function useListingSelection(
     },
   };
 
-
-  const runExport = async (
-    endpoint,
-    key,
-    name,
-    extraPayload = {}
-  ) => {
-    if (
-      busy ||
-      lock.current ||
-      !exportIds.length
-    ) {
+  const runExport = async (endpoint, key, name, extraPayload = {}) => {
+    if (busy || lock.current || !exportIds.length) {
       return false;
     }
 
@@ -259,16 +170,14 @@ export default function useListingSelection(
           [key]: exportIds,
         },
 
-        name
+        name,
       );
-
     } finally {
       lock.current = false;
 
       setIsExporting(false);
     }
   };
-
 
   return {
     column,
@@ -287,9 +196,7 @@ export default function useListingSelection(
 
     clearSelection,
 
-    disabled:
-      busy ||
-      !exportIds.length,
+    disabled: busy || !exportIds.length,
 
     title: staleSelection
       ? "Selected records are no longer on this page. Update your selection."

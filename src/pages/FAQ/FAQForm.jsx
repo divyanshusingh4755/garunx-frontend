@@ -47,7 +47,7 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!(canAccess(editData?._id ? "faq.update" : "faq.create"))) return;
+    if (!canAccess(editData?._id ? "faq.update" : "faq.create")) return;
     if (!formData.question.trim()) return toast.error("Question is required");
     if (!formData.answer.trim()) return toast.error("Answer is required");
     if (!formData.displayOrder) return toast.error("Display order is required");
@@ -57,9 +57,15 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
 
     const currentFaqType = formData.faqType || "User";
     const isDuplicate = existingData?.some(
-      (item) => item.displayOrder === orderNum && (item.faqType || "User") === currentFaqType && item._id !== editData?._id
+      (item) =>
+        item.displayOrder === orderNum &&
+        (item.faqType || "User") === currentFaqType &&
+        item._id !== editData?._id,
     );
-    if (isDuplicate) return toast.error(`Display order ${orderNum} is already assigned to another ${currentFaqType} FAQ.`);
+    if (isDuplicate)
+      return toast.error(
+        `Display order ${orderNum} is already assigned to another ${currentFaqType} FAQ.`,
+      );
 
     const payload = {
       ...formData,
@@ -79,12 +85,7 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
               <label>
                 <Tag size={14} /> FAQ TYPE *
               </label>
-              <select
-                name="faqType"
-                value={formData.faqType}
-                onChange={handleChange}
-                required
-              >
+              <select name="faqType" value={formData.faqType} onChange={handleChange} required>
                 <option value="User">User</option>
                 <option value="Coordinator">Coordinator</option>
               </select>
@@ -152,23 +153,18 @@ const FAQForm = ({ editData, existingData = [], onClose, onSuccess }) => {
                   fontSize: "14px",
                   color: "#2b3674",
                   outline: "none",
-                  resize: "vertical"
+                  resize: "vertical",
                 }}
               />
             </div>
           </div>
-
         </div>
 
         <div className={styles.formActions}>
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className={styles.submitBtn}
-          >
+          <button type="submit" disabled={mutation.isPending} className={styles.submitBtn}>
             {mutation.isPending ? (
               <>
                 <Loader2 size={16} className="gx-spin" /> Saving...

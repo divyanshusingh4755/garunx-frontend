@@ -34,10 +34,7 @@ export const fetchNotificationTemplateById = async (id) => {
 export const createNotificationTemplate = async (templateData) => {
   const tid = toast.loading("Creating template...");
   try {
-    const response = await axiosInstance.post(
-      "/notification/admin/templates",
-      templateData
-    );
+    const response = await axiosInstance.post("/notification/admin/templates", templateData);
     toast.success("Template created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -50,10 +47,7 @@ export const createNotificationTemplate = async (templateData) => {
 export const updateNotificationTemplate = async (id, templateData) => {
   const tid = toast.loading("Updating template...");
   try {
-    const response = await axiosInstance.patch(
-      `/notification/admin/templates/${id}`,
-      templateData
-    );
+    const response = await axiosInstance.patch(`/notification/admin/templates/${id}`, templateData);
     toast.success("Template updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -66,9 +60,7 @@ export const updateNotificationTemplate = async (id, templateData) => {
 export const removeNotificationTemplate = async (id) => {
   const tid = toast.loading("Removing template...");
   try {
-    const response = await axiosInstance.delete(
-      `/notification/admin/templates/${id}`
-    );
+    const response = await axiosInstance.delete(`/notification/admin/templates/${id}`);
     toast.success("Template removed successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -83,7 +75,7 @@ export const retryPushNotification = async (notificationId) => {
   try {
     const response = await axiosInstance.post(
       `/notification/admin/${notificationId}/retry-push`,
-      {}
+      {},
     );
     toast.success("Push notification retry initiated successfully!", { id: tid });
     return response.data;
@@ -97,10 +89,7 @@ export const retryPushNotification = async (notificationId) => {
 export const sendPushNotification = async (payload) => {
   const tid = toast.loading("Sending push notification...");
   try {
-    const response = await axiosInstance.post(
-      "/notification/admin/send",
-      payload
-    );
+    const response = await axiosInstance.post("/notification/admin/send", payload);
     toast.success("Push notification sent successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -111,12 +100,12 @@ export const sendPushNotification = async (payload) => {
 
 // Personal in-app notifications (not admin templates).
 export const fetchMyNotifications = async (params = {}) =>
-  (await axiosInstance.get('/notification', { params })).data.data;
+  (await axiosInstance.get("/notification", { params })).data.data;
 export const fetchUnreadNotificationCount = async () =>
-  (await axiosInstance.get('/notification/unread-count')).data.data;
+  (await axiosInstance.get("/notification/unread-count")).data.data;
 export const markNotificationRead = async (id) =>
   (await axiosInstance.patch(`/notification/${id}/read`)).data.data;
 export const markAllNotificationsRead = async () =>
-  (await axiosInstance.patch('/notification/read-all')).data.data;
+  (await axiosInstance.patch("/notification/read-all")).data.data;
 export const deleteMyNotification = async (id) =>
   (await axiosInstance.delete(`/notification/${id}`)).data.data;

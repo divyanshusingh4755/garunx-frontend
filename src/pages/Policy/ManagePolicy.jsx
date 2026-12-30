@@ -20,11 +20,7 @@ import {
   ArrowLeft,
   Check,
 } from "lucide-react";
-import {
-  fetchPolicies,
-  updatePolicy,
-  togglePolicyStatus,
-} from "../../services/policyServices";
+import { fetchPolicies, updatePolicy, togglePolicyStatus } from "../../services/policyServices";
 import usersStyles from "../Users/users.module.css";
 import Table from "../../components/UI/Table/Table";
 import Modal from "../../components/UI/Modal/Modal";
@@ -59,7 +55,12 @@ const ManagePolicy = () => {
   const [showColManager, setShowColManager] = useState(false);
   const [activeStatusFilter, setActiveStatusFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const { search: quickSearch, debouncedSearch: appliedSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    debouncedSearch: appliedSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: () => {
       setCurrentPage(1);
@@ -84,20 +85,28 @@ const ManagePolicy = () => {
   });
 
   // --- Fetch Data ---
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["policies", activeStatusFilter],
-    queryFn: () => collectListing(fetchPolicies, { isActive: activeStatusFilter === "Active" ? true : activeStatusFilter === "Inactive" ? false : undefined }),
+    queryFn: () =>
+      collectListing(fetchPolicies, {
+        isActive:
+          activeStatusFilter === "Active"
+            ? true
+            : activeStatusFilter === "Inactive"
+              ? false
+              : undefined,
+      }),
   });
 
-  const filteredPolicies = useMemo(() => searchSortListing(data || [], appliedSearch, ["title", "type", "userType"], sortConfig), [data, appliedSearch, sortConfig]);
+  const filteredPolicies = useMemo(
+    () => searchSortListing(data || [], appliedSearch, ["title", "type", "userType"], sortConfig),
+    [data, appliedSearch, sortConfig],
+  );
   const totalPages = Math.max(1, Math.ceil(filteredPolicies.length / 17));
-  const policies = filteredPolicies.slice((Math.min(currentPage, totalPages) - 1) * 17, Math.min(currentPage, totalPages) * 17);
+  const policies = filteredPolicies.slice(
+    (Math.min(currentPage, totalPages) - 1) * 17,
+    Math.min(currentPage, totalPages) * 17,
+  );
   const pageToShow = Math.min(currentPage, totalPages);
 
   const updateMutation = useMutation({
@@ -107,7 +116,7 @@ const ManagePolicy = () => {
       const newData = updatedData.data || updatedData;
       setSelectedPolicy(newData);
       setEditingField(null);
-    }
+    },
   });
 
   const statusMutation = useMutation({
@@ -129,54 +138,57 @@ const ManagePolicy = () => {
   };
 
   const handleInlineUpdate = (key) => {
-    if (!(canAccess("policy.update"))) return;
+    if (!canAccess("policy.update")) return;
     if (!["title", "content"].includes(key) || updateMutation.isPending) return;
     if (!editValue.trim()) return toast.error("Value cannot be empty");
 
     updateMutation.mutate({ [key]: editValue });
   };
 
-  const selection = useListingSelection(policies, JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]), isLoading || isFetching || isError);
+  const selection = useListingSelection(
+    policies,
+    JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]),
+    isLoading || isFetching || isError,
+  );
   const handleExport = () => selection.runExport("/policy/export", "policyIds", "Policies_Report");
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
 
-    Object.keys(MASTER_COLUMN_CONFIGS).filter(key => visibleKeys.includes(key)).forEach((key) => {
-      const config = { ...MASTER_COLUMN_CONFIGS[key] };
-      if (!config.key) return;
+    Object.keys(MASTER_COLUMN_CONFIGS)
+      .filter((key) => visibleKeys.includes(key))
+      .forEach((key) => {
+        const config = { ...MASTER_COLUMN_CONFIGS[key] };
+        if (!config.key) return;
 
-      if (key === "_id") {
-        config.render = (row) => (
-          <span className={styles.idText}>
-            {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
-          </span>
-        );
-      } else if (key === "title") {
-        config.render = (row) => (
-          <span
-            className={styles.policyNameLink}
-            onClick={() => handleEdit(row)}
-          >
-            {row.title}
-          </span>
-        );
-      } else if (key === "isActive") {
-        config.render = (row) => (
-          <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-            {row.isActive ? "Active" : "Inactive"}
-          </span>
-        );
-      } else if (key === "createdAt") {
-        config.render = (row) => (
-          <span className={commonStyles.cellText}>
-            {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
-          </span>
-        );
-      }
+        if (key === "_id") {
+          config.render = (row) => (
+            <span className={styles.idText}>
+              {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
+            </span>
+          );
+        } else if (key === "title") {
+          config.render = (row) => (
+            <span className={styles.policyNameLink} onClick={() => handleEdit(row)}>
+              {row.title}
+            </span>
+          );
+        } else if (key === "isActive") {
+          config.render = (row) => (
+            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
+              {row.isActive ? "Active" : "Inactive"}
+            </span>
+          );
+        } else if (key === "createdAt") {
+          config.render = (row) => (
+            <span className={commonStyles.cellText}>
+              {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
+            </span>
+          );
+        }
 
-      cols.push(config);
-    });
+        cols.push(config);
+      });
 
     cols.push({
       header: "Actions",
@@ -186,7 +198,7 @@ const ManagePolicy = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
-              if (!(canAccess("policy.update"))) return;
+              if (!canAccess("policy.update")) return;
               setSelectedPolicy(row);
               setIsModalOpen(true);
             }}
@@ -195,20 +207,23 @@ const ManagePolicy = () => {
             <Pencil size={16} />
           </button>
           <button
-            className={commonStyles.deleteBtn} hidden={!(canAccess("policy.status"))} disabled={!(canAccess("policy.status"))}
+            className={commonStyles.deleteBtn}
+            hidden={!canAccess("policy.status")}
+            disabled={!canAccess("policy.status")}
             title={row.isActive ? "Deactivate" : "Activate"}
             onClick={() => {
               const id = row._id?.$oid || row._id;
-              if (window.confirm(`Are you sure you want to ${row.isActive ? 'deactivate' : 'activate'} this policy?`)) {
-                if (canAccess("policy.status")) statusMutation.mutate({ id, currentStatus: row.isActive });
+              if (
+                window.confirm(
+                  `Are you sure you want to ${row.isActive ? "deactivate" : "activate"} this policy?`,
+                )
+              ) {
+                if (canAccess("policy.status"))
+                  statusMutation.mutate({ id, currentStatus: row.isActive });
               }
             }}
           >
-            {row.isActive ? (
-              <Trash2 size={16} />
-            ) : (
-              <UserCheck size={16} color="#1089CB" />
-            )}
+            {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#1089CB" />}
           </button>
         </div>
       ),
@@ -230,10 +245,7 @@ const ManagePolicy = () => {
               marginBottom: "20px",
             }}
           >
-            <button
-              onClick={handleBackToList}
-              className={commonStyles.backBtn}
-            >
+            <button onClick={handleBackToList} className={commonStyles.backBtn}>
               <ArrowLeft size={18} /> Back
             </button>
             <h2 className={commonStyles.title}>Policy Details</h2>
@@ -294,7 +306,14 @@ const ManagePolicy = () => {
                         </div>
                       ) : (
                         <div className={locationStyles.valueWithIcon}>
-                          <span className={locationStyles.fieldValue} style={field.key === "content" ? { maxHeight: "200px", overflowY: "auto", display: "block" } : {}}>
+                          <span
+                            className={locationStyles.fieldValue}
+                            style={
+                              field.key === "content"
+                                ? { maxHeight: "200px", overflowY: "auto", display: "block" }
+                                : {}
+                            }
+                          >
                             {field.key === "content" ? (
                               <div dangerouslySetInnerHTML={{ __html: field.value || "---" }} />
                             ) : (
@@ -304,9 +323,10 @@ const ManagePolicy = () => {
                           {["title", "content"].includes(field.key) && (
                             <Pencil
                               size={14}
-                              className={locationStyles.editIconSmall} style={{ display: (canAccess("policy.update")) ? undefined : "none" }}
+                              className={locationStyles.editIconSmall}
+                              style={{ display: canAccess("policy.update") ? undefined : "none" }}
                               onClick={() => {
-                                if (!(canAccess("policy.update"))) return;
+                                if (!canAccess("policy.update")) return;
                                 setEditingField(field.key);
                                 setEditValue(selectedPolicy[field.key]);
                               }}
@@ -341,11 +361,13 @@ const ManagePolicy = () => {
             className={listing.search}
           />
 
-          <PermissionGuard
-            capabilities={["policy.read", "policy.export"]}
-            match="ALL"
-          >
-            <button className={commonStyles.secondaryBtn} disabled={selection.disabled} title={selection.title} onClick={handleExport}>
+          <PermissionGuard capabilities={["policy.read", "policy.export"]} match="ALL">
+            <button
+              className={commonStyles.secondaryBtn}
+              disabled={selection.disabled}
+              title={selection.title}
+              onClick={handleExport}
+            >
               <Download size={14} /> {selection.label}
             </button>
           </PermissionGuard>
@@ -381,9 +403,7 @@ const ManagePolicy = () => {
                           checked={visibleKeys.includes(key)}
                           onChange={() =>
                             setVisibleKeys((prev) =>
-                              prev.includes(key)
-                                ? prev.filter((k) => k !== key)
-                                : [...prev, key]
+                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
                             )
                           }
                         />
@@ -396,16 +416,18 @@ const ManagePolicy = () => {
             )}
           </div>
 
-          {(canAccess("policy.create")) && (<button
-            className={commonStyles.primaryBtn}
-            onClick={() => {
-              if (!(canAccess("policy.create"))) return;
-              setSelectedPolicy(null);
-              setIsModalOpen(true);
-            }}
-          >
-            <Plus size={16} /> Add Policy
-          </button>)}
+          {canAccess("policy.create") && (
+            <button
+              className={commonStyles.primaryBtn}
+              onClick={() => {
+                if (!canAccess("policy.create")) return;
+                setSelectedPolicy(null);
+                setIsModalOpen(true);
+              }}
+            >
+              <Plus size={16} /> Add Policy
+            </button>
+          )}
         </div>
       </div>
 
@@ -426,33 +448,42 @@ const ManagePolicy = () => {
 
       <div className={`${commonStyles.card} ${listing.card}`}>
         <div className={listing.tableScroll}>
-          {isError ? <div className={listing.errorState}>Unable to load records. <button onClick={() => refetch()}>Retry</button></div> : <Table
-            columns={[selection.column, ...dynamicColumns]}
-            data={policies}
-            sortConfig={sortConfig}
-            onSort={(key) => {
-              setCurrentPage(1);
-              setSortConfig((prev) => ({
-                key,
-                direction:
-                  prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }));
-            }}
-          />}
+          {isError ? (
+            <div className={listing.errorState}>
+              Unable to load records. <button onClick={() => refetch()}>Retry</button>
+            </div>
+          ) : (
+            <Table
+              columns={[selection.column, ...dynamicColumns]}
+              data={policies}
+              sortConfig={sortConfig}
+              onSort={(key) => {
+                setCurrentPage(1);
+                setSortConfig((prev) => ({
+                  key,
+                  direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                }));
+              }}
+            />
+          )}
         </div>
         {totalPages >= 1 && (
-          <div className={listing.paginationShell}><Pagination
-            currentPage={pageToShow}
-            totalPages={totalPages}
-            totalItems={filteredPolicies.length}
-            onPageChange={setCurrentPage}
-            itemName="policies"
-          /></div>
+          <div className={listing.paginationShell}>
+            <Pagination
+              currentPage={pageToShow}
+              totalPages={totalPages}
+              totalItems={filteredPolicies.length}
+              onPageChange={setCurrentPage}
+              itemName="policies"
+            />
+          </div>
         )}
       </div>
 
       <Modal
-        isOpen={isModalOpen && (selectedPolicy ? (canAccess("policy.update")) : (canAccess("policy.create")))}
+        isOpen={
+          isModalOpen && (selectedPolicy ? canAccess("policy.update") : canAccess("policy.create"))
+        }
         onClose={() => {
           setIsModalOpen(false);
           setSelectedPolicy(null);

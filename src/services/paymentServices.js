@@ -6,9 +6,7 @@ export const fetchWithdrawals = async (params) => {
     const response = await axiosInstance.get(API_ENDPOINTS.GET_WITHDRAWALS, { params });
     return response.data;
   } catch (error) {
-    throw new Error(
-      error.response?.data?.message || "Failed to fetch withdrawals"
-    );
+    throw new Error(error.response?.data?.message || "Failed to fetch withdrawals");
   }
 };
 
@@ -17,32 +15,36 @@ export const approveWithdrawal = async (id) => {
     const response = await axiosInstance.patch(API_ENDPOINTS.APPROVE_WITHDRAWAL(id), {});
     return response.data;
   } catch (error) {
-    throw new Error(
-      error.response?.data?.message || "Failed to approve withdrawal"
-    );
+    throw new Error(error.response?.data?.message || "Failed to approve withdrawal");
   }
 };
 
 export const processingWithdrawal = async (params) => {
   const id = typeof params === "object" ? params.id : params;
-  const adminNotes = typeof params === "object" && params.adminNotes ? params.adminNotes : "Transfer initiated";
+  const adminNotes =
+    typeof params === "object" && params.adminNotes ? params.adminNotes : "Transfer initiated";
   try {
     const response = await axiosInstance.patch(API_ENDPOINTS.PROCESSING_WITHDRAWAL(id), {
       adminNotes,
     });
     return response.data;
   } catch (error) {
-    throw new Error(
-      error.response?.data?.message || "Failed to mark withdrawal as processing"
-    );
+    throw new Error(error.response?.data?.message || "Failed to mark withdrawal as processing");
   }
 };
 
 export const markWithdrawalPaid = async (params) => {
   const id = typeof params === "object" ? params.id : params;
-  const paymentMethod = typeof params === "object" && params.paymentMethod ? params.paymentMethod : "NEFT";
-  const paymentReference = typeof params === "object" && params.paymentReference ? params.paymentReference : "POSTMAN-NEFT-TEST-001";
-  const adminNotes = typeof params === "object" && params.adminNotes ? params.adminNotes : "Manual bank transfer completed";
+  const paymentMethod =
+    typeof params === "object" && params.paymentMethod ? params.paymentMethod : "NEFT";
+  const paymentReference =
+    typeof params === "object" && params.paymentReference
+      ? params.paymentReference
+      : "POSTMAN-NEFT-TEST-001";
+  const adminNotes =
+    typeof params === "object" && params.adminNotes
+      ? params.adminNotes
+      : "Manual bank transfer completed";
 
   try {
     const response = await axiosInstance.patch(API_ENDPOINTS.PAID_WITHDRAWAL(id), {
@@ -52,9 +54,7 @@ export const markWithdrawalPaid = async (params) => {
     });
     return response.data;
   } catch (error) {
-    throw new Error(
-      error.response?.data?.message || "Failed to mark withdrawal as paid"
-    );
+    throw new Error(error.response?.data?.message || "Failed to mark withdrawal as paid");
   }
 };
 
@@ -70,8 +70,6 @@ export const rejectWithdrawal = async (params) => {
     });
     return response.data;
   } catch (error) {
-    throw new Error(
-      error.response?.data?.message || "Failed to reject withdrawal"
-    );
+    throw new Error(error.response?.data?.message || "Failed to reject withdrawal");
   }
 };

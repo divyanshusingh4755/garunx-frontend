@@ -1,28 +1,72 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildUserListParams, readUserPage, loadUserPage, userId,
-  pageUserIds, selectedPageIds, exportUserIds,
+  buildUserListParams,
+  readUserPage,
+  loadUserPage,
+  userId,
+  pageUserIds,
+  selectedPageIds,
+  exportUserIds,
 } from "../src/pages/Users/usersListData.js";
 
 const id = "507f1f77bcf86cd799439011";
 const id2 = "507f1f77bcf86cd799439012";
-const row = { _id: id, role: "USER", fullName: "Abhay Kumar", email: "abhay@example.com", phoneNumber: "9876543210", isActive: true };
-const options = { page: 1, status: "All", filters: { search: "", phoneNumber: "" }, sort: { key: "createdAt", direction: "desc" } };
-const response = (data, total, page = 1) => ({ success: true, data, pagination: { page, total, limit: 10, pages: Math.ceil(total / 10) } });
-const unused = async () => { throw new Error("Unexpected request"); };
+const row = {
+  _id: id,
+  role: "USER",
+  fullName: "Abhay Kumar",
+  email: "abhay@example.com",
+  phoneNumber: "9876543210",
+  isActive: true,
+};
+const options = {
+  page: 1,
+  status: "All",
+  filters: { search: "", phoneNumber: "" },
+  sort: { key: "createdAt", direction: "desc" },
+};
+const response = (data, total, page = 1) => ({
+  success: true,
+  data,
+  pagination: { page, total, limit: 10, pages: Math.ceil(total / 10) },
+});
+const unused = async () => {
+  throw new Error("Unexpected request");
+};
 
 test("list request uses supported query parameters and customer role", () => {
-  const params = buildUserListParams({ ...options, status: "Inactive", filters: { search: " abc ", phoneNumber: "" }, sort: { key: "email", direction: "asc" } });
-  assert.deepEqual(params, { page: 1, limit: 10, role: "USER", search: "abc", sortBy: "email", sortOrder: "asc", isActive: false });
+  const params = buildUserListParams({
+    ...options,
+    status: "Inactive",
+    filters: { search: " abc ", phoneNumber: "" },
+    sort: { key: "email", direction: "asc" },
+  });
+  assert.deepEqual(params, {
+    page: 1,
+    limit: 10,
+    role: "USER",
+    search: "abc",
+    sortBy: "email",
+    sortOrder: "asc",
+    isActive: false,
+  });
   assert.equal(buildUserListParams({ ...options, status: "Active" }).isActive, true);
   assert.equal(buildUserListParams(options).isActive, undefined);
 });
 test("createdAt remains descending to match backend behavior", () => {
-  assert.equal(buildUserListParams({ ...options, sort: { key: "createdAt", direction: "asc" } }).sortOrder, "desc");
+  assert.equal(
+    buildUserListParams({ ...options, sort: { key: "createdAt", direction: "asc" } }).sortOrder,
+    "desc",
+  );
 });
 test("total reflects backend pagination rather than count of rows", () => {
-  assert.deepEqual(readUserPage(response([row], 125)), { users: [row], total: 125, page: 1, pages: 13 });
+  assert.deepEqual(readUserPage(response([row], 125)), {
+    users: [row],
+    total: 125,
+    page: 1,
+    pages: 13,
+  });
 });
 test("empty response shows zero total and one UI page", () => {
   assert.deepEqual(readUserPage(response([], 0)), { users: [], total: 0, page: 1, pages: 1 });
@@ -33,39 +77,80 @@ test("invalid or failed response is rejected instead of silently empty", () => {
 });
 test("list uses backend page and corrects last page after count shrinks", async () => {
   const requested = [];
-  const result = await loadUserPage({ ...options, page: 3 }, {
-    fetchUsers: async params => {
-      requested.push(params.page);
-      return params.page === 3 ? response([], 11, 3) : response([row], 11, 2);
-    }, lookupPhone: unused,
-  });
+  const result = await loadUserPage(
+    { ...options, page: 3 },
+    {
+      fetchUsers: async (params) => {
+        requested.push(params.page);
+        return params.page === 3 ? response([], 11, 3) : response([row], 11, 2);
+      },
+      lookupPhone: unused,
+    },
+  );
   assert.deepEqual(requested, [3, 2]);
   assert.deepEqual(result, { users: [row], total: 11, page: 2, pages: 2 });
 });
 test("exact phone calls lookup and combines text and status", async () => {
-  const result = await loadUserPage({ ...options, status: "Active", filters: { phoneNumber: " 9876543210 ", search: "KUMAR" } }, {
-    fetchUsers: unused, lookupPhone: async phone => {
-      assert.equal(phone, row.phoneNumber);
-      return { success: true, data: row };
+  const result = await loadUserPage(
+    { ...options, status: "Active", filters: { phoneNumber: " 9876543210 ", search: "KUMAR" } },
+    {
+      fetchUsers: unused,
+      lookupPhone: async (phone) => {
+        assert.equal(phone, row.phoneNumber);
+        return { success: true, data: row };
+      },
     },
-  });
+  );
   assert.deepEqual(result, { users: [row], total: 1, page: 1, pages: 1 });
 });
 test("phone result excluded when other filters do not match", async () => {
   const services = { fetchUsers: unused, lookupPhone: async () => ({ success: true, data: row }) };
-  for (const [status, search, phoneNumber] of [["Inactive", "", row.phoneNumber], ["All", "other", row.phoneNumber], ["All", "", "123"]]) {
-    assert.equal((await loadUserPage({ ...options, status, filters: { search, phoneNumber } }, services)).total, 0);
+  for (const [status, search, phoneNumber] of [
+    ["Inactive", "", row.phoneNumber],
+    ["All", "other", row.phoneNumber],
+    ["All", "", "123"],
+  ]) {
+    assert.equal(
+      (await loadUserPage({ ...options, status, filters: { search, phoneNumber } }, services))
+        .total,
+      0,
+    );
   }
 });
 test("404 phone lookup is an empty result; other errors propagate", async () => {
   const args = { ...options, filters: { search: "", phoneNumber: row.phoneNumber } };
-  assert.equal((await loadUserPage(args, { fetchUsers: unused, lookupPhone: async () => { throw { response: { status: 404 } }; } })).total, 0);
-  await assert.rejects(loadUserPage(args, { fetchUsers: unused, lookupPhone: async () => { throw new Error("Network failure"); } }), /Network failure/);
+  assert.equal(
+    (
+      await loadUserPage(args, {
+        fetchUsers: unused,
+        lookupPhone: async () => {
+          throw { response: { status: 404 } };
+        },
+      })
+    ).total,
+    0,
+  );
+  await assert.rejects(
+    loadUserPage(args, {
+      fetchUsers: unused,
+      lookupPhone: async () => {
+        throw new Error("Network failure");
+      },
+    }),
+    /Network failure/,
+  );
 });
 test("phone lookup rejects malformed or wrong-role response", async () => {
-  await assert.rejects(loadUserPage({ ...options, filters: { search: "", phoneNumber: row.phoneNumber } }, {
-    fetchUsers: unused, lookupPhone: async () => ({ success: true, data: { ...row, role: "ADMIN" } }),
-  }), /Invalid phone lookup response/);
+  await assert.rejects(
+    loadUserPage(
+      { ...options, filters: { search: "", phoneNumber: row.phoneNumber } },
+      {
+        fetchUsers: unused,
+        lookupPhone: async () => ({ success: true, data: { ...row, role: "ADMIN" } }),
+      },
+    ),
+    /Invalid phone lookup response/,
+  );
 });
 test("Mongo ids are validated, normalized and deduplicated", () => {
   assert.equal(userId({ _id: { $oid: id } }), id);

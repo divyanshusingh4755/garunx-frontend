@@ -11,10 +11,7 @@ const handleError = (error, defaultMsg) => {
 export const createService = async (serviceData) => {
   const tid = toast.loading("Creating new service...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.CREATE_SERVICE,
-      serviceData,
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.CREATE_SERVICE, serviceData);
     toast.success("Service created successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -55,10 +52,7 @@ export const updateService = async (id, data) => {
   const tid = toast.loading("Updating service details...");
   try {
     const { _id, __v, createdAt: _c, updatedAt: _u, ...restOfData } = data;
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_SERVICE(id),
-      restOfData,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_SERVICE(id), restOfData);
     toast.success("Service updated successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -138,18 +132,25 @@ export const deleteSubserviceGlobal = async (subserviceId, newStatus) => {
   try {
     const response = await axiosInstance.patch(
       API_ENDPOINTS.DELETE_SUBSERVICE_GLOBAL(subserviceId),
-      { status: newStatus }
+      { status: newStatus },
     );
-    toast.success(`Subservice ${newStatus ? 'activated' : 'removed'}!`, { id: tid });
+    toast.success(`Subservice ${newStatus ? "activated" : "removed"}!`, { id: tid });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, `Failed to ${newStatus ? 'activate' : 'remove'} subservice`), { id: tid });
+    toast.error(handleError(error, `Failed to ${newStatus ? "activate" : "remove"} subservice`), {
+      id: tid,
+    });
     throw error;
   }
 };
 
 // 6. Add Variants to Subservice (with metadata)
-export const addSubserviceProducts = async (serviceId, subserviceId, variants, showToast = true) => {
+export const addSubserviceProducts = async (
+  serviceId,
+  subserviceId,
+  variants,
+  showToast = true,
+) => {
   const tid = showToast ? toast.loading("Mapping items to subservice...") : null;
   try {
     const response = await axiosInstance.post(
@@ -165,11 +166,16 @@ export const addSubserviceProducts = async (serviceId, subserviceId, variants, s
 };
 
 // 6.5 Remove Variant from Subservice
-export const removeSubserviceProduct = async (serviceId, subserviceId, variantId, showToast = true) => {
+export const removeSubserviceProduct = async (
+  serviceId,
+  subserviceId,
+  variantId,
+  showToast = true,
+) => {
   const tid = showToast ? toast.loading("Removing mapping...") : null;
   try {
     const response = await axiosInstance.delete(
-      API_ENDPOINTS.REMOVE_SUB_PRODUCT(serviceId, subserviceId, variantId)
+      API_ENDPOINTS.REMOVE_SUB_PRODUCT(serviceId, subserviceId, variantId),
     );
     if (showToast) toast.success("Successfully removed!", { id: tid });
     return response.data;
@@ -180,12 +186,18 @@ export const removeSubserviceProduct = async (serviceId, subserviceId, variantId
 };
 
 // 6.6 Update Variant in Subservice (PATCH)
-export const updateSubserviceVariant = async (serviceId, subserviceId, variantId, metadata, showToast = true) => {
+export const updateSubserviceVariant = async (
+  serviceId,
+  subserviceId,
+  variantId,
+  metadata,
+  showToast = true,
+) => {
   const tid = showToast ? toast.loading("Updating variant...") : null;
   try {
     const response = await axiosInstance.patch(
       API_ENDPOINTS.UPDATE_SUB_VARIANT(serviceId, subserviceId, variantId),
-      metadata
+      metadata,
     );
     if (showToast) toast.success("Variant updated!", { id: tid });
     return response.data;
@@ -225,7 +237,7 @@ export const fetchServiceDiagnostics = async (serviceId) => {
     const response = await axiosInstance.get(`${API_ENDPOINTS.SERVICE_DIAGNOSTICS(serviceId)}`);
     return response.data?.data || response.data;
   } catch (error) {
-    console.error('Fetch Service Diagnostics Error:', error);
+    console.error("Fetch Service Diagnostics Error:", error);
     throw error;
   }
 };
@@ -237,10 +249,7 @@ export const updateServiceStatusAPI = async (id, payload, isChecking = false) =>
     : toast.loading("Updating service status...");
 
   try {
-    const response = await axiosInstance.patch(
-      API_ENDPOINTS.UPDATE_SERVICE_STATUS(id),
-      payload,
-    );
+    const response = await axiosInstance.patch(API_ENDPOINTS.UPDATE_SERVICE_STATUS(id), payload);
 
     if (isChecking) {
       toast.dismiss(tid);
@@ -259,10 +268,9 @@ export const updateServiceStatusAPI = async (id, payload, isChecking = false) =>
 export const addServiceLocations = async (serviceId, locationIds) => {
   const tid = toast.loading("Adding locations to service...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.ADD_LOCATIONS_TO_SERVICE(serviceId),
-      { locations: locationIds }
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.ADD_LOCATIONS_TO_SERVICE(serviceId), {
+      locations: locationIds,
+    });
     toast.success("Locations added successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -276,7 +284,7 @@ export const removeServiceLocation = async (serviceId, locationId) => {
   const tid = toast.loading("Removing location from service...");
   try {
     const response = await axiosInstance.delete(
-      API_ENDPOINTS.REMOVE_LOCATION_FROM_SERVICE(serviceId, locationId)
+      API_ENDPOINTS.REMOVE_LOCATION_FROM_SERVICE(serviceId, locationId),
     );
     toast.success("Location removed!", { id: tid });
     return response.data;
@@ -290,10 +298,9 @@ export const removeServiceLocation = async (serviceId, locationId) => {
 export const addServiceTiers = async (serviceId, tierIds) => {
   const tid = toast.loading("Adding tiers to service...");
   try {
-    const response = await axiosInstance.post(
-      API_ENDPOINTS.ADD_TIERS_TO_SERVICE(serviceId),
-      { tiers: tierIds }
-    );
+    const response = await axiosInstance.post(API_ENDPOINTS.ADD_TIERS_TO_SERVICE(serviceId), {
+      tiers: tierIds,
+    });
     toast.success("Tiers added successfully!", { id: tid });
     return response.data;
   } catch (error) {
@@ -307,7 +314,7 @@ export const removeServiceTier = async (serviceId, tierId) => {
   const tid = toast.loading("Removing tier from service...");
   try {
     const response = await axiosInstance.delete(
-      API_ENDPOINTS.REMOVE_TIER_FROM_SERVICE(serviceId, tierId)
+      API_ENDPOINTS.REMOVE_TIER_FROM_SERVICE(serviceId, tierId),
     );
     toast.success("Tier removed!", { id: tid });
     return response.data;
@@ -322,23 +329,37 @@ export const bulkCreateServiceComponents = async (data, isDelete = false) => {
   const tid = toast.loading(isDelete ? "Removing component..." : "Saving service components...");
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_COMPONENTS, data);
-    toast.success(isDelete ? "Component removed!" : "Service components saved successfully!", { id: tid });
+    toast.success(isDelete ? "Component removed!" : "Service components saved successfully!", {
+      id: tid,
+    });
     return response.data;
   } catch (error) {
-    toast.error(handleError(error, isDelete ? "Failed to remove component" : "Failed to save components"), { id: tid });
+    toast.error(
+      handleError(error, isDelete ? "Failed to remove component" : "Failed to save components"),
+      { id: tid },
+    );
     throw error;
   }
 };
 
 // 14. Bulk Update Service Pricing
 export const bulkUpdateServicePricing = async (data, isDelete = false, showToast = true) => {
-  const tid = showToast ? toast.loading(isDelete ? "Removing pricing..." : "Updating service pricing...") : null;
+  const tid = showToast
+    ? toast.loading(isDelete ? "Removing pricing..." : "Updating service pricing...")
+    : null;
   try {
     const response = await axiosInstance.post(API_ENDPOINTS.BULK_SERVICE_PRICING, data);
-    if (showToast) toast.success(isDelete ? "Pricing removed!" : "Service pricing updated successfully!", { id: tid });
+    if (showToast)
+      toast.success(isDelete ? "Pricing removed!" : "Service pricing updated successfully!", {
+        id: tid,
+      });
     return response.data;
   } catch (error) {
-    if (showToast) toast.error(handleError(error, isDelete ? "Failed to remove pricing" : "Failed to update pricing"), { id: tid });
+    if (showToast)
+      toast.error(
+        handleError(error, isDelete ? "Failed to remove pricing" : "Failed to update pricing"),
+        { id: tid },
+      );
     throw error;
   }
 };
@@ -370,7 +391,9 @@ export const fetchServiceFullPricing = async (serviceId) => {
 // 15. Get Service Components by Tier
 export const fetchServiceComponentsByTier = async (serviceId, tierId) => {
   try {
-    const response = await axiosInstance.get(API_ENDPOINTS.GET_SERVICE_COMPONENTS_BY_TIER(serviceId, tierId));
+    const response = await axiosInstance.get(
+      API_ENDPOINTS.GET_SERVICE_COMPONENTS_BY_TIER(serviceId, tierId),
+    );
     return response.data?.data || response.data || [];
   } catch (error) {
     console.error("Fetch Service Components Error:", error);

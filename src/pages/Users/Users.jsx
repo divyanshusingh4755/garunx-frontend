@@ -13,8 +13,13 @@ import styles from "./users.module.css";
 import listStyles from "../../styles/listing.module.css";
 import commonStyles from "../../styles/manageLayout.module.css";
 import {
-  emptyFilters, normalizeFilters, loadUserPage, userId,
-  pageUserIds, selectedPageIds, exportUserIds,
+  emptyFilters,
+  normalizeFilters,
+  loadUserPage,
+  userId,
+  pageUserIds,
+  selectedPageIds,
+  exportUserIds,
 } from "./usersListData";
 import SearchInput from "../../components/UI/SearchInput/SearchInput";
 import useDebouncedSearch from "../../hooks/useDebouncedSearch";
@@ -31,25 +36,28 @@ const MASTER_USER_COLUMNS = {
 const formatDate = (dateStr) => {
   if (!dateStr) return "—";
   const date = new Date(dateStr?.$date || dateStr);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-  });
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
 };
 
-const lookupPhone = async (phone) => (await axiosInstance.get(
-  `/auth/get-user-by-email-or-phone/${encodeURIComponent(phone)}`,
-  { params: { role: "USER" } }
-)).data;
+const lookupPhone = async (phone) =>
+  (
+    await axiosInstance.get(`/auth/get-user-by-email-or-phone/${encodeURIComponent(phone)}`, {
+      params: { role: "USER" },
+    })
+  ).data;
 
 const Users = () => {
   const { canAccess } = usePermission();
 
-  const canManageStatus =
-    canAccess("user.status");
+  const canManageStatus = canAccess("user.status");
 
-  const canExport =
-    canAccess("user.read") &&
-    canAccess("user.export");
+  const canExport = canAccess("user.read") && canAccess("user.export");
   const queryClient = useQueryClient();
   const [activeStatus, setActiveStatus] = useState("All");
   const [page, setPage] = useState(1);
@@ -61,7 +69,11 @@ const Users = () => {
   const [appliedFilters, setAppliedFilters] = useState(emptyFilters);
   const [selectedIds, setSelectedIds] = useState([]);
   const [isExporting, setIsExporting] = useState(false);
-  const { search: quickSearch, setSearch: setQuickSearch, submitSearch } = useDebouncedSearch({
+  const {
+    search: quickSearch,
+    setSearch: setQuickSearch,
+    submitSearch,
+  } = useDebouncedSearch({
     delay: 400,
     onSearch: (value) => {
       setAppliedFilters((previous) => ({ ...previous, search: value }));
@@ -73,9 +85,16 @@ const Users = () => {
 
   const usersQuery = useQuery({
     queryKey: ["users", page, activeStatus, appliedFilters, sortConfig],
-    queryFn: () => loadUserPage({
-      page, status: activeStatus, filters: appliedFilters, sort: sortConfig,
-    }, { fetchUsers, lookupPhone }),
+    queryFn: () =>
+      loadUserPage(
+        {
+          page,
+          status: activeStatus,
+          filters: appliedFilters,
+          sort: sortConfig,
+        },
+        { fetchUsers, lookupPhone },
+      ),
     retry: false,
   });
 
@@ -98,18 +117,24 @@ const Users = () => {
       return response.data;
     },
     onSuccess: async (data, { id, currentStatus }) => {
-      setSelectedIds(previous => previous.filter(selectedId => selectedId !== id));
+      setSelectedIds((previous) => previous.filter((selectedId) => selectedId !== id));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["users"] }),
         queryClient.invalidateQueries({ queryKey: ["user", id] }),
       ]);
       toast.success(data.message || (currentStatus ? "User deactivated" : "User activated"));
     },
-    onError: (error) => toast.error(error.response?.data?.message || error.message || "Failed to update account status"),
+    onError: (error) =>
+      toast.error(
+        error.response?.data?.message || error.message || "Failed to update account status",
+      ),
   });
   const busy = usersQuery.isFetching || usersQuery.isError || mutation.isPending || isExporting;
 
-  const resetPage = () => { setPage(1); setSelectedIds([]); };
+  const resetPage = () => {
+    setPage(1);
+    setSelectedIds([]);
+  };
   const applyFilters = (filters) => {
     const normalized = normalizeFilters(filters);
     // Synchronize the quick-search input and cancel pending searches.
@@ -126,8 +151,14 @@ const Users = () => {
       toast("Created On is currently supported newest first only.");
       return;
     }
-    setSortConfig(previous => ({
-      key, direction: key === "createdAt" ? "desc" : previous.key === key && previous.direction === "asc" ? "desc" : "asc",
+    setSortConfig((previous) => ({
+      key,
+      direction:
+        key === "createdAt"
+          ? "desc"
+          : previous.key === key && previous.direction === "asc"
+            ? "desc"
+            : "asc",
     }));
     resetPage();
   };
@@ -158,47 +189,82 @@ const Users = () => {
   const allSelected = ids.length > 0 && selected.length === ids.length;
   const columns = [
     {
-      header: <input type="checkbox" aria-label="Select all users on this page"
-        checked={allSelected}
-        ref={element => { if (element) element.indeterminate = selected.length > 0 && !allSelected; }}
-        disabled={busy || !ids.length}
-        onChange={e => setSelectedIds(e.target.checked ? ids : [])} />,
-      render: row => {
+      header: (
+        <input
+          type="checkbox"
+          aria-label="Select all users on this page"
+          checked={allSelected}
+          ref={(element) => {
+            if (element) element.indeterminate = selected.length > 0 && !allSelected;
+          }}
+          disabled={busy || !ids.length}
+          onChange={(e) => setSelectedIds(e.target.checked ? ids : [])}
+        />
+      ),
+      render: (row) => {
         const id = userId(row);
-        return <input type="checkbox" aria-label={`Select ${row.fullName || "user"}`}
-          checked={!!id && selected.includes(id)} disabled={busy || !id}
-          onChange={e => setSelectedIds(previous => e.target.checked
-            ? [...new Set([...previous, id])] : previous.filter(value => value !== id))} />;
+        return (
+          <input
+            type="checkbox"
+            aria-label={`Select ${row.fullName || "user"}`}
+            checked={!!id && selected.includes(id)}
+            disabled={busy || !id}
+            onChange={(e) =>
+              setSelectedIds((previous) =>
+                e.target.checked
+                  ? [...new Set([...previous, id])]
+                  : previous.filter((value) => value !== id),
+              )
+            }
+          />
+        );
       },
       width: "40px",
     },
-    ...Object.keys(MASTER_USER_COLUMNS).filter(key => visibleKeys.includes(key)).map(key => {
-      const config = { ...MASTER_USER_COLUMNS[key] };
-      if (key === "email") config.render = row => row.email || row.userEmail || "—";
-      if (key === "createdAt") config.render = row => formatDate(row.createdAt);
-      if (key === "fullName") config.render = row => userId(row)
-        ? <Link className={`${styles.clickableName} ${listStyles.userLink}`} to={`/users/${userId(row)}`}>{row.fullName || "Guest User"}</Link>
-        : <span>{row.fullName || "Guest User"}</span>;
-      return config;
-    }),
+    ...Object.keys(MASTER_USER_COLUMNS)
+      .filter((key) => visibleKeys.includes(key))
+      .map((key) => {
+        const config = { ...MASTER_USER_COLUMNS[key] };
+        if (key === "email") config.render = (row) => row.email || row.userEmail || "—";
+        if (key === "createdAt") config.render = (row) => formatDate(row.createdAt);
+        if (key === "fullName")
+          config.render = (row) =>
+            userId(row) ? (
+              <Link
+                className={`${styles.clickableName} ${listStyles.userLink}`}
+                to={`/users/${userId(row)}`}
+              >
+                {row.fullName || "Guest User"}
+              </Link>
+            ) : (
+              <span>{row.fullName || "Guest User"}</span>
+            );
+        return config;
+      }),
     {
       header: "Status",
-      render: row => typeof row.isActive === "boolean" ? (
-        <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
-          {row.isActive ? "Active" : "Inactive"}
-        </span>
-      ) : "—",
+      render: (row) =>
+        typeof row.isActive === "boolean" ? (
+          <span className={row.isActive ? styles.statusActive : styles.statusInactive}>
+            {row.isActive ? "Active" : "Inactive"}
+          </span>
+        ) : (
+          "—"
+        ),
     },
     {
       header: "Actions",
-      render: row => (
+      render: (row) => (
         <div className={commonStyles.actionBtns}>
           <PermissionGuard capability="user.status">
-            <button type="button" className={commonStyles.deleteBtn}
+            <button
+              type="button"
+              className={commonStyles.deleteBtn}
               title={row.isActive ? "Deactivate user" : "Activate user"}
               aria-label={row.isActive ? "Deactivate user" : "Activate user"}
               disabled={busy || !userId(row) || typeof row.isActive !== "boolean"}
-              onClick={() => handleStatus(row)}>
+              onClick={() => handleStatus(row)}
+            >
               {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#015F9D" />}
             </button>
           </PermissionGuard>
@@ -223,109 +289,212 @@ const Users = () => {
             className={listStyles.search}
           />
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
-            <button className={commonStyles.secondaryBtn} type="button" aria-expanded={showFilters}
+            <button
+              className={commonStyles.secondaryBtn}
+              type="button"
+              aria-expanded={showFilters}
               onClick={() => {
                 if (!showFilters) setTempFilters({ ...appliedFilters });
                 setShowFilters(!showFilters);
                 setShowColManager(false);
-              }}>
+              }}
+            >
               <Filter size={14} /> Filter
-              {(appliedFilters.search || appliedFilters.phoneNumber) && <span className={listStyles.activeFilterDot} />}
+              {(appliedFilters.search || appliedFilters.phoneNumber) && (
+                <span className={listStyles.activeFilterDot} />
+              )}
             </button>
-            {showFilters && <>
-              <div className={commonStyles.invisibleOverlay} onClick={closeFilters} />
-              <form className={`${commonStyles.filterPopup} ${listStyles.filterPopup}`}
-                onSubmit={e => { e.preventDefault(); applyFilters(tempFilters); }}>
-                <div className={commonStyles.popupHeader}>
-                  <span>Filter Users</span>
-                  <button type="button" className={listStyles.closeButton} aria-label="Close filters" onClick={closeFilters}><X size={14} /></button>
-                </div>
-                <div className={commonStyles.popupBody}>
-                  <div className={commonStyles.inputBox}>
-                    <label htmlFor="user-filter-search">Search Name or Email</label>
-                    <input id="user-filter-search" placeholder="e.g. Abhay" value={tempFilters.search}
-                      onChange={e => setTempFilters(previous => ({ ...previous, search: e.target.value }))} />
+            {showFilters && (
+              <>
+                <div className={commonStyles.invisibleOverlay} onClick={closeFilters} />
+                <form
+                  className={`${commonStyles.filterPopup} ${listStyles.filterPopup}`}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyFilters(tempFilters);
+                  }}
+                >
+                  <div className={commonStyles.popupHeader}>
+                    <span>Filter Users</span>
+                    <button
+                      type="button"
+                      className={listStyles.closeButton}
+                      aria-label="Close filters"
+                      onClick={closeFilters}
+                    >
+                      <X size={14} />
+                    </button>
                   </div>
-                  <div className={commonStyles.inputBox}>
-                    <label htmlFor="user-filter-phone">Phone Number</label>
-                    <input id="user-filter-phone" type="tel" placeholder="Exact registered number" value={tempFilters.phoneNumber}
-                      onChange={e => setTempFilters(previous => ({ ...previous, phoneNumber: e.target.value }))} />
+                  <div className={commonStyles.popupBody}>
+                    <div className={commonStyles.inputBox}>
+                      <label htmlFor="user-filter-search">Search Name or Email</label>
+                      <input
+                        id="user-filter-search"
+                        placeholder="e.g. Abhay"
+                        value={tempFilters.search}
+                        onChange={(e) =>
+                          setTempFilters((previous) => ({ ...previous, search: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className={commonStyles.inputBox}>
+                      <label htmlFor="user-filter-phone">Phone Number</label>
+                      <input
+                        id="user-filter-phone"
+                        type="tel"
+                        placeholder="Exact registered number"
+                        value={tempFilters.phoneNumber}
+                        onChange={(e) =>
+                          setTempFilters((previous) => ({
+                            ...previous,
+                            phoneNumber: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className={`${commonStyles.popupFooter} ${listStyles.filterFooter}`}>
-                  <button type="button" className={commonStyles.resetBtn} onClick={() => applyFilters(emptyFilters())}>Reset</button>
-                  <button type="submit" className={commonStyles.applyBtn}>Apply</button>
-                </div>
-              </form>
-            </>}
+                  <div className={`${commonStyles.popupFooter} ${listStyles.filterFooter}`}>
+                    <button
+                      type="button"
+                      className={commonStyles.resetBtn}
+                      onClick={() => applyFilters(emptyFilters())}
+                    >
+                      Reset
+                    </button>
+                    <button type="submit" className={commonStyles.applyBtn}>
+                      Apply
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
-          <PermissionGuard
-            capabilities={[
-              "user.read",
-              "user.export",
-            ]}
-            match="ALL"
-          >
-            <button type="button" className={commonStyles.secondaryBtn}
+          <PermissionGuard capabilities={["user.read", "user.export"]} match="ALL">
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
               disabled={busy || !exportIds.length}
               title={selected.length ? "Export selected users" : "Export current page"}
-              onClick={handleExport}>
-              <Download size={14} /> {isExporting ? "Exporting..." : selected.length ? `Export (${selected.length})` : "Export"}
-            </button></PermissionGuard>
+              onClick={handleExport}
+            >
+              <Download size={14} />{" "}
+              {isExporting
+                ? "Exporting..."
+                : selected.length
+                  ? `Export (${selected.length})`
+                  : "Export"}
+            </button>
+          </PermissionGuard>
           <div className={`${commonStyles.relative} ${listStyles.popupAnchor}`}>
-            <button type="button" className={commonStyles.secondaryBtn} aria-expanded={showColManager}
-              onClick={() => { setShowColManager(!showColManager); setShowFilters(false); }}>
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              aria-expanded={showColManager}
+              onClick={() => {
+                setShowColManager(!showColManager);
+                setShowFilters(false);
+              }}
+            >
               <Settings2 size={14} /> Settings
             </button>
-            {showColManager && <>
-              <div className={commonStyles.invisibleOverlay} onClick={() => setShowColManager(false)} />
-              <div className={`${commonStyles.colDropdown} ${listStyles.columnPopup}`}>
-                <div className={commonStyles.popupHeader}>
-                  <span>Manage Columns</span>
-                  <button type="button" className={listStyles.closeButton} aria-label="Close column settings" onClick={() => setShowColManager(false)}><X size={14} /></button>
+            {showColManager && (
+              <>
+                <div
+                  className={commonStyles.invisibleOverlay}
+                  onClick={() => setShowColManager(false)}
+                />
+                <div className={`${commonStyles.colDropdown} ${listStyles.columnPopup}`}>
+                  <div className={commonStyles.popupHeader}>
+                    <span>Manage Columns</span>
+                    <button
+                      type="button"
+                      className={listStyles.closeButton}
+                      aria-label="Close column settings"
+                      onClick={() => setShowColManager(false)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className={commonStyles.optionsList}>
+                    {Object.keys(MASTER_USER_COLUMNS).map((key) => (
+                      <label key={key} className={commonStyles.colOption}>
+                        <input
+                          type="checkbox"
+                          checked={visibleKeys.includes(key)}
+                          onChange={() =>
+                            setVisibleKeys((previous) =>
+                              previous.includes(key)
+                                ? previous.filter((value) => value !== key)
+                                : [...previous, key],
+                            )
+                          }
+                        />
+                        {MASTER_USER_COLUMNS[key].header}
+                      </label>
+                    ))}
+                  </div>
                 </div>
-                <div className={commonStyles.optionsList}>
-                  {Object.keys(MASTER_USER_COLUMNS).map(key => (
-                    <label key={key} className={commonStyles.colOption}>
-                      <input type="checkbox" checked={visibleKeys.includes(key)}
-                        onChange={() => setVisibleKeys(previous => previous.includes(key)
-                          ? previous.filter(value => value !== key) : [...previous, key])} />
-                      {MASTER_USER_COLUMNS[key].header}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </>}
+              </>
+            )}
           </div>
         </div>
       </div>
 
       <div className={commonStyles.tabs}>
-        {["All", "Active", "Inactive"].map(status => (
-          <button type="button" key={status} aria-pressed={activeStatus === status}
+        {["All", "Active", "Inactive"].map((status) => (
+          <button
+            type="button"
+            key={status}
+            aria-pressed={activeStatus === status}
             className={activeStatus === status ? commonStyles.tabActive : commonStyles.tab}
-            onClick={() => { setActiveStatus(status); resetPage(); }}>{status}</button>
+            onClick={() => {
+              setActiveStatus(status);
+              resetPage();
+            }}
+          >
+            {status}
+          </button>
         ))}
       </div>
 
       <div className={`${commonStyles.card} ${listStyles.card}`}>
         {usersQuery.isError && (
           <div className={listStyles.errorState} role="alert">
-            {usersQuery.data ? "Could not refresh users. Showing previous results." : "Could not load users."}
-            <button type="button" className={commonStyles.secondaryBtn} onClick={() => usersQuery.refetch()}>Retry</button>
+            {usersQuery.data
+              ? "Could not refresh users. Showing previous results."
+              : "Could not load users."}
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              onClick={() => usersQuery.refetch()}
+            >
+              Retry
+            </button>
           </div>
         )}
         {(!usersQuery.isError || usersQuery.data) && (
           <div className={`${listStyles.tableScroll} ${listStyles.selectionTable}`}>
-            <Table columns={columns} data={users} loading={usersQuery.isPending}
-              sortConfig={sortConfig} onSort={handleSort} />
+            <Table
+              columns={columns}
+              data={users}
+              loading={usersQuery.isPending}
+              sortConfig={sortConfig}
+              onSort={handleSort}
+            />
           </div>
         )}
         {usersQuery.data && (
           <div className={listStyles.paginationShell}>
-            <Pagination currentPage={usersQuery.data.page} totalPages={usersQuery.data.pages}
-              totalItems={usersQuery.data.total} itemName="users"
-              onPageChange={next => { setPage(next); setSelectedIds([]); }} />
+            <Pagination
+              currentPage={usersQuery.data.page}
+              totalPages={usersQuery.data.pages}
+              totalItems={usersQuery.data.total}
+              itemName="users"
+              onPageChange={(next) => {
+                setPage(next);
+                setSelectedIds([]);
+              }}
+            />
           </div>
         )}
       </div>

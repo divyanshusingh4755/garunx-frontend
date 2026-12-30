@@ -4,12 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PlusCircle, Trash2, Loader2, X, Check, ChevronRight } from "lucide-react";
 import Modal from "../../../../components/UI/Modal/Modal";
 import Table from "../../../../components/UI/Table/Table";
-import {
-  fetchAllTiersForSelection,
-} from "../../../../services/tierServices";
-import {
-  matchesTierSearch,
-} from "../../../catalogueSelection.mjs";
+import { fetchAllTiersForSelection } from "../../../../services/tierServices";
+import { matchesTierSearch } from "../../../catalogueSelection.mjs";
 import { addPackageTiers, deletePackageTier } from "../../../../services/packageServices";
 import styles from "../../packageDetail.module.css";
 import { toast } from "react-hot-toast";
@@ -28,7 +24,13 @@ const PackageTiers = ({ pkg }) => {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTierIds, setSelectedTierIds] = useState([]);
-  const { search: tierSearch, debouncedSearch: appliedTierSearch, setSearch: setTierSearch, submitSearch: submitTierSearch, clearSearch: clearTierSearch } = useDebouncedSearch({ delay: 400 });
+  const {
+    search: tierSearch,
+    debouncedSearch: appliedTierSearch,
+    setSearch: setTierSearch,
+    submitSearch: submitTierSearch,
+    clearSearch: clearTierSearch,
+  } = useDebouncedSearch({ delay: 400 });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -40,20 +42,14 @@ const PackageTiers = ({ pkg }) => {
     isError: isTiersError,
     refetch: refetchTiers,
   } = useQuery({
-    queryKey: [
-      "tiers",
-      "selection",
-    ],
+    queryKey: ["tiers", "selection"],
 
     queryFn: fetchAllTiersForSelection,
 
     staleTime: 60 * 1000,
   });
 
-  const allTiersList = useMemo(
-    () => allTiersRes?.data || allTiersRes || [],
-    [allTiersRes]
-  );
+  const allTiersList = useMemo(() => allTiersRes?.data || allTiersRes || [], [allTiersRes]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -73,7 +69,7 @@ const PackageTiers = ({ pkg }) => {
         const t = allTiersList.find((at) => findId(at) === id) || {};
         return {
           name: t.name || t.tierName || "",
-          tierId: id
+          tierId: id,
         };
       });
       const pkgId = pkg._id || pkg.id;
@@ -81,10 +77,7 @@ const PackageTiers = ({ pkg }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [
-          "packageDetail",
-          pkg._id || pkg.id
-        ],
+        queryKey: ["packageDetail", pkg._id || pkg.id],
       });
       setIsModalOpen(false);
       setSelectedTierIds([]);
@@ -101,20 +94,18 @@ const PackageTiers = ({ pkg }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [
-          "packageDetail",
-          pkg._id || pkg.id
-        ],
+        queryKey: ["packageDetail", pkg._id || pkg.id],
       });
     },
   });
 
   const handleOpenModal = () => {
-    if (!canAccess("package.manage_tiers")) { toast.error("Access denied"); return; }
+    if (!canAccess("package.manage_tiers")) {
+      toast.error("Access denied");
+      return;
+    }
     // Pre-fill with currently mapped tiers
-    const currentIds = mappedTiers
-      .map((t) => t.tierId || findId(t))
-      .filter(Boolean);
+    const currentIds = mappedTiers.map((t) => t.tierId || findId(t)).filter(Boolean);
     setSelectedTierIds(currentIds);
     clearTierSearch();
     setIsDropdownOpen(false);
@@ -123,37 +114,35 @@ const PackageTiers = ({ pkg }) => {
 
   const handleToggle = (tierId) => {
     setSelectedTierIds((prev) =>
-      prev.includes(tierId) ? prev.filter((i) => i !== tierId) : [...prev, tierId]
+      prev.includes(tierId) ? prev.filter((i) => i !== tierId) : [...prev, tierId],
     );
   };
 
   const handleDeleteTier = (tier) => {
-    if (!canAccess("package.manage_tiers")) { toast.error("Access denied"); return; }
+    if (!canAccess("package.manage_tiers")) {
+      toast.error("Access denied");
+      return;
+    }
     if (!window.confirm("Are you sure you want to remove this tier from the package?")) return;
     const tierId = findId(tier);
     deleteTierMutation.mutate(tierId);
   };
 
   const filteredList = useMemo(
-    () =>
-      allTiersList.filter(tier =>
-        matchesTierSearch(
-          tier,
-          appliedTierSearch
-        )
-      ),
+    () => allTiersList.filter((tier) => matchesTierSearch(tier, appliedTierSearch)),
 
-    [
-      allTiersList,
-      appliedTierSearch,
-    ]
+    [allTiersList, appliedTierSearch],
   );
 
   return (
     <div className={styles.tableWrapper}>
       <div className={styles.subSectionHeader}>
         <h3 className={styles.subSectionTitle}>Package Tiers</h3>
-        <button disabled={!canAccess("package.manage_tiers")} className={styles.addNewBtn} onClick={handleOpenModal}>
+        <button
+          disabled={!canAccess("package.manage_tiers")}
+          className={styles.addNewBtn}
+          onClick={handleOpenModal}
+        >
           <PlusCircle size={16} /> Manage Tiers
         </button>
       </div>
@@ -170,9 +159,7 @@ const PackageTiers = ({ pkg }) => {
             header: "Type",
             key: "type",
             render: (t) => (
-              <span style={{ textTransform: "capitalize" }}>
-                {t.type || "Standard"}
-              </span>
+              <span style={{ textTransform: "capitalize" }}>{t.type || "Standard"}</span>
             ),
           },
           {
@@ -199,7 +186,8 @@ const PackageTiers = ({ pkg }) => {
             key: "actions",
             render: (tier) => (
               <div style={{ display: "flex", gap: "8px" }}>
-                <button disabled={!canAccess("package.manage_tiers")}
+                <button
+                  disabled={!canAccess("package.manage_tiers")}
                   className={styles.deleteBtnTable}
                   title="Remove Tier"
                   onClick={() => handleDeleteTier(tier)}
@@ -208,7 +196,7 @@ const PackageTiers = ({ pkg }) => {
                 </button>
               </div>
             ),
-          }
+          },
         ]}
         data={mappedTiers}
       />
@@ -222,22 +210,13 @@ const PackageTiers = ({ pkg }) => {
           }}
           title="Manage Tiers"
         >
-          <div
-            className={styles.modalContent}
-            style={{ padding: "20px", position: "relative" }}
-          >
-            <label
-              className={styles.fieldLabel}
-              style={{ marginBottom: "10px", display: "block" }}
-            >
+          <div className={styles.modalContent} style={{ padding: "20px", position: "relative" }}>
+            <label className={styles.fieldLabel} style={{ marginBottom: "10px", display: "block" }}>
               Select tiers to add / remove
             </label>
 
             {/* Dropdown Trigger */}
-            <div
-              ref={dropdownRef}
-              style={{ position: "relative", marginBottom: "16px" }}
-            >
+            <div ref={dropdownRef} style={{ position: "relative", marginBottom: "16px" }}>
               <button
                 type="button"
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -456,7 +435,9 @@ const PackageTiers = ({ pkg }) => {
                 className={styles.addNewBtn}
                 style={{ padding: "10px 30px", borderRadius: "10px", minWidth: "120px" }}
                 disabled={saveTiersMutation.isPending}
-                onClick={() => saveTiersMutation.mutate({ tierIds: selectedTierIds, isDelete: false })}
+                onClick={() =>
+                  saveTiersMutation.mutate({ tierIds: selectedTierIds, isDelete: false })
+                }
               >
                 {saveTiersMutation.isPending ? (
                   <Loader2 className="gx-spin" size={18} />

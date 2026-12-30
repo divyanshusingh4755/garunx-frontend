@@ -1,14 +1,5 @@
 import React, { useState } from "react";
-import {
-  Tag,
-  Loader2,
-  Info,
-  Layers,
-  Hash,
-  Type,
-  Upload,
-  X
-} from "lucide-react";
+import { Tag, Loader2, Info, Layers, Hash, Type, Upload, X } from "lucide-react";
 import { uploadLocationImage } from "../../services/locationServices";
 import { createCategory, updateCategory } from "../../services/categoryServices";
 import styles from "./categoryForm.module.css";
@@ -33,7 +24,8 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
     setUploading(true);
     try {
       const res = await uploadLocationImage(file);
-      const finalUrl = res?.data?.url || res?.url || (typeof res?.data === "string" ? res.data : "");
+      const finalUrl =
+        res?.data?.url || res?.url || (typeof res?.data === "string" ? res.data : "");
       if (finalUrl) setImageUrl(finalUrl);
     } catch (err) {
       console.error("Image upload failed:", err);
@@ -44,11 +36,14 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
 
   const handleLabelChange = (e) => {
     const label = e.target.value;
-    const value = label.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    setFormData(prev => ({
+    const value = label
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "");
+    setFormData((prev) => ({
       ...prev,
       label,
-      value
+      value,
     }));
   };
 
@@ -115,7 +110,7 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
                   type="text"
                   required
                   disabled
-                  style={{ background: '#f8fafc', cursor: 'not-allowed' }}
+                  style={{ background: "#f8fafc", cursor: "not-allowed" }}
                   placeholder="e.g. ritual"
                   value={formData.value}
                 />
@@ -150,7 +145,11 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
             <div className="gx-section-header">
               <Info size={18} /> <span>MEDIA</span>
             </div>
-            <div className={styles.imageDropzone} data-form-dropzone onClick={() => !imageUrl && document.getElementById("catImageInput").click()}>
+            <div
+              className={styles.imageDropzone}
+              data-form-dropzone
+              onClick={() => !imageUrl && document.getElementById("catImageInput").click()}
+            >
               {uploading ? (
                 <Loader2 className="gx-spin" />
               ) : imageUrl ? (
@@ -170,7 +169,13 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
                   >
                     <X size={16} />
                   </button>
-                  <input id="catImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />
+                  <input
+                    id="catImageInput"
+                    type="file"
+                    hidden
+                    onChange={handleImageUpload}
+                    accept="image/*"
+                  />
                 </div>
               ) : (
                 <>
@@ -178,7 +183,15 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
                   <span>Upload Image</span>
                 </>
               )}
-              {!imageUrl && <input id="catImageInput" type="file" hidden onChange={handleImageUpload} accept="image/*" />}
+              {!imageUrl && (
+                <input
+                  id="catImageInput"
+                  type="file"
+                  hidden
+                  onChange={handleImageUpload}
+                  accept="image/*"
+                />
+              )}
             </div>
           </div>
         </div>
@@ -187,12 +200,14 @@ const CategoryForm = ({ editData, onClose, onSuccess }) => {
           <button type="button" onClick={onClose} className="gx-btn-neutral">
             Cancel
           </button>
-          <button
-            type="submit"
-            className="gx-btn-primary"
-            disabled={loading || uploading}
-          >
-            {loading ? <Loader2 className="gx-spin" size={18} /> : (editData ? "Update Category" : "Create Category")}
+          <button type="submit" className="gx-btn-primary" disabled={loading || uploading}>
+            {loading ? (
+              <Loader2 className="gx-spin" size={18} />
+            ) : editData ? (
+              "Update Category"
+            ) : (
+              "Create Category"
+            )}
           </button>
         </div>
       </form>

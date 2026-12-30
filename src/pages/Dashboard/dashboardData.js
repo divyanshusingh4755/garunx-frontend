@@ -103,19 +103,16 @@ export function bookingBuckets(range, now = new Date()) {
   });
 }
 
-export async function loadBookingTrends(buckets, fetchBookingCount) {
-  const counts = await Promise.all(
-    buckets.map(async ({ label, fromDate, toDate }) => {
-      const response = await fetchBookingCount({ page: 1, limit: 1, fromDate, toDate });
-      return { label, count: requireCount(response, response.total) };
-    }),
-  );
-  const max = Math.max(1, ...counts.map((item) => item.count));
-  const colors = ["#2563EB", "#E0E7FF", "#C7D2FE", "#3B82F6", "#BFDBFE", "#1D4ED8", "#60A5FA"];
-  return counts.map((item, i) => ({
+export function formatBookingTrends(trends = []) {
+  const max = Math.max(1, ...trends.map((item) => item.count));
+
+  return trends.map((item) => ({
     ...item,
+
     height: (item.count / max) * 100,
-    color: colors[i % colors.length],
+
+    color: "#3B82F6",
+
     value: `${item.count.toLocaleString("en-IN")} bookings`,
   }));
 }

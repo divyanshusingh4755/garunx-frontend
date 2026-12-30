@@ -9,6 +9,19 @@ export const navigationAccess = Object.freeze({
     "review.read_all",
     "booking.read",
     "user_query.read",
+    "family_tree.read_any",
+    "family_research.read",
+    "finance.overview_read",
+    "finance.refund_read",
+    "service.read",
+    "package.read",
+    "tier.read",
+    "location.read",
+    "city.read",
+    "state.read",
+    "referral_reward.read",
+    "coupon.read",
+    "audit.read",
   ],
   "/users": ["user.read"],
   "/coordinators": ["coordinator.read"],
@@ -61,7 +74,11 @@ export function matchesNavigationAccess(path, access) {
   }
 
   if (path === "/dashboard") {
-    return access.canAny(required);
+    return (
+      access.canAny(
+        required.filter((key) => key !== "audit.read" || isFeaturePathEnabled("/audit-logs")),
+      ) || access.canAll(["wallet.withdrawal.read", "wallet.withdrawal.approve"])
+    );
   }
 
   return access.canAll(required);

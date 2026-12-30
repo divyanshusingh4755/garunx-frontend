@@ -35,7 +35,7 @@ export function AccessDenied() {
       title="403 — Access Denied"
       message="You do not have permission to access this page. Contact your administrator if you need access."
     >
-      <Link to="/">Go to an available page</Link>
+      <Link to="/admin">Go to an available page</Link>
     </AccessState>
   );
 }

@@ -1,7 +1,7 @@
 import AuditLogs, { AuditDetail } from "./pages/AuditLogs/AuditLogs";
 import FinanceOverview from "./pages/Payment/FinanceOverview";
 import React from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 // Hooks
@@ -11,6 +11,7 @@ import { useAuth } from "./hooks/useAuth";
 // Components
 import Layout from "./layout/DashboardLayout/Layout";
 import Dashboard from "./pages/Dashboard/Dashboard";
+import Homepage from "./pages/Homepage/Homepage";
 import Users from "./pages/Users/Users";
 import UserDetail from "./pages/Users/UserDetail";
 import Login from "./pages/Auth/Login/Login";
@@ -64,6 +65,12 @@ import Wallets, { WalletDetail } from "./pages/Payment/Wallets";
 import WithdrawalDetail from "./pages/Payment/WithdrawalDetail";
 import ManagePayment from "./pages/Payment/ManagePayment";
 
+// Keep old homepage bookmarks working, including query parameters and anchors.
+function LegacyHomeRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: "/", search, hash }} replace />;
+}
+
 function App() {
   const { token, role } = useAuth();
 
@@ -101,13 +108,15 @@ function App() {
 
       <Routes>
         {/* Public Routes */}
+        <Route path="/" element={<Homepage />} />
+        <Route path="/home" element={<LegacyHomeRedirect />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Protected Group */}
         <Route element={getAuth() ? <Layout /> : <Navigate to="/login" replace />}>
-          <Route path="/" element={<AuthorizedLanding />} />
+          <Route path="/admin" element={<AuthorizedLanding />} />
           <Route
             path="/dashboard"
             element={
@@ -591,7 +600,7 @@ function App() {
         </Route>
 
         {/* Global Redirect */}
-        <Route path="*" element={<Navigate to={getAuth() ? "/" : "/login"} replace />} />
+        <Route path="*" element={<Navigate to={getAuth() ? "/admin" : "/login"} replace />} />
       </Routes>
     </Router>
   );

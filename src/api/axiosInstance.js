@@ -1,8 +1,7 @@
 import axios from "axios";
 import { readSession, writeTokens, clearSession, sameFamily } from "../utils/authSession";
 
-export const BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "https://garunx-backend.onrender.com/api";
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://api.garunx.com/api";
 const axiosInstance = axios.create({
   baseURL: BASE_URL,
   withCredentials: true,

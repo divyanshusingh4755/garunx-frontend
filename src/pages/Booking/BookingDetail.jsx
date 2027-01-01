@@ -2,8 +2,13 @@ import { usePermission } from "../../hooks/usePermission";
 import React, { useState } from "react";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import axiosInstance from "../../api/axiosInstance";
-import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
+import {
+  getBookingDetail,
+  getBookingSupplement,
+  bookingError,
+} from "../../services/bookingServices";
+import { BookingLifecycle, BookingActionPanel, BookingInvoice } from "./BookingOperations";
+import ops from "./bookingOperations.module.css";
 import FamilyTreeDetail from "../FamilyTree/Trees/FamilyTreeDetail";
 import { Edit, Check, ChevronDown, ChevronUp } from "lucide-react";
 import styles from "./bookingDetail.module.css";
@@ -116,6 +121,7 @@ const PaymentDistribution = ({ booking, renderRow }) => {
   const pricing = booking.pricing || {};
   const payment = booking.payment || {};
   const settlement = booking.coordinatorSettlement || {};
+  const { canAccess } = usePermission();
   const tax = pricing.taxSummary || {};
   const money = (value) => formatMoney(value, payment.currency);
   const rows = serviceRows(booking.entries);
@@ -196,7 +202,10 @@ const PaymentDistribution = ({ booking, renderRow }) => {
         {rows.length ? (
           <>
             <div className={styles.distributionTableWrap}>
-              <table className={`${styles.relatedTable} ${styles.commissionTable}`}>
+              <table
+                data-admin-table
+                className={`${styles.relatedTable} ${styles.commissionTable}`}
+              >
                 <thead>
                   <tr>
                     <th scope="col">Service</th>
@@ -272,7 +281,7 @@ const PaymentDistribution = ({ booking, renderRow }) => {
           {renderRow("Settlement Payable", money(settlement.payableAmount))}
           {renderRow(
             "Wallet Transaction ID",
-            settlement.walletTransactionId ? (
+            settlement.walletTransactionId && canAccess("finance.ledger_read") ? (
               <Link
                 style={{ color: "#1089cb", textDecoration: "none" }}
                 to={`/payments/transactions/${settlement.walletTransactionId}`}
@@ -280,12 +289,34 @@ const PaymentDistribution = ({ booking, renderRow }) => {
                 {settlement.walletTransactionId}
               </Link>
             ) : (
-              "—"
+              settlement.walletTransactionId || "—"
             ),
           )}
           {renderRow("Credited At", formatDate(settlement.creditedAt))}
           {renderRow("Reversed Amount", money(settlement.reversedAmount))}
           {renderRow("Reversed At", formatDate(settlement.reversedAt))}
+          {renderRow("Refund approved amount", money(settlement.refundApprovedAmount))}
+          {renderRow("Settlement completed at", formatDate(settlement.settledAt))}
+          {renderRow(
+            "Reversal ledger transactions",
+            (settlement.reversalWalletTransactionIds || []).length ? (
+              <div>
+                {settlement.reversalWalletTransactionIds.map((id) => (
+                  <div key={id}>
+                    {canAccess("finance.ledger_read") ? (
+                      <Link to={`/payments/transactions/${id}`}>{id}</Link>
+                    ) : (
+                      id
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              "—"
+            ),
+          )}
+          {canAccess("finance.refund_read") &&
+            renderRow("Payment incidents", <Link to="/payments/incidents">Review incidents</Link>)}
         </div>
         <p className={styles.distributionNote}>
           Wallet credit is not a bank payout. Withdrawals are managed separately.
@@ -294,7 +325,7 @@ const PaymentDistribution = ({ booking, renderRow }) => {
       <Accordion title="Refund History">
         {refunds.length ? (
           <div className={styles.distributionTableWrap}>
-            <table className={styles.relatedTable}>
+            <table data-admin-table className={styles.relatedTable}>
               <thead>
                 <tr>
                   <th>Refund ID</th>
@@ -338,93 +369,61 @@ const PaymentDistribution = ({ booking, renderRow }) => {
   );
 };
 
-const BookingDetail = () => {
+const BookingDetailContent = ({ id, initialTab }) => {
   const { canAccess } = usePermission();
   const canReadFamilyTree = canAccess("family_tree.read_any");
-  const { id } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(
-    searchParams.get("tab") === "payment" ? "Payment Distribution" : "Details",
-  );
-
-  const fetchBookingDetail = async (bookingId) => {
-    try {
-      const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_BOOKING_BY_ID(bookingId));
-      return response.data?.data || response.data;
-    } catch {
-      const response = await axiosInstance.get(`${BOOKING_ENDPOINTS.GET_ALL_BOOKINGS}?limit=1000`);
-      const bookings = response.data?.data || response.data || [];
-      const found = bookings.find((b) => b._id === bookingId);
-      if (!found) throw new Error("Booking not found");
-      return found;
-    }
-  };
-
-  const {
-    data: booking,
-    isLoading,
-    error,
-  } = useQuery({
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const detail = useQuery({
     queryKey: ["booking", id],
-    queryFn: () => fetchBookingDetail(id),
+    queryFn: () => getBookingDetail(id),
     enabled: !!id,
+    retry: false,
   });
-
-  const fetchBookingExecution = async (bookingId) => {
-    try {
-      const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_BOOKING_EXECUTION(bookingId));
-      return response.data?.data || response.data;
-    } catch (error) {
-      console.error("Failed to fetch execution status", error);
-      return null;
-    }
+  const raw = detail.data;
+  const supplement = useQuery({
+    queryKey: ["bookingSupplement", id, raw?.bookingReference],
+    queryFn: () => getBookingSupplement(id, raw.bookingReference),
+    enabled: Boolean(raw?.bookingReference),
+    retry: false,
+  });
+  // Keep the richer detail DTO (assignment request rounds, notes, etc.) and add only
+  // fields omitted by it. Never present stale supplement fields as actionable.
+  const extra = supplement.data;
+  const booking = raw && {
+    ...raw,
+    userId: raw.userId || extra?.userId,
+    beneficiaryUserId: raw.beneficiaryUserId || extra?.beneficiaryUserId,
+    bookingFor: raw.bookingFor || extra?.bookingFor,
+    lifecycleReview: extra?.lifecycleReview,
+    paymentExpiresAt: extra?.paymentExpiresAt,
+    payment: { ...raw.payment, reconciliationState: extra?.payment?.reconciliationState },
   };
-
-  const { data: executionData } = useQuery({
-    queryKey: ["bookingExecution", id],
-    queryFn: () => fetchBookingExecution(id),
-    enabled: !!id,
-  });
-
-  // The detail API omits the owner ID; the exact-reference list API retains it.
+  const refresh = async () => Promise.allSettled([detail.refetch(), supplement.refetch()]);
   const asId = (value) => {
     const candidate = typeof value === "string" ? value : value?._id;
     return typeof candidate === "string" && /^[a-f0-9]{24}$/i.test(candidate) ? candidate : null;
   };
-  const {
-    data: ownerBooking,
-    isLoading: isOwnerLoading,
-    isError: isOwnerError,
-    refetch: refetchOwner,
-  } = useQuery({
-    queryKey: ["bookingFamilyOwner", id, booking?.bookingReference],
-    enabled:
-      canReadFamilyTree &&
-      Boolean(
-        booking?.bookingReference &&
-        !asId(booking?.bookingFor === "OTHER" ? booking?.beneficiaryUserId : booking?.userId),
-      ),
-    queryFn: async () => {
-      const response = await axiosInstance.get(BOOKING_ENDPOINTS.GET_ALL_BOOKINGS, {
-        params: { bookingReference: booking.bookingReference, limit: 10, page: 1 },
-      });
-      const rows = response.data?.data;
-      const match =
-        Array.isArray(rows) && rows.find((row) => String(row._id || row.bookingId) === String(id));
-      if (!match) throw new Error("Booking owner could not be verified");
-      return match;
-    },
-    retry: false,
-  });
-  const bookingFor = booking?.bookingFor || ownerBooking?.bookingFor;
   const userId =
-    bookingFor === "OTHER"
-      ? asId(booking?.beneficiaryUserId) || asId(ownerBooking?.beneficiaryUserId)
-      : asId(booking?.userId) || asId(ownerBooking?.userId);
-
-  if (isLoading) return <Loader fullPage text="Loading Booking Details..." />;
-  if (error) return <div className={styles.errorState}>Failed to load booking details</div>;
+    booking?.bookingFor === "OTHER"
+      ? asId(booking?.beneficiaryUserId)
+      : booking?.bookingFor
+        ? asId(booking?.userId)
+        : null;
+  const isOwnerLoading = !userId && supplement.isLoading;
+  const isOwnerError = !userId && supplement.isError;
+  const refetchOwner = supplement.refetch;
+  if (detail.isLoading) return <Loader fullPage text="Loading Booking Details..." />;
+  if (detail.isError)
+    return (
+      <div className={ops.error} role="alert">
+        {bookingError(detail.error)}{" "}
+        <button className={ops.btn} onClick={() => detail.refetch()}>
+          Retry
+        </button>{" "}
+        <Link to="/bookings">All bookings</Link>
+      </div>
+    );
   if (!booking) return <div className={styles.errorState}>Booking not found</div>;
 
   // Render Information Row Helper
@@ -438,9 +437,15 @@ const BookingDetail = () => {
   );
 
   // Tabs structure
-  const tabs = ["Details", "Media & Gallery", "Family Tree", "Payment Distribution"].filter(
-    (tab) => tab !== "Family Tree" || canReadFamilyTree,
-  );
+  const tabs = [
+    "Details",
+    "Assignment & lifecycle",
+    "Review & resolution",
+    "Media & Gallery",
+    "Family Tree",
+    "Payment Distribution",
+    "Invoice",
+  ].filter((tab) => tab !== "Family Tree" || canReadFamilyTree);
 
   const MILESTONE_DEFINITIONS = [
     { code: "CREATED", label: "Booking Created", icon: <Check size={16} /> },
@@ -464,6 +469,16 @@ const BookingDetail = () => {
 
   return (
     <div className={styles.container}>
+      <div className={ops.header} style={{ marginBottom: 14 }}>
+        <div>
+          <Link to="/bookings">All bookings</Link>
+          <h1>Booking {booking.bookingReference || id}</h1>
+          <div className={ops.sub}>{formatStatus(booking.status)}</div>
+        </div>
+        <button className={ops.btn} onClick={refresh}>
+          Refresh
+        </button>
+      </div>
       {/* Top Header Card - Milestone Progress */}
       <div className={styles.headerCard}>
         {/* <div className={styles.headerTop}>
@@ -471,7 +486,7 @@ const BookingDetail = () => {
             <div style={{ backgroundColor: "#015F9D", padding: "4px", borderRadius: "4px", display: "flex" }}>
               <Check size={16} color="white" />
             </div>
-            Booking ID : {booking.bookingReference || booking._id}
+            Booking ID : {booking.bookingReference || booking.bookingId || booking._id}
           </div>
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
             <button className={styles.editBtn}>
@@ -494,9 +509,7 @@ const BookingDetail = () => {
                 let lineClass = "";
 
                 const isCompleted =
-                  def.code === "CREATED" ||
-                  completedMilestoneCodes.includes(def.code) ||
-                  booking?.status === "COMPLETED";
+                  def.code === "CREATED" || completedMilestoneCodes.includes(def.code);
 
                 if (isCompleted) {
                   pillClass = styles.stepCompleted; // Green
@@ -547,12 +560,15 @@ const BookingDetail = () => {
           {/* Information Accordion */}
           <Accordion title="Information">
             <div className={styles.grid2Col}>
-              {renderRow("Booking ID", booking.bookingReference || booking._id)}
+              {renderRow(
+                "Booking ID",
+                booking.bookingReference || booking.bookingId || booking._id,
+              )}
               {renderRow(
                 "Description",
                 booking.cartSnapshot?.name || booking.services?.[0]?.name || "-",
               )}
-              {renderRow("Booking Channel", booking.channel || "Web")}
+              {renderRow("Booking Channel", booking.channel || "-")}
               {renderRow(
                 "Customer Name",
                 <span
@@ -580,16 +596,6 @@ const BookingDetail = () => {
             </div>
           </Accordion>
 
-          {/* Ratings & Feedback Accordion */}
-          <Accordion title="Ratings & Feedback" defaultOpen={false}>
-            <div className={styles.grid2Col}>
-              {renderRow("Customer Rating", "-")}
-              {renderRow("Employee Rating", "-")}
-              {renderRow("Customer Comment", "-")}
-              {renderRow("Employee Comment", "-")}
-            </div>
-          </Accordion>
-
           {/* Payment Detail Accordion */}
           <Accordion title="Payment Detail">
             <div className={styles.grid2Col}>
@@ -602,80 +608,14 @@ const BookingDetail = () => {
             </div>
           </Accordion>
 
-          {/* System Information Accordion */}
           <Accordion title="System Information">
             <div className={styles.grid2Col}>
-              {renderRow("Owner", booking.customerDetails?.name || "Kamal Sharma", true)}
-              {renderRow(
-                "Last Modified By",
-                booking.customerDetails?.name
-                  ? `${booking.customerDetails.name} ${new Date().toLocaleString()}`
-                  : "Kamal Sharma",
-                true,
-              )}
-              {renderRow("Created By", booking.customerDetails?.name || "Kamal Sharma", true)}
+              {renderRow("Created At", formatDate(booking.createdAt))}
+              {renderRow("Updated At", formatDate(booking.updatedAt))}
+              {renderRow("Owner", booking.userId?.fullName || booking.customerDetails?.name)}
+              {renderRow("Notes", booking.notes)}
             </div>
           </Accordion>
-
-          {/* Execution & Tracking Updates Accordion */}
-          {executionData && (
-            <Accordion title="Booking Tracking Updates">
-              <div className={styles.sectionBody}>
-                {executionData.updates && executionData.updates.length > 0 ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
-                    {executionData.updates.map((update, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          padding: "10px",
-                          background: "#f8fafc",
-                          borderRadius: "8px",
-                          borderLeft: "4px solid #015F9D",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            marginBottom: "5px",
-                          }}
-                        >
-                          <strong>{update.status || "Status Updated"}</strong>
-                          <span style={{ fontSize: "12px", color: "#64748b" }}>
-                            {update.timestamp ? new Date(update.timestamp).toLocaleString() : "-"}
-                          </span>
-                        </div>
-                        {update.notes && (
-                          <p style={{ margin: 0, fontSize: "14px", color: "#334155" }}>
-                            {update.notes}
-                          </p>
-                        )}
-                        {update.location && (
-                          <p
-                            style={{
-                              margin: 0,
-                              fontSize: "12px",
-                              color: "#64748b",
-                              marginTop: "4px",
-                            }}
-                          >
-                            Location: {update.location}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={{ color: "#64748B" }}>
-                    <p>
-                      Current Stage: {executionData.stage || booking?.execution?.stage || "N/A"}
-                    </p>
-                    <p>No tracking updates available yet.</p>
-                  </div>
-                )}
-              </div>
-            </Accordion>
-          )}
 
           {/* Execution & Completion Status Accordion */}
           {booking.execution && (
@@ -683,7 +623,7 @@ const BookingDetail = () => {
               <div className={styles.sectionBody}>
                 <div className={styles.grid2Col} style={{ marginBottom: "16px" }}>
                   {renderRow("Stage", booking.execution.stage)}
-                  {renderRow("Progress", `${booking.execution.progressPercentage || 0}%`)}
+                  {renderRow("Progress", `${booking.execution.progressPercentage ?? 0}%`)}
                   {renderRow(
                     "Started At",
                     booking.execution.startedAt
@@ -709,8 +649,13 @@ const BookingDetail = () => {
                 {/* Service-wise Status */}
                 {(() => {
                   const serviceExecutions = booking?.execution?.serviceExecutions || [];
-                  const allSelectedServices = (booking?.entries || []).flatMap(
-                    (entry) => entry?.packageConfiguration?.selectedServices || [],
+                  const allSelectedServices = (booking?.entries || []).flatMap((entry) =>
+                    entry.entryType === "SERVICE"
+                      ? [entry.serviceConfiguration].filter(Boolean)
+                      : [
+                          ...(entry?.packageConfiguration?.selectedServices || []),
+                          ...(entry?.packageConfiguration?.addonServices || []),
+                        ],
                   );
                   if (serviceExecutions.length === 0) return null;
                   return (
@@ -898,7 +843,7 @@ const BookingDetail = () => {
                           cursor: "pointer",
                           boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
                         }}
-                        onClick={() => window.open(imgUrl, "_blank")}
+                        onClick={() => window.open(imgUrl, "_blank", "noopener,noreferrer")}
                       >
                         <img
                           src={imgUrl}
@@ -926,95 +871,6 @@ const BookingDetail = () => {
           );
         })()}
 
-      {activeTab === "Related Records" && (
-        <div className={styles.tabContent}>
-          <div className={styles.quickLinksSection}>
-            <div className={styles.quickLinksTitle}>
-              Related List Quick Links <span style={{ color: "#94A3B8", fontSize: "12px" }}>ⓘ</span>
-            </div>
-            <div className={styles.quickLinksGrid}>
-              <span className={styles.quickLinkItem}>Customers (5)</span>
-              <span className={styles.quickLinkItem}>Employee (5)</span>
-              <span className={styles.quickLinkItem}>Packages (5)</span>
-              <span className={styles.quickLinkItem}>Booking Payments (0)</span>
-              <span className={styles.quickLinkItem}>Media Attachments (5)</span>
-              <span className={styles.quickLinkItem}>Media Gallery (5)</span>
-              <span className={styles.quickLinkItem}>Package Items (1)</span>
-            </div>
-          </div>
-
-          <div className={styles.relatedTableSection}>
-            <div className={styles.relatedTableHeader}>
-              <div className={styles.relatedTableTitle}>Customers (5)</div>
-              <button className={styles.newBtn}>New</button>
-            </div>
-            <table className={styles.relatedTable}>
-              <thead>
-                <tr>
-                  <th>Customer Id</th>
-                  <th>First Name</th>
-                  <th>Created By</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[1, 2, 3, 4].map((i) => (
-                  <tr key={i}>
-                    <td>
-                      <a href="#" className={styles.infoLink}>
-                        C-00{i}
-                      </a>
-                    </td>
-                    <td>Mushad</td>
-                    <td>
-                      <a href="#" className={styles.infoLink}>
-                        Kamal Sharma
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <a href="#" className={styles.viewAllLink}>
-              View All
-            </a>
-          </div>
-
-          <div className={styles.relatedTableSection}>
-            <div className={styles.relatedTableHeader}>
-              <div className={styles.relatedTableTitle}>Employee (5)</div>
-              <button className={styles.newBtn}>New</button>
-            </div>
-            <table className={styles.relatedTable}>
-              <thead>
-                <tr>
-                  <th>Employee Id</th>
-                  <th>Employee Name</th>
-                  <th>Employee Type</th>
-                  <th>First Name</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[1, 2, 3, 4].map((i) => (
-                  <tr key={i}>
-                    <td>
-                      <a href="#" className={styles.infoLink}>
-                        ED-00{i}
-                      </a>
-                    </td>
-                    <td>Mushad</td>
-                    <td>Permanent</td>
-                    <td>Saniya</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <a href="#" className={styles.viewAllLink}>
-              View All
-            </a>
-          </div>
-        </div>
-      )}
-
       {canReadFamilyTree && activeTab === "Family Tree" && (
         <div className={styles.tabContent}>
           {isOwnerLoading ? (
@@ -1036,11 +892,53 @@ const BookingDetail = () => {
         </div>
       )}
 
+      {activeTab === "Assignment & lifecycle" && (
+        <div className={styles.tabContent}>
+          <BookingLifecycle
+            key={id}
+            booking={booking}
+            supplement={{ ...supplement, isFetching: supplement.isFetching || detail.isFetching }}
+            refresh={refresh}
+          />
+        </div>
+      )}
+      {activeTab === "Review & resolution" && (
+        <div className={styles.tabContent}>
+          <div className={ops.page}>
+            <BookingActionPanel
+              key={id}
+              booking={booking}
+              supplement={{ ...supplement, isFetching: supplement.isFetching || detail.isFetching }}
+              refresh={refresh}
+              isReview
+            />
+          </div>
+        </div>
+      )}
+      {activeTab === "Invoice" && (
+        <div className={styles.tabContent}>
+          <BookingInvoice booking={booking} />
+        </div>
+      )}
       {activeTab === "Payment Distribution" && (
         <PaymentDistribution booking={booking} renderRow={renderRow} />
       )}
     </div>
   );
+};
+
+const BookingDetail = () => {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const tabMap = {
+    payment: "Payment Distribution",
+    review: "Review & resolution",
+    lifecycle: "Assignment & lifecycle",
+    invoice: "Invoice",
+  };
+  const initialTab = tabMap[searchParams.get("tab")] || "Details";
+
+  return <BookingDetailContent key={`${id}:${initialTab}`} id={id} initialTab={initialTab} />;
 };
 
 export default BookingDetail;

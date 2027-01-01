@@ -1,123 +1,122 @@
+import React, { useRef, useState } from "react";
 import { usePermission } from "../../hooks/usePermission";
-import React, { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
 import { createPolicy, updatePolicy } from "../../services/policyServices";
-import styles from "./policy.module.css";
-import { Loader2 } from "lucide-react";
+import { editable, isConflict } from "./policyLifecycle.mjs";
 import RichTextEditor from "../../components/UI/RichTextEditor";
+import { safePolicyEditorHtml } from "./policyEditorHtml";
+import styles from "./policy.module.css";
 
-const PolicyForm = ({ editData, onClose, onSuccess }) => {
+export default function PolicyForm({ editData, defaults, onClose, onSuccess, onConflict }) {
   const { canAccess } = usePermission();
-  const [formData, setFormData] = useState(() => ({
-    type: editData?.type || "TERMS",
-    userType: editData?.userType || "User",
+  const [form, setForm] = useState(() => ({
+    type: editData?.type || defaults?.type || "TERMS",
+    userType: editData?.userType || defaults?.userType || "User",
     title: editData?.title || "",
-    content: editData?.content || "",
+    content: safePolicyEditorHtml(editData?.content || ""),
   }));
-
-  const createMutation = useMutation({
-    mutationFn: createPolicy,
-    onSuccess: () => {
-      onSuccess();
-      onClose();
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (payload) => updatePolicy(editData._id?.$oid || editData._id, payload),
-    onSuccess: () => {
-      onSuccess();
-      onClose();
-    },
-  });
-
-  const handleSubmit = (e) => {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [stale, setStale] = useState(false);
+  const lock = useRef(false);
+  const allowed = editData
+    ? canAccess("policy.update") && editable(editData)
+    : canAccess("policy.create");
+  const change = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  async function submit(e) {
     e.preventDefault();
-    if (!canAccess(editData?._id ? "policy.update" : "policy.create")) return;
-    if (editData) {
-      updateMutation.mutate({ title: formData.title, content: formData.content });
-    } else {
-      createMutation.mutate(formData);
+    if (lock.current || stale || !allowed || !form.title.trim() || !form.content.trim()) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const content = safePolicyEditorHtml(form.content);
+      if (!content.trim()) throw new Error("Enter policy content before saving.");
+      const result = editData
+        ? await updatePolicy(editData, { title: form.title, content })
+        : await createPolicy({ ...form, content });
+      if (result?.success !== true)
+        throw new Error("The server did not confirm the save. Refresh before retrying.");
+      await onSuccess(result.data);
+    } catch (e) {
+      if (isConflict(e)) {
+        setStale(true);
+        onConflict?.();
+        setError(
+          "The version changed. Your unsaved text is retained; copy it if needed, cancel and reopen the latest version.",
+        );
+      } else {
+        setError(e.response?.data?.message || e.message || "Unable to save.");
+      }
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
-  };
-
-  const isPending = createMutation.isPending || updateMutation.isPending;
-
+  }
   return (
-    <div className={styles.formContainer} data-compact-form>
-      <form onSubmit={handleSubmit} className={styles.formGrid} data-form-grid>
-        <div data-form-row="pair" style={editData ? { display: "flex", gap: "15px" } : undefined}>
-          <div className={styles.field} data-form-field style={{ flex: 1 }}>
-            <label>Policy Type *</label>
+    <form className={styles.formGrid} onSubmit={submit}>
+      <fieldset disabled={busy || !allowed} className={styles.fieldset}>
+        <div className={styles.filters}>
+          <label className={styles.field}>
+            Policy type
             <select
-              value={formData.type}
-              disabled={Boolean(editData) || isPending}
-              title={editData ? "Policy type cannot be changed after creation" : undefined}
-              onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-              required
+              aria-label="Policy type"
+              disabled={!!editData}
+              value={form.type}
+              onChange={(e) => change("type", e.target.value)}
             >
-              <option value="TERMS">Terms and Conditions</option>
+              <option value="TERMS">Terms &amp; Conditions</option>
               <option value="PRIVACY">Privacy Policy</option>
               <option value="REFUND">Refund Policy</option>
             </select>
-          </div>
-
-          <div className={styles.field} data-form-field style={{ flex: 1 }}>
-            <label>User Type *</label>
+          </label>
+          <label className={styles.field}>
+            Audience
             <select
-              value={formData.userType}
-              disabled={Boolean(editData) || isPending}
-              title={editData ? "User type cannot be changed after creation" : undefined}
-              onChange={(e) => setFormData({ ...formData, userType: e.target.value })}
-              required
+              aria-label="Audience"
+              disabled={!!editData}
+              value={form.userType}
+              onChange={(e) => change("userType", e.target.value)}
             >
-              <option value="User">User</option>
-              <option value="Coordinator">Coordinator</option>
+              <option>User</option>
+              <option>Coordinator</option>
             </select>
-          </div>
+          </label>
         </div>
-
-        <div className={styles.field} data-form-field>
-          <label>Title *</label>
+        <label className={styles.field}>
+          Title
           <input
-            type="text"
-            placeholder="Enter policy title"
-            value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            aria-label="Title"
             required
+            value={form.title}
+            onChange={(e) => change("title", e.target.value)}
           />
+        </label>
+        <div className={styles.field} inert={busy || !allowed ? true : undefined}>
+          <label>Policy content</label>
+          <RichTextEditor value={form.content} onChange={(v) => change("content", v)} />
+          <small>
+            Formatting is limited to the safe content supported by the public policy page.
+          </small>
         </div>
-
-        <div className={styles.field} data-form-field>
-          <label>Content *</label>
-          <RichTextEditor
-            value={formData.content}
-            onChange={(newContent) => setFormData({ ...formData, content: newContent })}
-          />
-        </div>
-
-        <div className={styles.formActions} data-form-actions>
-          <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={isPending}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className={styles.submitBtn}
-            disabled={isPending || !formData.title || !formData.content}
-          >
-            {isPending ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                {editData ? "Updating..." : "Saving..."}
-              </>
-            ) : (
-              <>{editData ? "Update Policy" : "Save Policy"}</>
-            )}
-          </button>
-        </div>
-      </form>
-    </div>
+      </fieldset>
+      {editData?.lifecycleStatus === "REVIEWED" && (
+        <p className={styles.notice}>
+          Saving changes removes the existing review. The version must be reviewed again.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className={styles.problem}>
+          {error}
+        </p>
+      )}
+      <div className={styles.formActions}>
+        <button type="button" className={styles.cancelBtn} disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+        <button className={styles.submitBtn} disabled={busy || stale || !allowed}>
+          {busy ? "Saving…" : "Save draft"}
+        </button>
+      </div>
+    </form>
   );
-};
-
-export default PolicyForm;
+}

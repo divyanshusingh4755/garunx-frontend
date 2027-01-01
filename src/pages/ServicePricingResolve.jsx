@@ -290,7 +290,7 @@ const ServicePricingResolve = () => {
       </div>
 
       {currentComponents.length > 0 ? (
-        <table className={styles.table}>
+        <table data-admin-table className={styles.table}>
           <thead>
             <tr>
               <th>Component Name</th>

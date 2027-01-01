@@ -2,38 +2,175 @@
 .card {
   min-width: 0;
 }
+
 .table {
   flex: 0 0 auto;
 }
+
 .table table {
   height: auto !important;
   min-width: 860px;
 }
+
 .table table tbody,
 .table table tr {
   height: auto;
 }
+
 .table table td {
   height: 36px;
   padding: 4px 8px;
   vertical-align: middle;
   box-sizing: border-box;
 }
+
 .table table th {
   padding: 8px 10px;
 }
-.table table th:first-child,
-.table table td:first-child {
+
+.table.selection table th:first-child,
+.table.selection table td:first-child {
   width: 40px;
   text-align: center;
 }
+
 .code {
   overflow-wrap: anywhere;
 }
+
 .actions {
   gap: 6px;
   flex-wrap: nowrap;
 }
+
 .actions button {
   flex-shrink: 0;
+}
+
+.auditCard {
+  border: 1px solid #dce5ed;
+  border-radius: 10px;
+  background: #fff;
+  margin: 0 0 16px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.auditToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  color: #087aaf;
+  background: #f7fbfd;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.auditToggle span {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.auditToggle strong {
+  color: #172c41;
+  font-size: 14px;
+}
+
+.auditToggle small {
+  color: #607387;
+  font-size: 12px;
+}
+
+.auditBody {
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.auditSummary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.auditSummary div {
+  padding: 12px;
+  background: #f5f8fa;
+  border: 1px solid #e6edf3;
+  border-radius: 8px;
+  display: grid;
+  gap: 3px;
+}
+
+.auditSummary strong {
+  font-size: 22px;
+  color: #13304a;
+}
+
+.auditSummary span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.auditToolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.auditToolbar select {
+  width: auto;
+  max-width: 100%;
+}
+
+.auditIssues {
+  max-height: 295px;
+  overflow: auto;
+  border-top: 1px solid #e5edf3;
+}
+
+.auditIssue {
+  padding: 10px 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #e5edf3;
+}
+
+.auditIssue div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.auditIssue strong {
+  font-size: 13px;
+}
+
+.auditIssue small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.auditError {
+  color: #a22c2c;
+  font-size: 13px;
+}
+
+.auditSuccess {
+  color: #18754b;
+  font-size: 13px;
+}
+
+@media (max-width: 650px) {
+  .auditSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

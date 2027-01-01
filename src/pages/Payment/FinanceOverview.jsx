@@ -1,3 +1,4 @@
+import PermissionGuard from "../../components/RBAC/PermissionGuard";
 import FinanceReconciliation from "./FinanceReconciliation";
 import { paymentApiError } from "./paymentApiError";
 import React, { useState } from "react";
@@ -53,6 +54,9 @@ export default function FinanceOverview() {
   return (
     <main className={detail.page}>
       <h1>Financial Overview</h1>
+      <PermissionGuard capabilities={["finance.refund_read"]}>
+        <Link to="/payments/incidents">Review payment incidents</Link>
+      </PermissionGuard>
       <form
         className={styles.filters}
         onSubmit={(e) => {
@@ -188,6 +192,10 @@ export default function FinanceOverview() {
                   money(ledger("COORDINATOR_EARNING", "CREDIT")),
                   "/payments/transactions",
                 ],
+                [
+                  "Coordinator earning reversals",
+                  money(ledger("COORDINATOR_EARNING_REVERSAL", "DEBIT")),
+                ],
                 ["Withdrawal ledger debits", money(ledger("WITHDRAWAL", "DEBIT"))],
                 ["Booking refund credits", money(ledger("BOOKING_REFUND", "CREDIT"))],
                 [
@@ -200,7 +208,7 @@ export default function FinanceOverview() {
           <section className={detail.section}>
             <h2>Monthly financial activity</h2>
             <div className={detail.scroll}>
-              <table>
+              <table data-admin-table>
                 <thead>
                   <tr>
                     <th>Month</th>

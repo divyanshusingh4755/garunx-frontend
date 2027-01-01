@@ -95,7 +95,7 @@ export default function MenuManagement({ onBack }) {
           Save configuration
         </button>
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <table data-admin-table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
                 {[

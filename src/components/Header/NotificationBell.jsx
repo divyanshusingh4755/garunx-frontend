@@ -14,7 +14,7 @@ import {
 import styles from "./header.module.css";
 
 export default function NotificationBell() {
-  const { token } = useContext(AuthContext);
+  const { token, sessionKey } = useContext(AuthContext);
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -22,7 +22,7 @@ export default function NotificationBell() {
   const trigger = useRef(null);
   const client = useQueryClient();
   // Scope cache to the authenticated session; never share personal data across logins.
-  const scope = ["personal-notifications", token];
+  const scope = ["personal-notifications", sessionKey];
   const count = useQuery({
     queryKey: [...scope, "count"],
     queryFn: fetchUnreadNotificationCount,
@@ -33,15 +33,18 @@ export default function NotificationBell() {
   const list = useQuery({
     queryKey: [...scope, "list", page, unreadOnly],
 
-    queryFn: () =>
-      fetchMyNotifications({
+    queryFn: async () => {
+      const params = {
         page,
         limit: 10,
-
-        ...(unreadOnly && {
-          isRead: false,
-        }),
-      }),
+        ...(unreadOnly && { isRead: false }),
+      };
+      const response = await fetchMyNotifications(params);
+      const lastPage = Math.max(1, response?.pagination?.totalPages ?? 1);
+      return page > lastPage
+        ? fetchMyNotifications({ ...params, page: lastPage })
+        : response;
+    },
 
     enabled: !!token && open,
 
@@ -78,7 +81,11 @@ export default function NotificationBell() {
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
-  const unread = count.data?.unreadCount ?? list.data?.unreadCount;
+  const unread = count.isError
+    ? list.isError
+      ? undefined
+      : list.data?.unreadCount
+    : (count.data?.unreadCount ?? list.data?.unreadCount);
   const rows = list.data?.notifications ?? [];
   const totalPages = Math.max(1, list.data?.pagination?.totalPages ?? 1);
   const pageToShow = Math.min(page, totalPages);
@@ -152,6 +159,14 @@ export default function NotificationBell() {
               Mark all as read
             </button>
           </div>
+          {count.isError && !list.isError && (
+            <p role="alert" className={styles.notificationStatus}>
+              Unread count refresh failed.{" "}
+              <button type="button" onClick={() => count.refetch()}>
+                Retry count
+              </button>
+            </p>
+          )}
           {action.isError && (
             <p role="alert" className={styles.notificationStatus}>
               {action.error?.response?.data?.message ||

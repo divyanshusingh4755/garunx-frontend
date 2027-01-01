@@ -18,6 +18,8 @@ import commonStyles from "../../../../styles/manageLayout.module.css";
 
 import listing from "../../../../styles/listing.module.css";
 
+import styles from "../allFamilyTrees.module.css";
+
 const FamilyTreeLinkedUsers = ({ treeOwnerId, onViewMember }) => {
   // Shared search functionality.
   const {
@@ -128,15 +130,10 @@ const FamilyTreeLinkedUsers = ({ treeOwnerId, onViewMember }) => {
           <div className={commonStyles.actionBtns}>
             <button
               type="button"
-
               className={commonStyles.viewBtn}
-
               title="View Linked Family Member"
-
               aria-label="View Linked Family Member"
-
               disabled={!row.memberId}
-
               onClick={() => onViewMember(row.memberId)}
             >
               <Eye size={16} />
@@ -160,51 +157,29 @@ const FamilyTreeLinkedUsers = ({ treeOwnerId, onViewMember }) => {
         <div className={commonStyles.actions}>
           <SearchInput
             value={search}
-
             onChange={setSearch}
-
             onSearch={submitSearch}
-
             ariaLabel="Search linked family tree users"
-
             maxLength={120}
-
             className={listing.search}
           />
 
           <button
             type="button"
-
             className={commonStyles.secondaryBtn}
-
             disabled={query.isFetching}
-
             onClick={() => query.refetch()}
           >
-            <RefreshCw
-              size={16}
-
-              className={query.isFetching ? commonStyles.spin : ""}
-            />
+            <RefreshCw size={16} className={query.isFetching ? commonStyles.spin : ""} />
             Refresh
           </button>
         </div>
       </div>
 
-      <FamilyTreeTabState
-        query={query}
-
-        loadingText="Loading Linked Users..."
-      >
-        <div className={commonStyles.card}>
+      <FamilyTreeTabState query={query} loadingText="Loading Linked Users...">
+        <div className={`${commonStyles.card} ${styles.familyDataTable}`}>
           <div className={commonStyles.responsiveTable}>
-            <Table
-              columns={columns}
-
-              data={filteredUsers}
-
-              loading={query.isFetching}
-            />
+            <Table columns={columns} data={filteredUsers} loading={query.isFetching} />
           </div>
         </div>
       </FamilyTreeTabState>

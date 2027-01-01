@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "../../components/Navigation/Sidebar/Sidebar";
 import Header from "../../components/Header/Header";
 import styles from "./layout.module.css";
+import "../../styles/adminConsistency.css";
 
 const Layout = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -22,7 +23,7 @@ const Layout = () => {
 
       <div className={`${styles.mainWrapper} ${isCollapsed ? styles.expanded : ""}`}>
         <Header toggleSidebar={toggleSidebar} isCollapsed={isCollapsed} />
-        <main className={styles.content}>
+        <main className={styles.content} data-admin-shell>
           <Outlet />
         </main>
       </div>

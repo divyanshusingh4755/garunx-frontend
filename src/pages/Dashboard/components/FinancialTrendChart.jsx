@@ -133,7 +133,7 @@ export default function FinancialTrendChart({ data = [] }) {
         <summary>View monthly figures</summary>
 
         <div className={styles.financialChartScroll}>
-          <table className={styles.financialTable}>
+          <table data-admin-table className={styles.financialTable}>
             <thead>
               <tr>
                 <th>Month</th>

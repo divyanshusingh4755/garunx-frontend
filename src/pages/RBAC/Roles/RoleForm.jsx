@@ -5,7 +5,7 @@ import { Loader2, AlignLeft, Shield, Key } from "lucide-react";
 import {
   createRole,
   updateRole,
-  fetchAllPermissions,
+  fetchRolePermissionOptions,
   assignPermissionsToRole,
 } from "../../../services/rbacServices";
 import styles from "./roles.module.css";
@@ -24,9 +24,14 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
       ) || [],
   });
 
-  const { data: permissionsResponse, isLoading: permsLoading } = useQuery({
+  const {
+    data: permissionsResponse,
+    isLoading: permsLoading,
+    isError: permsError,
+  } = useQuery({
     queryKey: ["permissions_for_role"],
-    queryFn: () => fetchAllPermissions({ isActive: true }),
+    queryFn: fetchRolePermissionOptions,
+    retry: false,
   });
 
   const allPermissions = Array.isArray(permissionsResponse)
@@ -36,9 +41,9 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
   const mutation = useMutation({
     mutationFn: async (data) => {
       const payload = {
-        name: data.name,
-        key: data.key,
-        description: data.description,
+        name: data.name.trim(),
+        key: data.key.trim(),
+        description: data.description.trim(),
       };
 
       let roleId;
@@ -47,7 +52,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
         roleId = editData._id?.$oid || editData._id;
         result = await updateRole({ id: roleId, payload });
       } else {
-        result = await createRole(payload);
+        result = await createRole({ ...payload, permissions: data.permissions });
         roleId =
           result?.data?._id?.$oid ||
           result?.data?._id ||
@@ -56,11 +61,20 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
           result?.id;
       }
 
-      // Always assign permissions if we have a roleId
-      if (roleId) {
-        await assignPermissionsToRole({ id: roleId, permissions: data.permissions });
+      // Role creation already accepts the complete permission array.
+      if (roleId && editData?._id) {
+        await assignPermissionsToRole({
+          id: roleId,
+          permissions: data.permissions,
+          originalPermissions:
+            editData.permissions?.map((p) =>
+              typeof p === "string" ? p : p._id?.$oid || p._id || p.id,
+            ) || [],
+        });
       }
 
+      if (result?.success !== true)
+        throw new Error(result?.message || "Role change was not confirmed.");
       return result;
     },
     onSuccess: () => {
@@ -70,13 +84,20 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
       toast.success(editData?._id ? "Role updated successfully" : "Role created successfully");
     },
     onError: (err) => {
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
       toast.error(err?.response?.data?.message || err?.message || "Something went wrong");
     },
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!(canAccess("rbac.manage") && isSuperAdmin)) return;
+    if (
+      !(canAccess("rbac.manage") && isSuperAdmin) ||
+      permsLoading ||
+      permsError ||
+      mutation.isPending
+    )
+      return;
     if (!formData.name || !formData.key) {
       return toast.error("Name and Key are required");
     }
@@ -125,6 +146,9 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g. Admin Role"
+                  aria-label="Role name"
+                  minLength={2}
+                  maxLength={100}
                   required
                 />
               </div>
@@ -138,6 +162,8 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
                   value={formData.key}
                   onChange={(e) => setFormData({ ...formData, key: e.target.value.toUpperCase() })}
                   placeholder="e.g. ADMIN_ROLE"
+                  aria-label="Role key"
+                  pattern="[A-Z][A-Z0-9_]*"
                   required
                 />
               </div>
@@ -151,7 +177,7 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
                 rows="2"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                required
+                maxLength={500}
                 placeholder="Enter role description..."
               />
             </div>
@@ -160,7 +186,11 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
               <label style={editData ? { marginBottom: "10px", display: "block" } : undefined}>
                 <Shield size={14} /> ASSIGN PERMISSIONS
               </label>
-              {permsLoading ? (
+              {permsError ? (
+                <p role="alert">
+                  Unable to load the permission catalogue. Reopen the form to retry.
+                </p>
+              ) : permsLoading ? (
                 <Loader2 size={20} className="gx-spin" />
               ) : (
                 <div
@@ -191,13 +221,19 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
                       <input
                         type="checkbox"
                         checked={formData.permissions.includes(perm._id?.$oid || perm._id)}
+                        disabled={
+                          mutation.isPending ||
+                          (perm.isActive === false &&
+                            !formData.permissions.includes(perm._id?.$oid || perm._id))
+                        }
                         onChange={() => handlePermissionToggle(perm._id?.$oid || perm._id)}
                       />
                       {perm.name}
+                      {perm.isActive === false ? " (inactive)" : ""}
                     </label>
                   ))}
                   {allPermissions.length === 0 && (
-                    <span style={{ color: "#777" }}>No active permissions found.</span>
+                    <span style={{ color: "#777" }}>No permissions found.</span>
                   )}
                 </div>
               )}
@@ -213,7 +249,11 @@ const RoleForm = ({ editData, onClose, onSuccess }) => {
           <button type="button" onClick={onClose} className={styles.cancelBtn}>
             Cancel
           </button>
-          <button type="submit" disabled={mutation.isPending} className={styles.submitBtn}>
+          <button
+            type="submit"
+            disabled={mutation.isPending || permsLoading || permsError}
+            className={styles.submitBtn}
+          >
             {mutation.isPending ? (
               <>
                 <Loader2 size={16} className="gx-spin" /> Saving...

@@ -29,6 +29,7 @@ const ResearchRequests = () => {
   // --- UI States ---
   const [page, setPage] = useState(1);
   const [activeStatus, setActiveStatus] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
   const {
     search,
     debouncedSearch: appliedSearch,
@@ -48,6 +49,7 @@ const ResearchRequests = () => {
     limit: PAGE_LIMIT,
 
     status: activeStatus || undefined,
+    paymentStatus: paymentStatus || undefined,
 
     searchTerm: appliedSearch || undefined,
   };
@@ -60,7 +62,7 @@ const ResearchRequests = () => {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["familyResearchRequests", page, activeStatus, appliedSearch],
+    queryKey: ["familyResearchRequests", page, activeStatus, paymentStatus, appliedSearch],
 
     queryFn: () => fetchFamilyResearchRequests(requestParams),
 
@@ -199,6 +201,41 @@ const ResearchRequests = () => {
         ))}
       </div>
 
+      <div className={commonStyles.actions}>
+        <label>
+          <select
+            aria-label="Payment status"
+            className="gx-select"
+            value={paymentStatus}
+            onChange={(e) => {
+              setPaymentStatus(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All payments</option>
+            {["PENDING", "PAID", "FAILED", "REFUND_PENDING", "REFUNDED", "REFUND_FAILED"].map(
+              (v) => (
+                <option key={v} value={v}>
+                  {formatStatus(v)}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        <button
+          className={commonStyles.secondaryBtn}
+          disabled={isFetching}
+          onClick={() => refetch()}
+        >
+          Refresh
+        </button>
+        <button
+          className={commonStyles.secondaryBtn}
+          onClick={() => navigate("/family-tree/research-refunds")}
+        >
+          Research refunds
+        </button>
+      </div>
       {/* --- Research Requests Table --- */}
       <div className={`${commonStyles.card} ${listStyles.card}`}>
         {isError ? (

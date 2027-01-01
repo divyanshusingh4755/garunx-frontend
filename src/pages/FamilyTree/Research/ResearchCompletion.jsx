@@ -116,6 +116,14 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["familyResearchRequest", requestId] }),
         queryClient.invalidateQueries({ queryKey: ["familyResearchRequests"] }),
+        ...[
+          "familyTreeDetail",
+          "familyTreeMembers",
+          "familyTreeMemberDetail",
+          "familyTreeActivity",
+          "familyTreeDeleted",
+          "allFamilyTrees",
+        ].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
       ]);
     },
 
@@ -152,6 +160,14 @@ const ResearchCompletion = ({ request, requestId, operationLockRef }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["familyResearchRequest", requestId] }),
         queryClient.invalidateQueries({ queryKey: ["familyResearchRequests"] }),
+        ...[
+          "familyTreeDetail",
+          "familyTreeMembers",
+          "familyTreeMemberDetail",
+          "familyTreeActivity",
+          "familyTreeDeleted",
+          "allFamilyTrees",
+        ].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
       ]);
     },
 

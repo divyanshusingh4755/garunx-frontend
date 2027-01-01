@@ -142,7 +142,7 @@ export default function FinanceReconciliation() {
               : "Review the linked records before making any correction."}
           </p>
           <div className={detail.scroll}>
-            <table>
+            <table data-admin-table>
               <thead>
                 <tr>
                   <th>Record</th>

@@ -2,7 +2,7 @@ import { usePermission } from "../../hooks/usePermission";
 import { Link } from "react-router-dom";
 import listing from "../../styles/listing.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle, Clock, Banknote, XCircle, Download, Settings2, X } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -35,6 +35,21 @@ const MASTER_COLUMN_CONFIGS = {
 const ManagePayment = () => {
   const { canAccess } = usePermission();
   const queryClient = useQueryClient();
+  const actionLock = useRef(false);
+  const refreshFinance = () =>
+    Promise.allSettled(
+      [
+        "withdrawals",
+        "withdrawal-detail",
+        "finance-overview",
+        "finance-reconciliation",
+        "admin-ledger",
+        "admin-ledger-detail",
+        "admin-wallets",
+        "admin-wallet",
+        "admin-wallet-history",
+      ].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
+    );
   const [activeTab, setActiveTab] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [limit] = useState(17);
@@ -64,7 +79,7 @@ const ManagePayment = () => {
   const [paidModalState, setPaidModalState] = useState({
     isOpen: false,
     withdrawalId: null,
-    paymentMethod: "NEFT",
+    paymentMethod: "",
     paymentReference: "",
     adminNotes: "",
   });
@@ -118,7 +133,7 @@ const ManagePayment = () => {
     },
     onSuccess: () => {
       toast.success("Withdrawal Approved");
-      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
+      return refreshFinance();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -134,7 +149,7 @@ const ManagePayment = () => {
     onSuccess: () => {
       toast.success("Withdrawal Processing");
       setProcessingModalState((prev) => ({ ...prev, isOpen: false }));
-      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
+      return refreshFinance();
     },
     onError: (err) => toast.error(err.message || "Failed to mark as processing"),
   });
@@ -150,7 +165,7 @@ const ManagePayment = () => {
     onSuccess: () => {
       toast.success("Withdrawal marked as Paid");
       setPaidModalState((prev) => ({ ...prev, isOpen: false }));
-      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
+      return refreshFinance();
     },
     onError: (err) => toast.error(err.message || "Failed to mark withdrawal as paid"),
   });
@@ -166,11 +181,25 @@ const ManagePayment = () => {
     onSuccess: () => {
       toast.success("Withdrawal Rejected");
       setRejectModalState((prev) => ({ ...prev, isOpen: false }));
-      queryClient.invalidateQueries({ queryKey: ["withdrawals"] });
+      return refreshFinance();
     },
     onError: (err) => toast.error(err.message || "Failed to reject withdrawal"),
   });
 
+  const anyBusy =
+    approveMutation.isPending ||
+    processingMutation.isPending ||
+    paidMutation.isPending ||
+    rejectMutation.isPending;
+  const runAction = useCallback((mutation, payload) => {
+    if (actionLock.current || anyBusy || isFetching || isError) return;
+    actionLock.current = true;
+    mutation.mutate(payload, {
+      onSettled: () => {
+        actionLock.current = false;
+      },
+    });
+  }, [anyBusy, isFetching, isError]);
   const dynamicColumns = useMemo(() => {
     const cols = [];
     Object.keys(MASTER_COLUMN_CONFIGS)
@@ -300,7 +329,7 @@ const ManagePayment = () => {
       key: "actions",
       minWidth: "330px",
       render: (row) => {
-        const s = (row.status || "PENDING").toUpperCase();
+        const s = (row.status || "UNKNOWN").toUpperCase();
         const rowId =
           row._id?.$oid ||
           (typeof row._id === "string" ? row._id : "") ||
@@ -330,22 +359,23 @@ const ManagePayment = () => {
             </Link>
           );
         // Lifecycle status flags
-        const isPending = s === "PENDING" || !s;
+        const isPending = s === "PENDING";
         const isApproved = s === "APPROVED";
         const isProcessingState = s === "PROCESSING";
 
         // Workflow rules:
         // 1. Approve: only enabled when PENDING
-        const isApproveDisabled = isApproving || !isPending;
+        const isApproveDisabled = anyBusy || isFetching || isError || isApproving || !isPending;
 
         // 2. Processing: enabled only when APPROVED (cannot process before approval)
-        const isProcessingDisabled = isProcessing || !isApproved;
+        const isProcessingDisabled =
+          anyBusy || isFetching || isError || isProcessing || !isApproved;
 
         // 3. Paid: enabled when APPROVED or PROCESSING (cannot pay before approval)
-        const isPaidDisabled = isPaying || !isProcessingState;
+        const isPaidDisabled = anyBusy || isFetching || isError || isPaying || !isProcessingState;
 
         // 4. Reject: only enabled when PENDING (cannot reject once approved)
-        const isRejectDisabled = isRejecting || !isPending;
+        const isRejectDisabled = anyBusy || isFetching || isError || isRejecting || !isPending;
 
         return (
           <div
@@ -361,7 +391,11 @@ const ManagePayment = () => {
             {canAccess("wallet.withdrawal.approve") && (
               <button
                 onClick={() => {
-                  if (canAccess("wallet.withdrawal.approve")) approveMutation.mutate(rowId);
+                  if (
+                    canAccess("wallet.withdrawal.approve") &&
+                    window.confirm("Approve this withdrawal request?")
+                  )
+                    runAction(approveMutation, rowId);
                 }}
                 disabled={isApproveDisabled}
                 title={
@@ -438,7 +472,7 @@ const ManagePayment = () => {
                   setPaidModalState({
                     isOpen: true,
                     withdrawalId: rowId,
-                    paymentMethod: "NEFT",
+                    paymentMethod: "",
                     paymentReference: "",
                     adminNotes: "",
                   })
@@ -517,7 +551,18 @@ const ManagePayment = () => {
     });
 
     return cols;
-  }, [canAccess, visibleKeys, approveMutation, processingMutation, paidMutation, rejectMutation]);
+  }, [
+    canAccess,
+    visibleKeys,
+    approveMutation,
+    processingMutation,
+    paidMutation,
+    rejectMutation,
+    anyBusy,
+    isFetching,
+    isError,
+    runAction,
+  ]);
 
   const selection = useListingSelection(
     displayData,
@@ -561,13 +606,9 @@ const ManagePayment = () => {
           >
             <button
               type="button"
-
               className={commonStyles.secondaryBtn}
-
               disabled={selection.disabled || !visibleKeys.length}
-
               title={!visibleKeys.length ? "Select at least one export column" : selection.title}
-
               onClick={handleExport}
             >
               <Download size={14} />
@@ -683,9 +724,9 @@ const ManagePayment = () => {
           onSubmit={(e) => {
             e.preventDefault();
             if (!canAccess("wallet.withdrawal.process")) return;
-            processingMutation.mutate({
+            runAction(processingMutation, {
               id: processingModalState.withdrawalId,
-              adminNotes: processingModalState.adminNotes || "Transfer initiated",
+              adminNotes: processingModalState.adminNotes,
             });
           }}
           style={{ display: "flex", flexDirection: "column", gap: "14px", padding: "10px 0" }}
@@ -734,7 +775,7 @@ const ManagePayment = () => {
             </button>
             <button
               type="submit"
-              disabled={processingMutation.isPending}
+              disabled={anyBusy || isFetching || isError}
               className={commonStyles.primaryBtn}
               style={{
                 background: "#1089CB",
@@ -762,7 +803,13 @@ const ManagePayment = () => {
           onSubmit={(e) => {
             e.preventDefault();
             if (!canAccess("wallet.withdrawal.complete")) return;
-            paidMutation.mutate({
+            if (
+              !window.confirm(
+                "Confirm that the actual bank transfer has been completed and the reference is correct.",
+              )
+            )
+              return;
+            runAction(paidMutation, {
               id: paidModalState.withdrawalId,
               paymentMethod: paidModalState.paymentMethod,
               paymentReference: paidModalState.paymentReference,
@@ -800,11 +847,13 @@ const ManagePayment = () => {
                 background: "#fff",
               }}
             >
+              <option value="">Select actual method</option>
               <option value="NEFT">NEFT</option>
               <option value="IMPS">IMPS</option>
               <option value="RTGS">RTGS</option>
               <option value="UPI">UPI</option>
               <option value="BANK_TRANSFER">BANK TRANSFER</option>
+              <option value="OTHER">OTHER</option>
             </select>
           </div>
 
@@ -884,7 +933,7 @@ const ManagePayment = () => {
             </button>
             <button
               type="submit"
-              disabled={paidMutation.isPending}
+              disabled={anyBusy || isFetching || isError}
               className={commonStyles.primaryBtn}
               style={{
                 background: "#1089CB",
@@ -912,7 +961,7 @@ const ManagePayment = () => {
           onSubmit={(e) => {
             e.preventDefault();
             if (!canAccess("wallet.withdrawal.reject")) return;
-            rejectMutation.mutate({
+            runAction(rejectMutation, {
               id: rejectModalState.withdrawalId,
               reason: rejectModalState.reason,
               adminNotes: rejectModalState.adminNotes,
@@ -994,7 +1043,7 @@ const ManagePayment = () => {
             </button>
             <button
               type="submit"
-              disabled={rejectMutation.isPending}
+              disabled={anyBusy || isFetching || isError}
               className={commonStyles.primaryBtn}
               style={{
                 background: "#1089CB",

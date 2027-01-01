@@ -1,3 +1,4 @@
+import PaymentIncidents from "./pages/Payment/PaymentIncidents";
 import AuditLogs, { AuditDetail } from "./pages/AuditLogs/AuditLogs";
 import FinanceOverview from "./pages/Payment/FinanceOverview";
 import React from "react";
@@ -14,7 +15,7 @@ import Dashboard from "./pages/Dashboard/Dashboard";
 import Homepage from "./pages/Homepage/Homepage";
 import PublicPolicy from "./pages/PublicPolicy/PublicPolicy";
 import { PUBLIC_POLICIES } from "./pages/PublicPolicy/policyConfig";
-import HomepageAdmin from "./pages/HomepageAdmin/HomepageAdmin";
+import HomepageAdmin, { HomepageEnquiryInbox } from "./pages/HomepageAdmin/HomepageAdmin";
 import Users from "./pages/Users/Users";
 import UserDetail from "./pages/Users/UserDetail";
 import Login from "./pages/Auth/Login/Login";
@@ -47,6 +48,8 @@ import TierDetail from "./pages/Tier/TierDetail";
 import ManageItems from "./pages/Item/ManageItems";
 import BookingList from "./pages/Booking/BookingList";
 import BookingDetail from "./pages/Booking/BookingDetail";
+import BookingReviewQueue from "./pages/Booking/BookingReviewQueue";
+import CoordinatorSelectionSettings from "./pages/Booking/CoordinatorSelectionSettings";
 import ManagePolicy from "./pages/Policy/ManagePolicy";
 import ManageBanner from "./pages/Banner/ManageBanner";
 import ManageCoupon from "./pages/Coupon/ManageCoupon";
@@ -128,6 +131,14 @@ function App() {
             element={
               <ProtectedPage path="/homepage-management">
                 <HomepageAdmin />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/homepage-management/enquiries"
+            element={
+              <ProtectedPage path="/homepage-management/enquiries">
+                <HomepageEnquiryInbox />
               </ProtectedPage>
             }
           />
@@ -239,6 +250,22 @@ function App() {
             element={
               <ProtectedPage path="/bookings">
                 <BookingList />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/bookings/review"
+            element={
+              <ProtectedPage path="/bookings/review">
+                <BookingReviewQueue />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/bookings/settings"
+            element={
+              <ProtectedPage path="/bookings/settings">
+                <CoordinatorSelectionSettings />
               </ProtectedPage>
             }
           />
@@ -527,6 +554,7 @@ function App() {
                   "/payments/transactions",
                   "/payments/withdrawals",
                   "/payments/refunds",
+                  "/payments/incidents",
                 ]}
               />
             }
@@ -536,6 +564,14 @@ function App() {
             element={
               <ProtectedPage path="/payments/overview">
                 <FinanceOverview />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/payments/incidents"
+            element={
+              <ProtectedPage path="/payments/incidents">
+                <PaymentIncidents />
               </ProtectedPage>
             }
           />

@@ -5,7 +5,7 @@ import styles from "./table.module.css";
 const Table = ({ columns, data = [], sortConfig, onSort, className, loading = false }) => {
   return (
     <div className={`${styles.tableWrapper} ${className || ""}`}>
-      <table className={styles.customTable}>
+      <table data-admin-table className={styles.customTable}>
         <thead>
           <tr>
             {columns.map((col, i) => (
@@ -55,7 +55,7 @@ const Table = ({ columns, data = [], sortConfig, onSort, className, loading = fa
             data.map((row, i) => (
               <tr key={i}>
                 {columns.map((col, j) => (
-                  <td key={j}>{col.render ? col.render(row) : row[col.key] || "—"}</td>
+                  <td key={j}>{col.render ? col.render(row) : (row[col.key] ?? "—")}</td>
                 ))}
               </tr>
             ))

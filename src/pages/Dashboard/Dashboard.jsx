@@ -1,3 +1,4 @@
+import { readBookingFinancials } from "./dashboardContracts.mjs";
 import { createElement, lazy, Suspense, useRef, useState } from "react";
 import {
   LayoutDashboard,
@@ -100,6 +101,13 @@ const VIEWS = [
 
 function hasPartialError(data) {
   const sections = data?.data ?? data;
+  const financialSection = sections?.bookingFinancials ?? sections?.financials;
+  if (
+    financialSection &&
+    financialSection.status !== "forbidden" &&
+    readBookingFinancials(financialSection).status !== "complete"
+  )
+    return true;
   return Boolean(
     sections &&
     typeof sections === "object" &&
@@ -161,7 +169,16 @@ export default function Dashboard() {
   const activeQueries = active ? queries[active.id] : [];
   const lastUpdated = Math.min(...activeQueries.map((query) => query.dataUpdatedAt || 0));
   const hasError = activeQueries.some((query) => query.isError);
-  const hasPartial = activeQueries.some((query) => hasPartialError(query.data));
+  const financialMissing = (query, section) =>
+    Boolean(
+      query.data &&
+      canAccess("booking.read") &&
+      readBookingFinancials(section).status !== "complete",
+    );
+  const hasPartial =
+    activeQueries.some((query) => hasPartialError(query.data)) ||
+    (isActive("overview") && financialMissing(summary, summary.data?.data?.bookingFinancials)) ||
+    (isActive("bookings") && financialMissing(bookings, bookings.data?.financials));
   const updating = activeQueries.some((query) => query.isFetching);
   const refresh = async () => {
     if (refreshLock.current || !activeQueries.length) return;
@@ -171,7 +188,17 @@ export default function Dashboard() {
       const results = await refreshDashboardQueries(activeQueries);
       if (
         results.some(
-          (result) => result.status === "rejected" || hasPartialError(result.value?.data),
+          (result) =>
+            result.status === "rejected" ||
+            hasPartialError(result.value?.data) ||
+            (canAccess("booking.read") &&
+              result.value?.data &&
+              (result.value.data.data?.bookings
+                ? readBookingFinancials(result.value.data.data.bookingFinancials).status !==
+                  "complete"
+                : result.value.data.summary && isActive("bookings")
+                  ? readBookingFinancials(result.value.data.financials).status !== "complete"
+                  : false)),
         )
       )
         toast.error("Some data could not be refreshed.");

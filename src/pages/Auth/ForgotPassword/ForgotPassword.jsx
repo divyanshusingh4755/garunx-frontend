@@ -1,7 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
-import { forgotPassword, resetPassword, verifyOtp } from "../../../services/authServices";
+import {
+  forgotPassword,
+  resendPasswordOtp,
+  resetPassword,
+  verifyOtp,
+} from "../../../services/authServices";
+import { RECOVERY_COOLDOWN_MS, validRecoveryPassword } from "../../../utils/adminRecovery.mjs";
 import { toast } from "react-hot-toast";
 import Button from "../../../components/UI/Button/Button";
 import logo from "../../../assets/images/gx-logo.png";
@@ -11,84 +16,91 @@ export const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [userId, setUserId] = useState(null);
-  const [step, setStep] = useState(1); // 1: Email, 2: OTP, 3: New Password
+  const [grant, setGrant] = useState(null);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [step, setStep] = useState(1);
+  const [busy, setBusy] = useState("");
+  const busyRef = useRef(false);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(Date.now);
   const navigate = useNavigate();
+  const isBusy = Boolean(busy);
+  const seconds = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
 
-  // Each stage only advances when the auth service confirms a valid response.
-  const sendMutation = useMutation({
-    mutationFn: forgotPassword,
-    gcTime: 0,
-    onSuccess: () => setStep(2),
-  });
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    const ticker = setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= cooldownUntil) clearInterval(ticker);
+    }, 1000);
+    return () => clearInterval(ticker);
+  }, [cooldownUntil]);
 
-  const verifyMutation = useMutation({
-    mutationFn: verifyOtp,
-    gcTime: 0,
-    onSuccess: (response) => {
-      setUserId(response.data.userId);
+  // Keep the reset grant, password and OTP only in component memory.
+  const run = async (kind, operation) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(kind);
+    try {
+      await operation();
+    } catch {
+      /* Service already reports the backend error. */
+    } finally {
+      busyRef.current = false;
+      setBusy("");
+    }
+  };
+  const requestCode = async (resend = false) => {
+    if (resend && Date.now() < cooldownUntil) return;
+    await run(resend ? "resend" : "send", async () => {
+      const normalizedEmail = email.trim().toLowerCase();
+      await (resend ? resendPasswordOtp : forgotPassword)(normalizedEmail);
+      setEmail(normalizedEmail);
       setOtp("");
-      setStep(3);
-    },
-  });
-
-  const resetMutation = useMutation({
-    mutationFn: resetPassword,
-    gcTime: 0,
-    onSuccess: () => {
-      setNewPassword("");
-      navigate("/login", { replace: true });
-    },
-  });
-
-  const isBusy = sendMutation.isPending || verifyMutation.isPending || resetMutation.isPending;
-
+      setGrant(null);
+      setNow(Date.now());
+      setCooldownUntil(Date.now() + RECOVERY_COOLDOWN_MS);
+      setStep(2);
+    });
+  };
   const onSubmitEmail = (e) => {
     e.preventDefault();
-    if (isBusy) return;
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail) return;
-    setEmail(normalizedEmail);
-    sendMutation.mutate(normalizedEmail);
+    if (!email.trim() || Date.now() < cooldownUntil) return;
+    requestCode();
   };
-
   const onSubmitOTP = (e) => {
     e.preventDefault();
-    if (isBusy) return;
-    if (!/^\d{6}$/.test(otp)) {
-      toast.error("Please enter a six-digit verification code.");
-      return;
-    }
-    verifyMutation.mutate({ email, otp });
+    if (!/^\d{6}$/.test(otp)) return toast.error("Please enter a six-digit verification code.");
+    run("verify", async () => {
+      const response = await verifyOtp({ email, otp });
+      setGrant(response.data);
+      setOtp("");
+      setStep(3);
+    });
   };
-
   const onSubmitReset = (e) => {
     e.preventDefault();
-    if (isBusy || !userId) return;
-    if (
-      newPassword.length < 8 ||
-      !/[A-Z]/.test(newPassword) ||
-      !/[a-z]/.test(newPassword) ||
-      !/[0-9]/.test(newPassword)
-    ) {
-      toast.error(
+    if (!grant) return;
+    if (!validRecoveryPassword(newPassword))
+      return toast.error(
         "Password must include at least 8 characters, uppercase, lowercase and a number.",
       );
-      return;
-    }
-    resetMutation.mutate({ userId, newPassword });
+    if (newPassword !== confirmPassword) return toast.error("Passwords do not match.");
+    run("reset", async () => {
+      await resetPassword({ ...grant, newPassword });
+      setGrant(null);
+      setNewPassword("");
+      setConfirmPassword("");
+      navigate("/login", { replace: true });
+    });
   };
-
-  // Recover from an expired/invalid OTP or correct a mistyped email without
-  // automatically sending another request or retaining previous credentials.
   const startOver = () => {
-    if (isBusy) return;
-    sendMutation.reset();
-    verifyMutation.reset();
-    resetMutation.reset();
+    if (busyRef.current) return;
     setOtp("");
     setNewPassword("");
-    setUserId(null);
+    setConfirmPassword("");
+    setGrant(null);
     setStep(1);
   };
 
@@ -126,10 +138,14 @@ export const ForgotPassword = () => {
               <Button
                 type="submit"
                 className="recoverySubmit"
-                disabled={isBusy}
-                aria-busy={sendMutation.isPending}
+                disabled={isBusy || seconds > 0}
+                aria-busy={busy === "send"}
               >
-                {sendMutation.isPending ? "Sending OTP..." : "Send OTP"}
+                {busy === "send"
+                  ? "Requesting code..."
+                  : seconds
+                    ? `Request code in ${seconds}s`
+                    : "Send OTP"}
               </Button>
             </form>
           )}
@@ -138,7 +154,8 @@ export const ForgotPassword = () => {
           {step === 2 && (
             <form onSubmit={onSubmitOTP}>
               <p className="authSubtitle">
-                Enter the 6-digit verification code for <b>{email}</b>.
+                If an eligible admin account exists, a code will be sent to <b>{email}</b>. Enter
+                the six-digit code below.
               </p>
               <div className="inputGroup">
                 <input
@@ -162,11 +179,26 @@ export const ForgotPassword = () => {
                 type="submit"
                 className="recoverySubmit"
                 disabled={isBusy}
-                aria-busy={verifyMutation.isPending}
+                aria-busy={busy === "verify"}
               >
-                {verifyMutation.isPending ? "Verifying OTP..." : "Verify OTP"}
+                {busy === "verify" ? "Verifying OTP..." : "Verify OTP"}
               </Button>
             </form>
+          )}
+
+          {step === 2 && (
+            <button
+              type="button"
+              className="backLink recoveryRestart"
+              disabled={isBusy || seconds > 0}
+              onClick={() => requestCode(true)}
+            >
+              {busy === "resend"
+                ? "Requesting code..."
+                : seconds
+                  ? `Resend code in ${seconds}s`
+                  : "Resend code"}
+            </button>
           )}
 
           {/* STEP 3: NEW PASSWORD */}
@@ -192,13 +224,26 @@ export const ForgotPassword = () => {
                 />
                 <label htmlFor="recovery-password">New Password</label>
               </div>
+              <div className="inputGroup">
+                <input
+                  id="recovery-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  disabled={isBusy}
+                  value={confirmPassword}
+                  placeholder=" "
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+                <label htmlFor="recovery-confirm-password">Confirm Password</label>
+              </div>
               <Button
                 type="submit"
                 className="recoverySubmit"
                 disabled={isBusy}
-                aria-busy={resetMutation.isPending}
+                aria-busy={busy === "reset"}
               >
-                {resetMutation.isPending ? "Resetting password..." : "Reset Password"}
+                {busy === "reset" ? "Resetting password..." : "Reset Password"}
               </Button>
             </form>
           )}

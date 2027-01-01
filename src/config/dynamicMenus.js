@@ -383,6 +383,16 @@ export const defaults = [
     capabilities: [],
   },
   {
+    id: "/payments/incidents",
+    name: "Payment Incidents",
+    icon: "CreditCard",
+    path: "/payments/incidents",
+    parentId: "group-19",
+    order: 6,
+    enabled: true,
+    capabilities: [],
+  },
+  {
     id: "/faq",
     name: "FAQs",
     icon: "HelpCircle",

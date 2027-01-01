@@ -1,8 +1,8 @@
+import BookingFinancialCards from "./BookingFinancialCards";
 import {
   Users,
   UserCheck,
   CalendarCheck,
-  IndianRupee,
   Clock,
   Search,
   Network,
@@ -45,17 +45,6 @@ const METRICS = [
     subtitle: "All current booking records",
     icon: CalendarCheck,
     variant: "iconBookings",
-  },
-  {
-    key: "bookingValue",
-    label: "Paid booking value",
-    section: "bookings",
-    field: "fullyPaidBookingValue",
-    permission: "booking.read",
-    subtitle: "Fully paid bookings",
-    icon: IndianRupee,
-    variant: "iconRevenue",
-    currency: true,
   },
   {
     key: "pendingBookings",
@@ -124,7 +113,7 @@ export default function SummaryCards({ query }) {
 
   const summary = query.data?.data;
 
-  const primaryKeys = ["totalBookings", "bookingValue", "totalUsers", "totalCoordinators"];
+  const primaryKeys = ["totalBookings", "totalUsers", "totalCoordinators"];
   const primary = primaryKeys
     .map((key) => visibleMetrics.find((metric) => metric.key === key))
     .filter(Boolean);
@@ -164,6 +153,9 @@ export default function SummaryCards({ query }) {
       )}
       {secondary.length > 0 && (
         <div className={shell.secondaryMetrics}>{secondary.map(renderMetric)}</div>
+      )}
+      {canAccess("booking.read") && (
+        <BookingFinancialCards section={summary?.bookingFinancials} query={query} />
       )}
     </section>
   );

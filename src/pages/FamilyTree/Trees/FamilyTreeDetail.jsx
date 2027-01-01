@@ -1,3 +1,4 @@
+import TreeAdministration, { TreeIntegrity, TreeActivity } from "./tabs/TreeAdministration";
 import { usePermission } from "../../../hooks/usePermission";
 import React, { useMemo, useCallback, useState, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -48,6 +49,10 @@ const FAMILY_TREE_TABS = [
     label: "Members",
     value: "members",
   },
+  { label: "Manage members", value: "manage" },
+  { label: "Deleted members", value: "deleted" },
+  { label: "Activity history", value: "activity" },
+  { label: "Integrity", value: "integrity" },
   {
     label: "Owner Details",
     value: "owner",
@@ -346,11 +351,8 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
               >
                 <button
                   type="button"
-
                   className={commonStyles.secondaryBtn}
-
                   disabled={exportDisabled}
-
                   title={
                     exportLimitExceeded
                       ? "A maximum of 1000 family members can be exported at once"
@@ -360,7 +362,6 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
                           ? "No family members available for export"
                           : `Export ${exportableMemberIds.length} family members`
                   }
-
                   onClick={handleExport}
                 >
                   <Download size={16} />
@@ -459,6 +460,26 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
           </>
         )}
 
+        {["manage", "deleted"].includes(activeTab) && (
+          <TreeAdministration
+            key={treeOwnerId + activeTab}
+            owner={treeOwnerId}
+            tree={familyTree}
+            mode={activeTab}
+            refreshTree={refetch}
+            treeFetching={isFetching}
+          />
+        )}
+        {activeTab === "activity" && (
+          <TreeActivity
+            key={treeOwnerId}
+            owner={treeOwnerId}
+            nodes={(familyTree.nodes || []).filter((n) => !n.hidden && !n.data?.hidden)}
+          />
+        )}
+        {activeTab === "integrity" && (
+          <TreeIntegrity tree={familyTree} onViewMember={handleViewMember} />
+        )}
         {activeTab === "members" && (
           <FamilyTreeMembers
             key={treeOwnerId}
@@ -466,7 +487,13 @@ const FamilyTreeDetail = ({ ownerId, embedded = false }) => {
             onViewMember={handleViewMember}
           />
         )}
-        {activeTab === "owner" && <FamilyTreeOwner key={treeOwnerId} treeOwnerId={treeOwnerId} />}
+        {activeTab === "owner" && (
+          <FamilyTreeOwner
+            key={treeOwnerId}
+            treeOwnerId={treeOwnerId}
+            selfMember={familyTree?.nodes?.find((n) => n.id === familyTree?.selfMember?.id)?.data}
+          />
+        )}
         {activeTab === "linked-users" && (
           <FamilyTreeLinkedUsers
             key={treeOwnerId}

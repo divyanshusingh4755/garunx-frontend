@@ -4,7 +4,8 @@
    Since layout.module.css already has padding-left: 10px and header has padding: 0 15px,
    we set padding-left: 5px here so total left padding is exactly 15px to align with the header perfectly. */
 .pageContainer {
-  padding: 10px 5px 30px 5px; /* Aligns with header padding */
+  padding: 10px 5px 30px 5px;
+  /* Aligns with header padding */
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -79,9 +80,14 @@
   border: 1px solid #e0e5f2;
   padding: 8px 12px;
   border-radius: 8px;
-  font-weight: 400;
+  font-weight: 500;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
+  min-height: 36px;
+  box-sizing: border-box;
+  justify-content: center;
+  text-decoration: none;
+  line-height: 1.25;
   align-items: center;
   gap: 8px;
   font-size: 14px;
@@ -111,6 +117,7 @@
   font-weight: 600;
   transition: all 0.2s ease;
 }
+
 .backBtn:hover {
   background: #e2e8f0;
 }
@@ -259,6 +266,7 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }

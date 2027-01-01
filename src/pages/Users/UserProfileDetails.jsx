@@ -5,6 +5,7 @@ import { CheckCircle, XCircle, Landmark, FileCheck } from "lucide-react";
 import { verifyBankDocument, verifyUserDocuments } from "../../services/userServices";
 import styles from "./userDetail.module.css";
 import agentStyles from "./agentDetail.module.css";
+import { contactVerification } from "./contactVerification.mjs";
 import { verificationRules } from "./userVerificationRules";
 
 const value = (v) => (v == null || v === "" ? "N/A" : String(v));
@@ -67,6 +68,7 @@ export default function UserProfileDetails({ id, user, extraRows = [] }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState({});
+  const contacts = contactVerification(user);
   const bank = user.bankDocumentVerification || {};
   const identity = user.documentVerification || {};
   const mutation = useMutation({
@@ -170,7 +172,11 @@ export default function UserProfileDetails({ id, user, extraRows = [] }) {
               user.isActive === true ? "Active" : user.isActive === false ? "Inactive" : "N/A",
             ],
             ["Profile Complete", yesNo(user.isComplete)],
-            ["OTP Verified", yesNo(user.isOtpVerified)],
+            ["Registration OTP Verified", yesNo(user.isOtpVerified)],
+            ["Email Verification", contacts.emailStatus],
+            ["Mobile Verification", contacts.phoneStatus],
+            ["Both Contacts Verified", contacts.fullyVerified ? "Yes" : "No"],
+            ["Identity Verified", yesNo(user.isDocumentVerified)],
             ["Created On", date(user.createdAt)],
             ["Updated On", date(user.updatedAt)],
             ...extraRows,

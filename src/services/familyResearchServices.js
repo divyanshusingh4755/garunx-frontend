@@ -13,11 +13,15 @@ export const updateFamilyResearchPricing = async (payload) => {
 
 export const fetchFamilyResearchRequests = async (params = {}) => {
   const response = await axiosInstance.get(FAMILY_RESEARCH_ENDPOINTS.GET_ALL_REQUESTS, { params });
+  if (response.data?.success !== true || !Array.isArray(response.data?.data?.requests))
+    throw new Error("Invalid research request list response.");
   return response.data;
 };
 
 export const fetchFamilyResearchRequestById = async (requestId) => {
   const response = await axiosInstance.get(FAMILY_RESEARCH_ENDPOINTS.GET_REQUEST_BY_ID(requestId));
+  if (response.data?.success !== true || !response.data?.data)
+    throw new Error("Research request could not be loaded.");
   return response.data;
 };
 

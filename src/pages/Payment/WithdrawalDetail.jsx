@@ -54,7 +54,7 @@ export default function WithdrawalDetail() {
     b = d.destinationSnapshot || {};
   const transactions = (rows) => (
     <div className={styles.scroll}>
-      <table>
+      <table data-admin-table>
         <thead>
           <tr>
             {[

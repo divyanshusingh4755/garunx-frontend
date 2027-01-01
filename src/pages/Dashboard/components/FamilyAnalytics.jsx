@@ -93,7 +93,7 @@ function AccessRequestsTable({ data }) {
       </div>
 
       <div className={styles.coordinatorTableScroll}>
-        <table className={styles.coordinatorTable}>
+        <table data-admin-table className={styles.coordinatorTable}>
           <thead>
             <tr>
               <th scope="col">Status</th>

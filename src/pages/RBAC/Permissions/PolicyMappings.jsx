@@ -139,7 +139,7 @@ export default function PolicyMappings({ onBack }) {
                 ariaLabel="Search capabilities or permissions"
               />
               <div className={styles.tableWrap}>
-                <table className={styles.table}>
+                <table data-admin-table className={styles.table}>
                   <thead>
                     <tr>
                       <th>Capability</th>

@@ -1,0 +1,30 @@
+/* Admin data tables only. Keep the public website, charts, editors and print layout independent. */
+[data-admin-shell] [data-admin-table] {
+  width: 100%; border-collapse: collapse; text-align: left;
+  font-family: inherit; font-size: 14px; color: #1e293b;
+}
+[data-admin-shell] [data-admin-table] th {
+  background: #f8fafc; color: #475569; font-size: 12px;
+  font-weight: 600; line-height: 1.4; letter-spacing: .025em;
+  text-transform: uppercase; padding: 10px 12px;
+  border-bottom: 1px solid #dce4ec; vertical-align: middle;
+}
+[data-admin-shell] [data-admin-table] td {
+  font-size: 14px; line-height: 1.45; color: #1e293b;
+  height: 44px; padding: 8px 12px; vertical-align: middle;
+  border-bottom: 1px solid #e7edf2; overflow-wrap: anywhere;
+}
+[data-admin-shell] [data-admin-table] tbody tr:hover td { background: #f8fafc; }
+[data-admin-shell] [data-admin-table] td > :is(a,span,div,p,strong):not([class*="badge" i]):not([class*="status" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="action" i]):not([class*="muted" i]):not([class*="secondary" i]) {
+  font-size: 14px;
+}
+[data-admin-shell] [data-admin-table] td :is([class*="badge" i],[class*="status" i],[class*="chip" i],[class*="tag" i]) {font-size: 12px; line-height: 1.4;}
+[data-admin-shell] [data-admin-table] td button { font-family: inherit; }
+[data-admin-shell] [data-admin-table] td[colspan] { height: auto; }
+[data-admin-shell] :is(button,a,input,select,textarea):focus-visible { outline: 2px solid #087eb8; outline-offset: 2px; }
+@media (max-width: 768px) {
+  [data-admin-shell] [data-admin-table] th, [data-admin-shell] [data-admin-table] td { padding: 8px 10px; }
+}
+@media print {
+  [data-admin-shell] [data-admin-table] th, [data-admin-shell] [data-admin-table] td { height: auto; padding: 6px; }
+}

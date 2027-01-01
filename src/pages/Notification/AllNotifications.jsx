@@ -18,7 +18,7 @@ import styles from "./allNotifications.module.css";
 import SearchInput from "../../components/UI/SearchInput/SearchInput";
 import useDebouncedSearch from "../../hooks/useDebouncedSearch";
 
-const types = ["BOOKING", "PAYMENT", "QUERY", "REVIEW", "SYSTEM"];
+import { NOTIFICATION_TYPES as types } from "./notificationRules.mjs";
 // Only link references whose target type is established by the backend event.
 const bookingCodes = new Set([
   "BOOKING_CONFIRMED",
@@ -40,7 +40,7 @@ function recordPath(n) {
   return null;
 }
 export default function AllNotifications() {
-  const { token } = useContext(AuthContext);
+  const { token, sessionKey } = useContext(AuthContext);
   const client = useQueryClient();
   const [tab, setTab] = useState("all");
   const [type, setType] = useState("");
@@ -58,7 +58,7 @@ export default function AllNotifications() {
       setPage(1);
     },
   });
-  const scope = ["personal-notifications", token];
+  const scope = ["personal-notifications", sessionKey];
   const count = useQuery({
     queryKey: [...scope, "count"],
     queryFn: fetchUnreadNotificationCount,
@@ -86,7 +86,13 @@ export default function AllNotifications() {
   const list = useQuery({
     queryKey: [...scope, "inbox", page, tab, type, appliedSearch],
 
-    queryFn: () => fetchMyNotifications(requestParams),
+    queryFn: async () => {
+      const response = await fetchMyNotifications(requestParams);
+      const lastPage = Math.max(1, response?.pagination?.totalPages ?? 1);
+      return page > lastPage
+        ? fetchMyNotifications({ ...requestParams, page: lastPage })
+        : response;
+    },
 
     enabled: !!token,
 
@@ -104,7 +110,11 @@ export default function AllNotifications() {
 
   const pageToShow = Math.min(page, totalPages);
 
-  const unread = count.data?.unreadCount ?? list.data?.unreadCount;
+  const unread = count.isError
+    ? list.isError
+      ? undefined
+      : list.data?.unreadCount
+    : (count.data?.unreadCount ?? list.data?.unreadCount);
 
   const rows = list.data?.notifications ?? [];
 
@@ -230,6 +240,14 @@ export default function AllNotifications() {
         ))}
       </div>
       <div className={`${common.card} ${listing.card}`}>
+        {count.isError && !list.isError && (
+          <div role="alert" className={listing.errorState}>
+            Unread count refresh failed.{" "}
+            <button type="button" className={common.secondaryBtn} onClick={() => count.refetch()}>
+              Retry count
+            </button>
+          </div>
+        )}
         {action.isError && (
           <div role="alert" className={listing.errorState}>
             {action.error?.response?.data?.message ||

@@ -1411,6 +1411,7 @@ function EnquiryDetail({ id, onClose, canEdit, guard }) {
         throw new Error("The server did not confirm the status change.");
       qc.setQueryData(["homepage-enquiry", id], result.data);
       qc.invalidateQueries({ queryKey: ["homepage-enquiries"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", "actions"] });
       setDraft({ status: result.data.status, note: result.data.statusNote || "" });
       toast.success("Enquiry updated.");
     } catch (e) {
@@ -1604,7 +1605,7 @@ function Enquiries({ guard, canRead, canEdit }) {
         ) : (
           <>
             <div className={styles.tableWrap}>
-              <table>
+              <table data-admin-table>
                 <thead>
                   <tr>
                     <th>Customer</th>
@@ -1831,6 +1832,22 @@ export default function HomepageAdmin() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Direct dashboard destination: enquiry-only staff do not gain branding access.
+export function HomepageEnquiryInbox() {
+  const { canAccess } = usePermission();
+  const guard = useRef({ dirty: false, busy: false });
+  return (
+    <div className={styles.root}>
+      <h1>Homepage enquiries</h1>
+      <Enquiries
+        guard={guard}
+        canRead={canAccess("user_query.read")}
+        canEdit={canAccess("user_query.status")}
+      />
     </div>
   );
 }

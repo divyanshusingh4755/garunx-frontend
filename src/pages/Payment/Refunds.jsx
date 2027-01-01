@@ -166,6 +166,9 @@ export default function Refunds() {
     <main className={`${common.pageContainer} ${listing.page} ${detail.listPage}`}>
       <div className={common.header}>
         <h1 className={common.title}>Refunds</h1>
+        <Link to="/payments/incidents" className={common.secondaryBtn}>
+          Payment incidents
+        </Link>
 
         <div className={`${common.actions} ${listing.actions}`}>
           <SearchInput
@@ -319,7 +322,14 @@ export function RefundDetail() {
           <Section
             title="Wallet Credit Verification"
             fields={[
-              ["Ledger match", r.ledgerMatches ? "Matched" : "Needs review"],
+              [
+                "Ledger match",
+                r.ledgerMatches === true
+                  ? "Matched"
+                  : r.ledgerMatches === false
+                    ? "Needs review"
+                    : "Unavailable",
+              ],
               [
                 "Transaction",
                 r.refund.walletTransactionId ? (

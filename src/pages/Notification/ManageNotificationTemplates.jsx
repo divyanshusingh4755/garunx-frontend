@@ -1,10 +1,11 @@
+import { useAuth } from "../../hooks/useAuth";
 import { usePermission } from "../../hooks/usePermission";
 import listing from "../../styles/listing.module.css";
 import local from "./notificationList.module.css";
 import { collectPages, sortRows, matchesSearch } from "../listingBatch.mjs";
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Download, X, Settings2, Check } from "lucide-react";
+import { Plus, Pencil, Download, X, Settings2, Send } from "lucide-react";
 import { fetchNotificationTemplates } from "../../services/notificationServices";
 import usersStyles from "../Users/users.module.css";
 import { exportToCSV } from "../../utils/exportUtils";
@@ -13,6 +14,9 @@ import Modal from "../../components/UI/Modal/Modal";
 
 import Pagination from "../../components/UI/Pagination/Pagination";
 import NotificationTemplateForm from "./NotificationTemplateForm";
+import NotificationTemplateAudit from "./NotificationTemplateAudit";
+import NotificationBroadcastForm from "./NotificationBroadcastForm";
+import { canBroadcastTemplate } from "./notificationRules.mjs";
 import commonStyles from "../../styles/manageLayout.module.css";
 import locationStyles from "../Location/locationList.module.css";
 import { toast } from "react-hot-toast";
@@ -33,11 +37,15 @@ const MASTER_COLUMN_CONFIGS = {
 
 const ManageNotificationTemplates = () => {
   const { canAccess } = usePermission();
-  const canExportTemplates =
-    canAccess("notifications.manage_templates") && canAccess("notifications.template_export");
+  const { sessionKey } = useAuth();
+  const canManageTemplates = canAccess("notifications.manage_templates");
+  const canExportTemplates = canManageTemplates && canAccess("notifications.template_export");
   const canSend = canAccess("notifications.send");
   const queryClient = useQueryClient();
   const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const [broadcast, setBroadcast] = useState(null);
+  const [broadcastBusy, setBroadcastBusy] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
 
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -64,11 +72,11 @@ const ManageNotificationTemplates = () => {
 
   // --- Fetch Data ---
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: ["notificationTemplates"],
+    queryKey: ["notificationTemplates", sessionKey],
 
     queryFn: () => collectPages(fetchNotificationTemplates),
 
-    enabled: canExportTemplates,
+    enabled: canManageTemplates,
   });
 
   const templates = useMemo(() => {
@@ -102,7 +110,8 @@ const ManageNotificationTemplates = () => {
 
   const totalPages = Math.max(1, Math.ceil(templates.length / 17));
   const totalItems = templates.length;
-  const pageRows = templates.slice((currentPage - 1) * 17, currentPage * 17);
+  const pageToShow = Math.min(currentPage, totalPages);
+  const pageRows = templates.slice((pageToShow - 1) * 17, pageToShow * 17);
 
   const dynamicColumns = useMemo(() => {
     const cols = [];
@@ -118,7 +127,7 @@ const ManageNotificationTemplates = () => {
             <span
               className={`${locationStyles.locationNameLink} ${local.code}`}
               onClick={() => {
-                if (!canExportTemplates) return;
+                if (!canManageTemplates) return;
                 setSelectedTemplate(row);
                 setIsModalOpen(true);
               }}
@@ -141,11 +150,11 @@ const ManageNotificationTemplates = () => {
                 borderRadius: "4px",
                 fontSize: "12px",
                 fontWeight: "600",
-                background: row.preferenceMode === "MANDATORY" ? "#fef3c7" : "#e0f2fe",
-                color: row.preferenceMode === "MANDATORY" ? "#92400e" : "#0369a1",
+                background: row.preferenceMode === "REQUIRED" ? "#fef3c7" : "#e0f2fe",
+                color: row.preferenceMode === "REQUIRED" ? "#92400e" : "#0369a1",
               }}
             >
-              {row.preferenceMode || "OPTIONAL"}
+              {row.preferenceMode || "Unknown"}
             </span>
           );
         } else if (key === "createdAt") {
@@ -167,7 +176,7 @@ const ManageNotificationTemplates = () => {
           <button
             className={commonStyles.editBtn}
             onClick={() => {
-              if (!canExportTemplates) return;
+              if (!canManageTemplates) return;
               setSelectedTemplate(row);
               setIsModalOpen(true);
             }}
@@ -176,47 +185,15 @@ const ManageNotificationTemplates = () => {
             <Pencil size={16} />
           </button>
 
-          {canSend && (
+          {canSend && canBroadcastTemplate(row) && (
             <button
               className={commonStyles.editBtn}
-              style={{ color: "#1089CB", background: "#e0f2fe" }}
-              title="Send Push Notification"
-              onClick={async () => {
-                if (!canSend) return;
-                if (window.confirm(`Are you sure you want to send this push notification?`)) {
-                  try {
-                    const { sendPushNotification } =
-                      await import("../../services/notificationServices");
-                    await sendPushNotification({
-                      title: row.pushTitle || row.title || "Notification",
-                      message:
-                        row.pushMessage || row.message || "Notification generated from system",
-                      type: row.type || "SYSTEM",
-                    });
-                  } catch (error) {
-                    toast.error(
-                      error?.response?.data?.message ||
-                        error?.message ||
-                        "Unable to send push notification",
-                    );
-                  }
-                }
-              }}
+              type="button"
+              title="Use template for announcement"
+              aria-label={`Use ${row.code} for announcement`}
+              onClick={() => setBroadcast({ template: row })}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
+              <Send size={15} />
             </button>
           )}
         </div>
@@ -225,12 +202,12 @@ const ManageNotificationTemplates = () => {
     });
 
     return cols;
-  }, [visibleKeys, canExportTemplates, canSend]);
+  }, [visibleKeys, canManageTemplates, canSend]);
 
   const selection = useListingSelection(
     pageRows,
 
-    JSON.stringify([currentPage, appliedSearch, sortConfig]),
+    JSON.stringify([pageToShow, appliedSearch, sortConfig]),
 
     isLoading || isFetching || isError || !canExportTemplates,
   );
@@ -253,7 +230,7 @@ const ManageNotificationTemplates = () => {
 
       category: row.category,
 
-      preferenceMode: row.preferenceMode || "OPTIONAL",
+      preferenceMode: row.preferenceMode || "Unknown",
 
       isActive: row.isActive ? "Active" : "Inactive",
 
@@ -269,14 +246,6 @@ const ManageNotificationTemplates = () => {
     );
   };
 
-  useEffect(() => {
-    if (!isLoading && !isError && currentPage > Math.max(1, totalPages))
-      setCurrentPage(Math.max(1, totalPages));
-  }, [currentPage, totalPages, isLoading, isError]);
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [appliedSearch, sortConfig]);
-
   return (
     <div className={`${commonStyles.pageContainer} ${listing.page}`}>
       <div className={commonStyles.header}>
@@ -287,14 +256,24 @@ const ManageNotificationTemplates = () => {
             value={quickSearch}
             onChange={setQuickSearch}
             onSearch={submitSearch}
-            ariaLabel="Search query reasons"
+            ariaLabel="Search notification templates"
             className={listing.search}
           />
 
+          {canSend && (
+            <button
+              type="button"
+              className={commonStyles.secondaryBtn}
+              onClick={() => setBroadcast({})}
+            >
+              <Send size={14} /> Send notification
+            </button>
+          )}
           <button
+            disabled={!canManageTemplates}
             className={commonStyles.primaryBtn}
             onClick={() => {
-              if (!canExportTemplates) return;
+              if (!canManageTemplates) return;
               setSelectedTemplate(null);
               setIsModalOpen(true);
             }}
@@ -308,13 +287,9 @@ const ManageNotificationTemplates = () => {
           >
             <button
               type="button"
-
               className={commonStyles.secondaryBtn}
-
               disabled={selection.disabled || !exportColumns.length}
-
               title={!exportColumns.length ? "Select at least one export column" : selection.title}
-
               onClick={handleExport}
             >
               <Download size={14} />
@@ -369,6 +344,19 @@ const ManageNotificationTemplates = () => {
         </div>
       </div>
 
+      <NotificationTemplateAudit
+        canManage={canManageTemplates}
+        onEditCode={(code) => {
+          const match = Array.isArray(data) && data.find((row) => row.code === code);
+          if (!match) {
+            toast.error("Template not found in the current list. Refresh the list and audit.");
+            refetch();
+            return;
+          }
+          setSelectedTemplate(match);
+          setIsModalOpen(true);
+        }}
+      />
       <div className={`${commonStyles.card} ${listing.card} ${local.card}`}>
         {isError && (
           <div className={listing.errorState}>
@@ -378,23 +366,26 @@ const ManageNotificationTemplates = () => {
             </button>
           </div>
         )}
-        <div className={`${listing.tableScroll} ${listing.selectionTable} ${local.table}`}>
+        <div
+          className={`${listing.tableScroll} ${canExportTemplates ? listing.selectionTable + " " + local.selection : ""} ${local.table}`}
+        >
           <Table
             loading={isLoading}
-            columns={[selection.column, ...dynamicColumns]}
+            columns={canExportTemplates ? [selection.column, ...dynamicColumns] : dynamicColumns}
             data={isError ? [] : pageRows}
             sortConfig={sortConfig}
-            onSort={(key) =>
+            onSort={(key) => {
+              setCurrentPage(1);
               setSortConfig((prev) => ({
                 key,
                 direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-              }))
-            }
+              }));
+            }}
           />
         </div>
         <div className={listing.paginationShell}>
           <Pagination
-            currentPage={currentPage}
+            currentPage={pageToShow}
             totalPages={totalPages}
             totalItems={totalItems}
             onPageChange={setCurrentPage}
@@ -404,8 +395,9 @@ const ManageNotificationTemplates = () => {
       </div>
 
       <Modal
-        isOpen={isModalOpen && canExportTemplates}
+        isOpen={isModalOpen && canManageTemplates}
         onClose={() => {
+          if (editBusy) return;
           setIsModalOpen(false);
           setSelectedTemplate(null);
         }}
@@ -413,17 +405,30 @@ const ManageNotificationTemplates = () => {
       >
         <NotificationTemplateForm
           templateId={
-            selectedTemplate?._id?.$oid ||
-            selectedTemplate?._id ||
-            selectedTemplate?.id ||
-            selectedTemplate?.code ||
-            null
+            selectedTemplate?._id?.$oid || selectedTemplate?._id || selectedTemplate?.id || null
           }
           onClose={() => {
             setIsModalOpen(false);
             setSelectedTemplate(null);
           }}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["notificationTemplates"] })}
+          onBusyChange={setEditBusy}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ["notificationTemplates"] });
+            queryClient.invalidateQueries({ queryKey: ["notificationTemplateAudit"] });
+          }}
+        />
+      </Modal>
+      <Modal
+        isOpen={!!broadcast && canSend}
+        title="Send notification"
+        onClose={() => {
+          if (!broadcastBusy) setBroadcast(null);
+        }}
+      >
+        <NotificationBroadcastForm
+          template={broadcast?.template}
+          onClose={() => setBroadcast(null)}
+          onBusyChange={setBroadcastBusy}
         />
       </Modal>
     </div>

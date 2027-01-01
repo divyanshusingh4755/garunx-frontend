@@ -75,6 +75,7 @@ const types = [
   "BOOKING_REFUND",
   "FAMILY_RESEARCH_REFUND",
   "COORDINATOR_EARNING",
+  "COORDINATOR_EARNING_REVERSAL",
   "WITHDRAWAL",
   "WITHDRAWAL_REVERSAL",
   "ADMIN_CREDIT",
@@ -95,7 +96,19 @@ const related = (t) => (
         Withdrawal: {idOf(t.withdrawalRequestId)}
       </Link>
     )}
-    {t.familyResearchRequestId && <span>Research: {idOf(t.familyResearchRequestId)}</span>}
+    {t.familyResearchRequestId && (
+      <>
+        <PermissionGuard capabilities={["family_research.read"]}>
+          <Link
+            className={listing.userLink}
+            to={`/family-tree/research-requests/${idOf(t.familyResearchRequestId)}`}
+          >
+            View research request
+          </Link>
+        </PermissionGuard>
+        <span>Research: {idOf(t.familyResearchRequestId)}</span>
+      </>
+    )}
     {!t.bookingId && !t.withdrawalRequestId && !t.familyResearchRequestId && "—"}
   </>
 );

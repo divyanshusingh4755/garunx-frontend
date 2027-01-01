@@ -1,3 +1,4 @@
+import { normalizeActionCounts } from "../pages/Dashboard/dashboardContracts.mjs";
 import axiosInstance from "../api/axiosInstance";
 
 export async function fetchDashboardSummary(signal) {
@@ -73,7 +74,7 @@ export async function fetchDashboardFinancialAnalytics(range, signal) {
   return data;
 }
 
-export async function fetchDashboardActions(signal) {
+export async function fetchDashboardActions(signal, authorizedKeys) {
   const response = await axiosInstance.get("/dashboard/actions", {
     signal,
     timeout: 30000,
@@ -85,18 +86,7 @@ export async function fetchDashboardActions(signal) {
     throw new Error("Invalid dashboard actions response");
   }
 
-  const isValid = result.data.every(
-    (item) =>
-      typeof item.key === "string" &&
-      ((item.status === "success" && Number.isSafeInteger(item.count) && item.count >= 0) ||
-        (item.status === "error" && item.count === null)),
-  );
-
-  if (!isValid) {
-    throw new Error("Invalid dashboard action counts");
-  }
-
-  return result;
+  return { ...result, data: normalizeActionCounts(result.data, authorizedKeys) };
 }
 
 export async function fetchDashboardCoordinatorAnalytics(signal) {

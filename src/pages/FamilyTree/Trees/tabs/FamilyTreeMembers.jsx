@@ -172,7 +172,7 @@ const FamilyTreeMembers = ({ treeOwnerId, onViewMember }) => {
       </div>
 
       <FamilyTreeTabState query={query} loadingText="Loading Family Members...">
-        <div className={commonStyles.card}>
+        <div className={`${commonStyles.card} ${styles.familyDataTable}`}>
           <div className={commonStyles.responsiveTable}>
             <Table columns={columns} data={members} loading={query.isFetching} />
           </div>

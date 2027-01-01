@@ -4,9 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchBookings } from "../../services/bookingServices";
 import usersStyles from "../Users/users.module.css";
 import useListingSelection from "../../components/UI/Table/useListingSelection";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import BOOKING_ENDPOINTS from "../../api/endpoints/booking";
-import { Download, Filter, X, Settings2, ChevronLeft, ChevronRight, Upload } from "lucide-react";
+import {
+  Download,
+  Filter,
+  X,
+  Settings2,
+  ChevronLeft,
+  ChevronRight,
+  Upload,
+  ClipboardCheck,
+} from "lucide-react";
 import Table from "../../components/UI/Table/Table";
 import Loader from "../../components/UI/Loader/Loader";
 import Pagination from "../../components/UI/Pagination/Pagination";
@@ -258,6 +267,14 @@ const BookingList = () => {
         <h1 className={commonStyles.title}>Bookings</h1>
 
         <div className={`${commonStyles.actions} ${listing.actions}`}>
+          <Link className={commonStyles.secondaryBtn} to="/bookings/review">
+            <ClipboardCheck size={16} /> Booking review
+          </Link>
+          {canAccess("booking.config_read") && (
+            <Link className={commonStyles.secondaryBtn} to="/bookings/settings">
+              <Settings2 size={16} /> Coordinator selection
+            </Link>
+          )}
           <SearchInput
             value={quickSearch}
             onChange={setQuickSearch}

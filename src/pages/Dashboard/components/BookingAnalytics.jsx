@@ -1,3 +1,4 @@
+import BookingFinancialCards from "./BookingFinancialCards";
 import { CalendarCheck, CheckCircle2, TrendingUp, XCircle } from "lucide-react";
 
 import MetricCard from "./MetricCard";
@@ -85,6 +86,8 @@ export default function BookingAnalytics({ query, dateRange }) {
           {...metricProps}
         />
       </div>
+
+      <BookingFinancialCards section={data?.financials} query={query} period />
 
       <div className={styles.mainPanel}>
         <div className={styles.panelTitleWrapper}>

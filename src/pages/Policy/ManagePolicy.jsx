@@ -1,508 +1,499 @@
+import React, { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePermission } from "../../hooks/usePermission";
-import locationStyles from "../Location/locationList.module.css";
-import { collectListing, searchSortListing } from "../listingCollection";
-import useListingSelection from "../../components/UI/Table/useListingSelection";
-import listing from "../../styles/listing.module.css";
-import React, { useState, useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchPolicies, reviewPolicy, publishPolicy } from "../../services/policyServices";
+import { getPublicPolicy } from "../../services/publicPolicyServices";
 import {
-  Plus,
-  Search,
-  Trash2,
-  Pencil,
-  Filter,
-  Download,
-  X,
-  Settings2,
-  UserCheck,
-  ChevronLeft,
-  ChevronRight,
-  ArrowLeft,
-  Check,
-} from "lucide-react";
-import { fetchPolicies, updatePolicy, togglePolicyStatus } from "../../services/policyServices";
-import usersStyles from "../Users/users.module.css";
-import Table from "../../components/UI/Table/Table";
-import Modal from "../../components/UI/Modal/Modal";
-import Loader from "../../components/UI/Loader/Loader";
+  POLICY_STATES,
+  policyId,
+  editable,
+  reviewable,
+  publishable,
+  getPolicyGroup,
+  publishedMatches,
+  isConflict,
+} from "./policyLifecycle.mjs";
+import PolicyContent from "../PublicPolicy/PolicyContent";
+import { PUBLIC_POLICIES } from "../PublicPolicy/policyConfig";
 import PolicyForm from "./PolicyForm";
+import useListingSelection from "../../components/UI/Table/useListingSelection";
+import Table from "../../components/UI/Table/Table";
 import Pagination from "../../components/UI/Pagination/Pagination";
-import RichTextEditor from "../../components/UI/RichTextEditor";
+import common from "../../styles/manageLayout.module.css";
+import listing from "../../styles/listing.module.css";
 import styles from "./policy.module.css";
-import commonStyles from "../../styles/manageLayout.module.css";
-import { toast } from "react-hot-toast";
-import SearchInput from "../../components/UI/SearchInput/SearchInput";
-import useDebouncedSearch from "../../hooks/useDebouncedSearch";
-import PermissionGuard from "../../components/RBAC/PermissionGuard";
 
-const MASTER_COLUMN_CONFIGS = {
-  title: { header: "Title", key: "title", sortable: true },
-  type: { header: "Type", key: "type", sortable: true },
-  userType: { header: "User Type", key: "userType", sortable: true },
-  _id: { header: "ID", key: "_id" },
-  isActive: { header: "Status", key: "isActive" },
-  createdAt: { header: "Created At", key: "createdAt" },
-};
+const label = (t) => PUBLIC_POLICIES.find((p) => p.type === t)?.label || t;
+const date = (v) => (v ? new Date(v).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—");
+const actorName = (ref, name) =>
+  name || ref?.fullName || (ref ? "Name unavailable" : "Not recorded");
+const Badge = ({ state }) => (
+  <span className={styles.lifecycleBadge} data-state={state}>
+    {state || "UNKNOWN"}
+  </span>
+);
 
-const ManagePolicy = () => {
-  const { canAccess } = usePermission();
-  const queryClient = useQueryClient();
-  const [view, setView] = useState("list"); // "list" or "detail"
-  const [selectedPolicy, setSelectedPolicy] = useState(null);
-
-  // UI States
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [showColManager, setShowColManager] = useState(false);
-  const [activeStatusFilter, setActiveStatusFilter] = useState("All");
-  const [currentPage, setCurrentPage] = useState(1);
-  const {
-    search: quickSearch,
-    debouncedSearch: appliedSearch,
-    setSearch: setQuickSearch,
-    submitSearch,
-  } = useDebouncedSearch({
-    delay: 400,
-    onSearch: () => {
-      setCurrentPage(1);
-    },
-  });
-
-  // Inline Edit States
-  const [editingField, setEditingField] = useState(null);
-  const [editValue, setEditValue] = useState("");
-
-  const [visibleKeys, setVisibleKeys] = useState([
+function PublicVerification({ policy }) {
+  const [checked, setChecked] = useState(null),
+    [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  async function verify() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setChecked(null);
+    try {
+      const live = await getPublicPolicy(policy.type, undefined, policy.userType);
+      setChecked({
+        ok: publishedMatches(policy, live),
+        text: publishedMatches(policy, live)
+          ? "Verified: public API returns this exact published version."
+          : `Public API returned a different document (version ${live.version ?? "unknown"}). Refresh the admin list and investigate.`,
+      });
+    } catch (e) {
+      setChecked({
+        ok: false,
+        text:
+          e.response?.status === 404
+            ? "No published policy was returned by the public API (404)."
+            : "Unable to verify the public policy. Try again.",
+      });
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const href = PUBLIC_POLICIES.find((p) => p.type === policy.type)?.href;
+  return (
+    <div className={styles.verify}>
+      <h3>Public policy verification</h3>
+      <p>Check the live, unauthenticated endpoint for this audience.</p>
+      <div className={styles.filters}>
+        <button className={common.secondaryBtn} disabled={busy} onClick={verify}>
+          {busy ? "Checking…" : "Verify published policy"}
+        </button>
+        {policy.userType === "User" && href && (
+          <a className={common.secondaryBtn} href={href} target="_blank" rel="noopener noreferrer">
+            Open public page ↗
+          </a>
+        )}
+      </div>
+      {checked && (
+        <p role="status" className={checked.ok ? styles.success : styles.problem}>
+          {checked.text}
+        </p>
+      )}
+    </div>
+  );
+}
+export default function ManagePolicy() {
+  const { canAccess } = usePermission(),
+    qc = useQueryClient();
+  const [type, setType] = useState(""),
+    [audience, setAudience] = useState(""),
+    [state, setState] = useState(""),
+    [search, setSearch] = useState(""),
+    [page, setPage] = useState(1),
+    [sort, setSort] = useState({ key: "version", direction: "desc" });
+  const [visible, setVisible] = useState([
     "title",
     "type",
     "userType",
-    "isActive",
-    "createdAt",
+    "version",
+    "lifecycleStatus",
+    "updatedAt",
   ]);
-
-  const [sortConfig, setSortConfig] = useState({
-    key: "createdAt",
-    direction: "desc",
-  });
-
-  // --- Fetch Data ---
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: ["policies", activeStatusFilter],
+  const [selected, setSelected] = useState(null),
+    [form, setForm] = useState(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [stale, setStale] = useState(false);
+  const lock = useRef(false);
+  const q = useQuery({
+    queryKey: ["policies", type, audience],
     queryFn: () =>
-      collectListing(fetchPolicies, {
-        isActive:
-          activeStatusFilter === "Active"
-            ? true
-            : activeStatusFilter === "Inactive"
-              ? false
-              : undefined,
+      getPolicyGroup(fetchPolicies, {
+        ...(type ? { type } : {}),
+        ...(audience ? { userType: audience } : {}),
       }),
+    retry: false,
+    refetchOnMount: "always",
   });
-
-  const filteredPolicies = useMemo(
-    () => searchSortListing(data || [], appliedSearch, ["title", "type", "userType"], sortConfig),
-    [data, appliedSearch, sortConfig],
+  const filtered = useMemo(
+    () =>
+      (q.data || [])
+        .filter(
+          (p) =>
+            (!state || p.lifecycleStatus === state) &&
+            (!search ||
+              [p.title, p.type, p.userType, label(p.type)]
+                .join(" ")
+                .toLowerCase()
+                .includes(search.toLowerCase().trim())),
+        )
+        .sort(
+          (a, b) =>
+            String(a[sort.key] ?? "").localeCompare(String(b[sort.key] ?? ""), undefined, {
+              numeric: true,
+            }) * (sort.direction === "asc" ? 1 : -1),
+        ),
+    [q.data, state, search, sort],
   );
-  const totalPages = Math.max(1, Math.ceil(filteredPolicies.length / 17));
-  const policies = filteredPolicies.slice(
-    (Math.min(currentPage, totalPages) - 1) * 17,
-    Math.min(currentPage, totalPages) * 17,
-  );
-  const pageToShow = Math.min(currentPage, totalPages);
-
-  const updateMutation = useMutation({
-    mutationFn: (payload) => updatePolicy(selectedPolicy._id?.$oid || selectedPolicy._id, payload),
-    onSuccess: (updatedData) => {
-      queryClient.invalidateQueries({ queryKey: ["policies"] });
-      const newData = updatedData.data || updatedData;
-      setSelectedPolicy(newData);
-      setEditingField(null);
-    },
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: ({ id, currentStatus }) => togglePolicyStatus(id, currentStatus),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["policies"] });
-    },
-  });
-
-  const handleEdit = (item) => {
-    setSelectedPolicy(item);
-    setView("detail");
-  };
-
-  const handleBackToList = () => {
-    setView("list");
-    setSelectedPolicy(null);
-    setEditingField(null);
-  };
-
-  const handleInlineUpdate = (key) => {
-    if (!canAccess("policy.update")) return;
-    if (!["title", "content"].includes(key) || updateMutation.isPending) return;
-    if (!editValue.trim()) return toast.error("Value cannot be empty");
-
-    updateMutation.mutate({ [key]: editValue });
-  };
-
+  const pages = Math.max(1, Math.ceil(filtered.length / 17)),
+    current = Math.min(page, pages),
+    rows = filtered.slice((current - 1) * 17, current * 17);
   const selection = useListingSelection(
-    policies,
-    JSON.stringify([pageToShow, appliedSearch, sortConfig, activeStatusFilter]),
-    isLoading || isFetching || isError,
+    rows,
+    JSON.stringify([type, audience, state, search, current, sort]),
+    q.isLoading || q.isFetching || q.isError,
   );
-  const handleExport = () => selection.runExport("/policy/export", "policyIds", "Policies_Report");
-
-  const dynamicColumns = useMemo(() => {
-    const cols = [];
-
-    Object.keys(MASTER_COLUMN_CONFIGS)
-      .filter((key) => visibleKeys.includes(key))
-      .forEach((key) => {
-        const config = { ...MASTER_COLUMN_CONFIGS[key] };
-        if (!config.key) return;
-
-        if (key === "_id") {
-          config.render = (row) => (
-            <span className={styles.idText}>
-              {(row._id?.$oid || row._id || "").slice(-5).toUpperCase()}
-            </span>
-          );
-        } else if (key === "title") {
-          config.render = (row) => (
-            <span className={styles.policyNameLink} onClick={() => handleEdit(row)}>
-              {row.title}
-            </span>
-          );
-        } else if (key === "isActive") {
-          config.render = (row) => (
-            <span className={row.isActive ? usersStyles.statusActive : usersStyles.statusInactive}>
-              {row.isActive ? "Active" : "Inactive"}
-            </span>
-          );
-        } else if (key === "createdAt") {
-          config.render = (row) => (
-            <span className={commonStyles.cellText}>
-              {row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-GB") : "N/A"}
-            </span>
-          );
-        }
-
-        cols.push(config);
-      });
-
-    cols.push({
-      header: "Actions",
-      key: "actions",
-      render: (row) => (
-        <div className={commonStyles.actionBtns}>
-          <button
-            className={commonStyles.editBtn}
-            onClick={() => {
-              if (!canAccess("policy.update")) return;
-              setSelectedPolicy(row);
-              setIsModalOpen(true);
-            }}
-            title="Edit"
-          >
-            <Pencil size={16} />
-          </button>
-          <button
-            className={commonStyles.deleteBtn}
-            hidden={!canAccess("policy.status")}
-            disabled={!canAccess("policy.status")}
-            title={row.isActive ? "Deactivate" : "Activate"}
-            onClick={() => {
-              const id = row._id?.$oid || row._id;
-              if (
-                window.confirm(
-                  `Are you sure you want to ${row.isActive ? "deactivate" : "activate"} this policy?`,
-                )
-              ) {
-                if (canAccess("policy.status"))
-                  statusMutation.mutate({ id, currentStatus: row.isActive });
-              }
-            }}
-          >
-            {row.isActive ? <Trash2 size={16} /> : <UserCheck size={16} color="#1089CB" />}
-          </button>
-        </div>
+  const refresh = () => qc.invalidateQueries({ queryKey: ["policies"] });
+  function open(p) {
+    setSelected(p);
+    setForm(null);
+    setError("");
+    setStale(false);
+  }
+  function back() {
+    setSelected(null);
+    setForm(null);
+    setError("");
+    setStale(false);
+  }
+  async function act(action) {
+    if (
+      lock.current ||
+      stale ||
+      !canAccess("policy.status") ||
+      !(action === "review" ? reviewable(selected) : publishable(selected))
+    )
+      return;
+    if (
+      !window.confirm(
+        action === "review"
+          ? "Mark this exact version reviewed?"
+          : "Publish this reviewed version? The previous published version for this audience will be archived.",
+      )
+    )
+      return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await (action === "review" ? reviewPolicy(selected) : publishPolicy(selected));
+      if (result?.success !== true || !result.data?.lifecycleStatus)
+        throw new Error(
+          "Server did not confirm the operation. Reopen the latest version before retrying.",
+        );
+      setSelected(result.data);
+      await refresh();
+    } catch (e) {
+      setError(
+        isConflict(e)
+          ? "Version conflict. Return to the list and reopen the latest version."
+          : e.response?.data?.message || e.message,
+      );
+      setStale(true);
+      await refresh();
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
+  const onSaved = async (p) => {
+    setForm(null);
+    if (p?.lifecycleStatus) open(p);
+    else back();
+    await refresh();
+  };
+  const filter = (setter) => (e) => {
+    setter(e.target.value);
+    setPage(1);
+  };
+  const columnOptions = [
+    { header: "ID", key: "recordId", render: (p) => policyId(p) },
+    { header: "Created (IST)", key: "createdAt", sortable: true, render: (p) => date(p.createdAt) },
+    {
+      header: "Policy",
+      key: "title",
+      sortable: true,
+      render: (p) => (
+        <button className={styles.titleLink} onClick={() => open(p)}>
+          {p.title}
+        </button>
       ),
-      width: "120px",
-    });
-
-    return cols;
-  }, [visibleKeys, statusMutation, canAccess]);
-
-  if (view === "detail" && selectedPolicy) {
+    },
+    { header: "Type", key: "type", sortable: true, render: (p) => label(p.type) },
+    { header: "Audience", key: "userType", sortable: true },
+    { header: "Version", key: "version", sortable: true, render: (p) => `v${p.version ?? "—"}` },
+    {
+      header: "Status",
+      key: "lifecycleStatus",
+      sortable: true,
+      render: (p) => <Badge state={p.lifecycleStatus} />,
+    },
+    { header: "Updated (IST)", key: "updatedAt", sortable: true, render: (p) => date(p.updatedAt) },
+    {
+      header: "Action",
+      key: "_id",
+      render: (p) => (
+        <button className={common.secondaryBtn} onClick={() => open(p)}>
+          View
+        </button>
+      ),
+    },
+  ];
+  const columns = [
+    selection.column,
+    ...columnOptions.filter(
+      (c) =>
+        c.key === "_id" ||
+        ["title", "version", "lifecycleStatus"].includes(c.key) ||
+        visible.includes(c.key),
+    ),
+  ];
+  if (form)
     return (
-      <div className={commonStyles.pageContainer}>
-        <div className={commonStyles.card}>
-          <div
-            style={{
-              display: "flex",
-              gap: "15px",
-              alignItems: "center",
-              marginBottom: "20px",
+      <div className={common.pageContainer}>
+        <div className={common.card}>
+          <h1 className={common.title}>
+            {form === "create" ? "Create policy draft" : "Edit policy draft"}
+          </h1>
+          <PolicyForm
+            editData={form === "edit" ? selected : null}
+            defaults={{ type, userType: audience }}
+            onClose={() => setForm(null)}
+            onSuccess={onSaved}
+            onConflict={() => {
+              setStale(true);
+              refresh();
             }}
-          >
-            <button onClick={handleBackToList} className={commonStyles.backBtn}>
-              <ArrowLeft size={18} /> Back
-            </button>
-            <h2 className={commonStyles.title}>Policy Details</h2>
-          </div>
-
-          <div className={locationStyles.tabNav}>
-            <span className={locationStyles.activeTab}>Details</span>
-          </div>
-
-          <div className={locationStyles.detailsContentWrapper}>
-            <div
-              className={locationStyles.detailsGridContainer}
-              style={{
-                padding: "0 25px",
-                border: "none",
-                background: "transparent",
-                boxShadow: "none",
-              }}
-            >
-              {[
-                { label: "Policy Title", key: "title", value: selectedPolicy.title },
-                { label: "Type", key: "type", value: selectedPolicy.type || "TERMS" },
-                { label: "User Type", key: "userType", value: selectedPolicy.userType || "User" },
-                { label: "Content", key: "content", value: selectedPolicy.content },
-              ].map((field) => (
-                <div key={field.key} className={locationStyles.detailRow}>
-                  <div className={locationStyles.inlineRowWrapper}>
-                    <label className={locationStyles.fieldLabel}>{field.label}</label>
-                    <div className={locationStyles.fieldValueWrapper}>
-                      {["title", "content"].includes(field.key) && editingField === field.key ? (
-                        <div className={locationStyles.editInputGroup}>
-                          {field.key === "content" ? (
-                            <div style={{ width: "100%", position: "relative" }}>
-                              <RichTextEditor
-                                value={editValue}
-                                onChange={(val) => setEditValue(val)}
-                              />
-                            </div>
-                          ) : (
-                            <input
-                              className={locationStyles.inlineInput}
-                              value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              autoFocus
-                              onKeyDown={(e) => e.key === "Enter" && handleInlineUpdate(field.key)}
-                            />
-                          )}
-                          <Check
-                            size={16}
-                            className={locationStyles.saveIcon}
-                            onClick={() => handleInlineUpdate(field.key)}
-                          />
-                          <X
-                            size={16}
-                            className={locationStyles.cancelIcon}
-                            onClick={() => setEditingField(null)}
-                          />
-                        </div>
-                      ) : (
-                        <div className={locationStyles.valueWithIcon}>
-                          <span
-                            className={locationStyles.fieldValue}
-                            style={
-                              field.key === "content"
-                                ? { maxHeight: "200px", overflowY: "auto", display: "block" }
-                                : {}
-                            }
-                          >
-                            {field.key === "content" ? (
-                              <div dangerouslySetInnerHTML={{ __html: field.value || "---" }} />
-                            ) : (
-                              field.value || "---"
-                            )}
-                          </span>
-                          {["title", "content"].includes(field.key) && (
-                            <Pencil
-                              size={14}
-                              className={locationStyles.editIconSmall}
-                              style={{ display: canAccess("policy.update") ? undefined : "none" }}
-                              onClick={() => {
-                                if (!canAccess("policy.update")) return;
-                                setEditingField(field.key);
-                                setEditValue(selectedPolicy[field.key]);
-                              }}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          />
         </div>
       </div>
     );
-  }
-
-  return (
-    <div className={`${commonStyles.pageContainer} ${listing.page}`}>
-      {isLoading && <Loader fullPage={true} text="Loading Policies..." />}
-
-      <div className={commonStyles.header}>
-        <h1 className={commonStyles.title}>Policy Management</h1>
-
-        <div className={`${commonStyles.actions} ${listing.actions}`}>
-          <SearchInput
-            value={quickSearch}
-            onChange={setQuickSearch}
-            onSearch={submitSearch}
-            ariaLabel="Search policies"
-            className={listing.search}
-          />
-
-          <PermissionGuard capabilities={["policy.read", "policy.export"]} match="ALL">
-            <button
-              className={commonStyles.secondaryBtn}
-              disabled={selection.disabled}
-              title={selection.title}
-              onClick={handleExport}
-            >
-              <Download size={14} /> {selection.label}
+  if (selected)
+    return (
+      <div className={common.pageContainer}>
+        <div className={common.card}>
+          <div className={styles.detailHead}>
+            <button className={common.secondaryBtn} onClick={back} disabled={busy}>
+              ← Back to policies
             </button>
-          </PermissionGuard>
-
-          <div className={`${commonStyles.relative} ${listing.popupAnchor}`}>
-            <button
-              className={commonStyles.secondaryBtn}
-              onClick={() => setShowColManager(!showColManager)}
-            >
-              <Settings2 size={14} /> Settings
-            </button>
-
-            {showColManager && (
-              <>
-                <div
-                  className={commonStyles.invisibleOverlay}
-                  onClick={() => setShowColManager(false)}
-                />
-                <div className={`${commonStyles.colDropdown} ${listing.columnPopup}`}>
-                  <div className={commonStyles.popupHeader}>
-                    <span>Manage Columns</span>
-                    <X
-                      size={14}
-                      className={commonStyles.cursorPointer}
-                      onClick={() => setShowColManager(false)}
-                    />
-                  </div>
-                  <div className={commonStyles.optionsList}>
-                    {Object.keys(MASTER_COLUMN_CONFIGS).map((key) => (
-                      <label key={key} className={commonStyles.colOption}>
-                        <input
-                          type="checkbox"
-                          checked={visibleKeys.includes(key)}
-                          onChange={() =>
-                            setVisibleKeys((prev) =>
-                              prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-                            )
-                          }
-                        />
-                        {MASTER_COLUMN_CONFIGS[key].header}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
+            <Badge state={selected.lifecycleStatus} />
           </div>
-
-          {canAccess("policy.create") && (
+          <h1 className={common.title}>{selected.title}</h1>
+          <p className={styles.meta}>
+            {label(selected.type)} · {selected.userType} · Version {selected.version ?? "—"} ·
+            Revision {selected.revision ?? "—"}
+          </p>
+          <div className={styles.filters}>
+            {canAccess("policy.update") && editable(selected) && (
+              <button
+                className={common.secondaryBtn}
+                disabled={busy || stale}
+                onClick={() => setForm("edit")}
+              >
+                Edit draft
+              </button>
+            )}
+            {canAccess("policy.status") && reviewable(selected) && (
+              <button
+                className={common.primaryBtn}
+                disabled={busy || stale}
+                onClick={() => act("review")}
+              >
+                Mark reviewed
+              </button>
+            )}
+            {canAccess("policy.status") && publishable(selected) && (
+              <button
+                className={common.primaryBtn}
+                disabled={busy || stale}
+                onClick={() => act("publish")}
+              >
+                Publish version
+              </button>
+            )}
             <button
-              className={commonStyles.primaryBtn}
+              className={common.secondaryBtn}
+              disabled={busy}
               onClick={() => {
-                if (!canAccess("policy.create")) return;
-                setSelectedPolicy(null);
-                setIsModalOpen(true);
+                setType(selected.type);
+                setAudience(selected.userType);
+                setState("");
+                setSearch("");
+                setPage(1);
+                back();
               }}
             >
-              <Plus size={16} /> Add Policy
+              Version history
+            </button>
+          </div>
+          {busy && <p role="status">Updating policy…</p>}
+          {error && (
+            <p role="alert" className={styles.problem}>
+              {error}
+            </p>
+          )}
+          {stale && !error && (
+            <p className={styles.problem}>Version changed. Reopen it from the list.</p>
+          )}
+          {["PUBLISHED", "ARCHIVED"].includes(selected.lifecycleStatus) && (
+            <p className={styles.notice}>
+              This version is immutable. Create a new draft to change published content.
+            </p>
+          )}
+          <dl className={styles.audit}>
+            {[
+              ["Created", date(selected.createdAt)],
+              ["Updated", date(selected.updatedAt)],
+              ["Reviewed", date(selected.reviewedAt)],
+              ["Reviewed by", actorName(selected.reviewedBy, selected.reviewedByName)],
+              ["Published", date(selected.publishedAt)],
+              ["Published by", actorName(selected.publishedBy, selected.publishedByName)],
+              ["Archived", date(selected.archivedAt)],
+              ["Record ID", policyId(selected)],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{String(v)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className={styles.preview}>
+            <h3>Content preview</h3>
+            <PolicyContent content={selected.content || ""} />
+          </div>
+          {selected.lifecycleStatus === "PUBLISHED" && (
+            <PublicVerification key={policyId(selected) + selected.revision} policy={selected} />
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <div className={`${common.pageContainer} ${listing.page}`}>
+      <div className={common.header}>
+        <div>
+          <h1 className={common.title}>Policy management</h1>
+          <p className={styles.meta}>
+            Create drafts, review changes and publish versioned legal policies for each audience.
+          </p>
+        </div>
+        <div className={common.actions}>
+          <details className={styles.columns}>
+            <summary>Columns</summary>
+            {columnOptions
+              .filter((c) => !["title", "version", "lifecycleStatus", "_id"].includes(c.key))
+              .map((c) => (
+                <label key={c.key}>
+                  <input
+                    type="checkbox"
+                    checked={visible.includes(c.key)}
+                    onChange={() =>
+                      setVisible((v) =>
+                        v.includes(c.key) ? v.filter((k) => k !== c.key) : [...v, c.key],
+                      )
+                    }
+                  />
+                  {c.header}
+                </label>
+              ))}
+          </details>
+          {canAccess("policy.export") && (
+            <button
+              className={common.secondaryBtn}
+              disabled={selection.disabled}
+              onClick={() => selection.runExport("/policy/export", "policyIds", "Policies_Report")}
+            >
+              {selection.label}
+            </button>
+          )}
+          {canAccess("policy.create") && (
+            <button className={common.primaryBtn} onClick={() => setForm("create")}>
+              + New draft
             </button>
           )}
         </div>
       </div>
-
-      <div className={commonStyles.tabs}>
-        {["All", "Active", "Inactive"].map((s) => (
+      <section className={common.card}>
+        <p className={styles.notice}>
+          Draft → Reviewed → Published → Archived. Publishing a new version automatically archives
+          the former published version.
+        </p>
+        <div className={styles.filters}>
+          <label>
+            Type
+            <select value={type} onChange={filter(setType)}>
+              <option value="">All types</option>
+              {PUBLIC_POLICIES.map((p) => (
+                <option key={p.type} value={p.type}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Audience
+            <select value={audience} onChange={filter(setAudience)}>
+              <option value="">All audiences</option>
+              <option>User</option>
+              <option>Coordinator</option>
+            </select>
+          </label>
+          <label>
+            Status
+            <select value={state} onChange={filter(setState)}>
+              <option value="">All statuses</option>
+              {POLICY_STATES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Search
+            <input placeholder="Search policies" value={search} onChange={filter(setSearch)} />
+          </label>
           <button
-            key={s}
-            className={activeStatusFilter === s ? commonStyles.tabActive : commonStyles.tab}
-            onClick={() => {
-              setActiveStatusFilter(s);
-              setCurrentPage(1);
-            }}
+            className={common.secondaryBtn}
+            disabled={q.isFetching}
+            onClick={() => q.refetch()}
           >
-            {s}
+            Refresh
           </button>
-        ))}
-      </div>
-
-      <div className={`${commonStyles.card} ${listing.card}`}>
-        <div className={listing.tableScroll}>
-          {isError ? (
-            <div className={listing.errorState}>
-              Unable to load records. <button onClick={() => refetch()}>Retry</button>
-            </div>
-          ) : (
-            <Table
-              columns={[selection.column, ...dynamicColumns]}
-              data={policies}
-              sortConfig={sortConfig}
-              onSort={(key) => {
-                setCurrentPage(1);
-                setSortConfig((prev) => ({
-                  key,
-                  direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-                }));
-              }}
-            />
-          )}
         </div>
-        {totalPages >= 1 && (
-          <div className={listing.paginationShell}>
+        {q.isLoading ? (
+          <p>Loading policies…</p>
+        ) : q.isError ? (
+          <p role="alert" className={styles.problem}>
+            Unable to load policies. <button onClick={() => q.refetch()}>Retry</button>
+          </p>
+        ) : (
+          <>
+            <div className={listing.tableScroll}>
+              <Table
+                columns={columns}
+                data={rows}
+                sortConfig={sort}
+                onSort={(key) => {
+                  setPage(1);
+                  setSort((prev) => ({
+                    key,
+                    direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+                  }));
+                }}
+              />
+            </div>
             <Pagination
-              currentPage={pageToShow}
-              totalPages={totalPages}
-              totalItems={filteredPolicies.length}
-              onPageChange={setCurrentPage}
+              currentPage={current}
+              totalPages={pages}
+              totalItems={filtered.length}
+              onPageChange={setPage}
               itemName="policies"
             />
-          </div>
+          </>
         )}
-      </div>
-
-      <Modal
-        isOpen={
-          isModalOpen && (selectedPolicy ? canAccess("policy.update") : canAccess("policy.create"))
-        }
-        onClose={() => {
-          setIsModalOpen(false);
-          setSelectedPolicy(null);
-        }}
-        title={selectedPolicy ? "Update Policy" : "Add New Policy"}
-        compact={!selectedPolicy}
-      >
-        <PolicyForm
-          key={selectedPolicy?._id?.$oid || selectedPolicy?._id || "new"}
-          editData={selectedPolicy}
-          onClose={() => {
-            setIsModalOpen(false);
-            setSelectedPolicy(null);
-          }}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ["policies"] })}
-        />
-      </Modal>
+      </section>
     </div>
   );
-};
-
-export default ManagePolicy;
+}

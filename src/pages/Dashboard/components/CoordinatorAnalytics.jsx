@@ -43,7 +43,7 @@ function CoordinatorTable({ title, subtitle, columns, rows = [], emptyMessage })
         <p className={styles.panelMessage}>{emptyMessage}</p>
       ) : (
         <div className={styles.coordinatorTableScroll}>
-          <table className={styles.coordinatorTable}>
+          <table data-admin-table className={styles.coordinatorTable}>
             <thead>
               <tr>
                 {columns.map((column) => (

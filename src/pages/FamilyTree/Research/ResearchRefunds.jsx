@@ -111,6 +111,15 @@ const ResearchRefunds = () => {
       queryClient.invalidateQueries({ queryKey: ["familyResearchRefunds"] }),
       queryClient.invalidateQueries({ queryKey: ["familyResearchRequests"] }),
       queryClient.invalidateQueries({ queryKey: ["familyResearchRequest", requestId] }),
+      ...[
+        "finance-overview",
+        "admin-ledger",
+        "admin-ledger-detail",
+        "admin-wallets",
+        "admin-wallet",
+        "admin-wallet-history",
+        "finance-reconciliation",
+      ].map((k) => queryClient.invalidateQueries({ queryKey: [k] })),
     ]);
   };
 

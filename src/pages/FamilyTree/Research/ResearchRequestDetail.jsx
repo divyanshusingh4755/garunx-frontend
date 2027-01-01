@@ -1,3 +1,5 @@
+import { usePermission } from "../../../hooks/usePermission";
+import axios from "../../../api/axiosInstance";
 import React, { useRef, useState } from "react";
 import { ArrowLeft, RefreshCw, Wallet } from "lucide-react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -55,6 +57,7 @@ const StatusValue = ({ status }) => formatStatus(status);
 
 const ResearchRequestDetail = () => {
   const { requestId } = useParams();
+  const { canAccess } = usePermission();
   const operationLock = useRef(false);
   const [activeTab, setActiveTab] = useState("Request Details");
   const navigate = useNavigate();
@@ -83,6 +86,27 @@ const ResearchRequestDetail = () => {
   const resultMember = request?.resultMemberId;
   const payment = request?.payment;
   const refund = request?.refund;
+  const walletTxId = getEntityId(refund?.walletTransactionId);
+  const ledger = useQuery({
+    queryKey: ["admin-ledger-detail", walletTxId],
+    enabled: canAccess("finance.ledger_read") && Boolean(walletTxId) && activeTab === "Refund",
+    retry: false,
+    queryFn: async () => (await axios.get(`/wallet/admin/transactions/${walletTxId}`)).data,
+  });
+  const tx = ledger.data?.data;
+  const matches =
+    tx &&
+    tx.type === "FAMILY_RESEARCH_REFUND" &&
+    tx.direction === "CREDIT" &&
+    tx.ownerRole === "USER" &&
+    Boolean(refund?.refundId) &&
+    tx.reference === refund.refundId &&
+    getEntityId(tx) === walletTxId &&
+    getEntityId(tx.familyResearchRequestId) === requestId &&
+    getEntityId(tx.ownerId) === getEntityId(customer) &&
+    typeof tx.amount === "number" &&
+    typeof refund?.amount === "number" &&
+    Math.abs(tx.amount - refund.amount) < 0.005;
 
   return (
     <div className={detailStyles.container}>
@@ -90,7 +114,8 @@ const ResearchRequestDetail = () => {
       <div className={commonStyles.header}>
         <h1 className={detailStyles.tableTitle}>Research Request Details</h1>
 
-        {request?.status === "CANCELLED" &&
+        {canAccess("family_research.refund") &&
+          request?.status === "CANCELLED" &&
           request?.payment?.status === "REFUND_PENDING" &&
           request?.refund?.status === "PENDING" && (
             <button
@@ -245,64 +270,87 @@ const ResearchRequestDetail = () => {
           </div>
           <div hidden={activeTab !== "Family Member"}>
             {/* --- 4. Related Family Member --- */}
-            <DetailSection>
-              <DetailField
-                label="Family Member Name"
-                value={
-                  <FamilyTreeLink to={getFamilyTreePath(treeOwner, relatedMember ?? null)}>
-                    {getEntityName(relatedMember)}
-                  </FamilyTreeLink>
-                }
-              />
+            <div className={detailStyles.detailsMainGrid}>
+              <DetailSection>
+                <DetailField
+                  label="Family Member Name"
+                  value={
+                    <FamilyTreeLink to={getFamilyTreePath(treeOwner, relatedMember ?? null)}>
+                      {getEntityName(relatedMember)}
+                    </FamilyTreeLink>
+                  }
+                />
 
-              <DetailField
-                label="Family Member ID"
-                value={
-                  <FamilyTreeLink to={getFamilyTreePath(treeOwner, relatedMember ?? null)}>
-                    {getEntityId(relatedMember)}
-                  </FamilyTreeLink>
-                }
-              />
+                <DetailField
+                  label="Family Member ID"
+                  value={
+                    <FamilyTreeLink to={getFamilyTreePath(treeOwner, relatedMember ?? null)}>
+                      {getEntityId(relatedMember)}
+                    </FamilyTreeLink>
+                  }
+                />
 
-              <DetailField
-                label="Relation To Tree Owner"
-                value={formatStatus(relatedMember?.relation)}
-              />
-              <DetailField label="Gender" value={relatedMember?.gender} />
-              <DetailField
-                label="Requested Relationship"
-                value={formatStatus(request.relationshipToMember)}
-              />
+                <DetailField
+                  label="Relation To Tree Owner"
+                  value={formatStatus(relatedMember?.relation)}
+                />
+                <DetailField label="Gender" value={relatedMember?.gender} />
+                <DetailField
+                  label="Requested Relationship"
+                  value={formatStatus(request.relationshipToMember)}
+                />
 
-              <DetailField
-                label="Member Status"
-                value={
-                  relatedMember?.isDeleted === true
-                    ? "Deleted"
-                    : relatedMember?.isDeleted === false
-                      ? "Active"
-                      : "Unavailable"
-                }
-              />
-            </DetailSection>
+                <DetailField
+                  label="Member Status"
+                  value={
+                    relatedMember?.isDeleted === true
+                      ? "Deleted"
+                      : relatedMember?.isDeleted === false
+                        ? "Active"
+                        : "Unavailable"
+                  }
+                />
+              </DetailSection>
+            </div>
           </div>
           <div hidden={activeTab !== "Payment"}>
             {/* --- 6. Payment Information --- */}
-            <DetailSection>
-              <DetailField
-                label="Payment Status"
-                value={<StatusValue status={payment?.status} />}
-              />
-              <DetailField label="Payment Provider" value={formatStatus(payment?.provider)} />
-              <DetailField
-                label="Research Amount"
-                value={formatAmount(request.amount, request.currency)}
-              />
-              <DetailField label="Payment Order ID" value={payment?.orderId} />
-              <DetailField label="Provider Payment ID" value={payment?.providerPaymentId} />
-              <DetailField label="Payment Method" value={formatStatus(payment?.paymentMethod)} />
-              <DetailField label="Paid On" value={formatDateTime(payment?.paidAt)} />
-            </DetailSection>
+            <div className={detailStyles.detailsMainGrid}>
+              <DetailSection>
+                <DetailField
+                  label="Payment Status"
+                  value={<StatusValue status={payment?.status} />}
+                />
+                <DetailField label="Payment Provider" value={formatStatus(payment?.provider)} />
+                <DetailField
+                  label="Research Amount"
+                  value={formatAmount(request.amount, request.currency)}
+                />
+                <DetailField label="Payment Order ID" value={payment?.orderId} />
+                <DetailField label="Provider Payment ID" value={payment?.providerPaymentId} />
+                <DetailField label="Payment Method" value={formatStatus(payment?.paymentMethod)} />
+                <DetailField label="Paid On" value={formatDateTime(payment?.paidAt)} />
+                <DetailField
+                  label="Reconciliation state"
+                  value={formatStatus(payment?.reconciliationState)}
+                />
+                <DetailField label="Order version" value={payment?.orderVersion} />
+                <DetailField
+                  label="Previous order IDs"
+                  value={payment?.previousOrderIds?.join(", ") || "—"}
+                />
+                <DetailField
+                  label="Last reconciliation"
+                  value={formatDateTime(payment?.reconciliationCheckedAt)}
+                />
+                {canAccess("finance.refund_read") && (
+                  <DetailField
+                    label="Payment incidents"
+                    value={<Link to="/payments/incidents">Review incidents</Link>}
+                  />
+                )}
+              </DetailSection>
+            </div>
           </div>
           <div hidden={activeTab !== "Research Actions"}>
             <div className={detailStyles.detailsMainGrid}>
@@ -370,27 +418,54 @@ const ResearchRequestDetail = () => {
             {!refund && <p>No refund information available.</p>}
             {/* --- 9. Refund Information --- */}
             {refund && (
-              <DetailSection>
-                <DetailField label="Refund ID" value={refund.refundId} />
-                <DetailField label="Refund Status" value={<StatusValue status={refund.status} />} />
-                <DetailField
-                  label="Refund Amount"
-                  value={formatAmount(refund.amount, request.currency)}
-                />
-                <DetailField label="Refund Reason" value={refund.reason} />
-                <DetailField label="Initiated By" value={getEntityId(refund.initiatedBy)} />
-                <DetailField label="Initiated On" value={formatDateTime(refund.initiatedAt)} />
-                <DetailField label="Processed By" value={getEntityId(refund.processedBy)} />
-                <DetailField label="Refunded On" value={formatDateTime(refund.refundedAt)} />
-                <DetailField
-                  label="Wallet Transaction ID"
-                  value={getEntityId(refund.walletTransactionId)}
-                />
+              <div className={detailStyles.detailsMainGrid}>
+                <DetailSection>
+                  <DetailField label="Refund ID" value={refund.refundId} />
+                  <DetailField
+                    label="Refund Status"
+                    value={<StatusValue status={refund.status} />}
+                  />
+                  <DetailField
+                    label="Refund Amount"
+                    value={formatAmount(refund.amount, request.currency)}
+                  />
+                  <DetailField label="Refund Reason" value={refund.reason} />
+                  <DetailField label="Initiated By" value={getEntityId(refund.initiatedBy)} />
+                  <DetailField label="Initiated On" value={formatDateTime(refund.initiatedAt)} />
+                  <DetailField label="Processed By" value={getEntityId(refund.processedBy)} />
+                  <DetailField label="Refunded On" value={formatDateTime(refund.refundedAt)} />
+                  <DetailField
+                    label="Wallet Transaction ID"
+                    value={
+                      walletTxId && canAccess("finance.ledger_read") ? (
+                        <Link to={`/payments/transactions/${walletTxId}`}>{walletTxId}</Link>
+                      ) : (
+                        walletTxId
+                      )
+                    }
+                  />
 
-                {refund.failureReason && (
-                  <DetailField label="Refund Failure Reason" value={refund.failureReason} />
-                )}
-              </DetailSection>
+                  {walletTxId && canAccess("finance.ledger_read") && activeTab === "Refund" && (
+                    <DetailField
+                      label="Wallet credit verification"
+                      value={
+                        ledger.isError
+                          ? "Unavailable — retry using the transaction link"
+                          : ledger.isFetching || !ledger.data
+                            ? "Checking…"
+                            : tx
+                              ? matches
+                                ? "Matched"
+                                : "Needs review"
+                              : "Unavailable"
+                      }
+                    />
+                  )}
+                  {refund.failureReason && (
+                    <DetailField label="Refund Failure Reason" value={refund.failureReason} />
+                  )}
+                </DetailSection>
+              </div>
             )}
           </div>
         </div>

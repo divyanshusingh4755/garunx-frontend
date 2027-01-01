@@ -9,6 +9,8 @@ export const routeAccess = Object.freeze({
   "/family-tree/trees/:treeOwnerId": navigationAccess["/family-tree/trees"],
   "/family-tree/research-requests/:requestId": navigationAccess["/family-tree/research-requests"],
   "/booking/:id": navigationAccess["/bookings"],
+  "/homepage-management/enquiries": ["user_query.read"],
+  "/bookings/review": ["booking.read"],
   "/services/add": ["service.read", "service.create"],
   "/services/:id": navigationAccess["/services"],
   "/locations/add": ["location.read", "location.create"],

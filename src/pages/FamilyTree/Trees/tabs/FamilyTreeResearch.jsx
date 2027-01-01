@@ -10,6 +10,7 @@ import { formatDate, formatStatus, formatAmount, getEntityId } from "../../Resea
 import commonStyles from "../../../../styles/manageLayout.module.css";
 import SearchInput from "../../../../components/UI/SearchInput/SearchInput";
 import useDebouncedSearch from "../../../../hooks/useDebouncedSearch";
+import styles from "../allFamilyTrees.module.css";
 
 const PAGE_LIMIT = 17;
 
@@ -172,34 +173,38 @@ const FamilyTreeResearch = ({ treeOwnerId, onViewMember }) => {
 
   return (
     <>
-      <div className={commonStyles.actions}>
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          onSearch={submitSearch}
-          ariaLabel="Search family tree research"
-          maxLength={120}
-        />
+      <div className={styles.researchToolbar}>
+        <div className={styles.researchSearch}>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            onSearch={submitSearch}
+            ariaLabel="Search family tree research"
+            maxLength={120}
+          />
+        </div>
 
-        <select
-          className="gx-select"
-          aria-label="Filter research status"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value);
-            setPage(1);
-          }}
-        >
-          {RESEARCH_STATUSES.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+        <div className={styles.researchFilter}>
+          <select
+            className="gx-select"
+            aria-label="Filter research status"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+          >
+            {RESEARCH_STATUSES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
         <button
           type="button"
-          className={commonStyles.secondaryBtn}
+          className={`${commonStyles.secondaryBtn} ${styles.researchRefresh}`}
           disabled={query.isFetching}
           onClick={() => query.refetch()}
         >
@@ -209,7 +214,7 @@ const FamilyTreeResearch = ({ treeOwnerId, onViewMember }) => {
       </div>
 
       <FamilyTreeTabState query={query} loadingText="Loading Research Requests...">
-        <div className={commonStyles.card}>
+        <div className={`${commonStyles.card} ${styles.familyDataTable}`}>
           <div className={commonStyles.responsiveTable}>
             <Table columns={columns} data={requests} loading={query.isFetching} />
           </div>

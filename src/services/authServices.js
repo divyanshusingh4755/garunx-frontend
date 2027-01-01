@@ -1,6 +1,7 @@
 import axiosInstance from "../api/axiosInstance";
 import AUTH_ENDPOINTS from "../api/endpoints/auth";
 import { toast } from "react-hot-toast";
+import { validResetGrant } from "../utils/adminRecovery.mjs";
 
 // Helper function to extract error messages
 const handleError = (error, defaultMsg) => {
@@ -110,10 +111,10 @@ export const registerUser = async (data) => {
   }
 };
 
-export const forgotPassword = async (email) => {
+const requestResetCode = async (endpoint, email) => {
   const tid = toast.loading("Requesting a verification code...");
   try {
-    const response = await axiosInstance.post(AUTH_ENDPOINTS.FORGOT_PASSWORD, {
+    const response = await axiosInstance.post(endpoint, {
       email: email.trim().toLowerCase(),
       role: "ADMIN",
     });
@@ -131,28 +132,27 @@ export const forgotPassword = async (email) => {
   }
 };
 
+export const forgotPassword = (email) => requestResetCode(AUTH_ENDPOINTS.FORGOT_PASSWORD, email);
+export const resendPasswordOtp = (email) => requestResetCode(AUTH_ENDPOINTS.RESEND_OTP, email);
+
 export const verifyOtp = async ({ email, otp }) => {
   const tid = toast.loading("Verifying OTP...");
   try {
     const response = await axiosInstance.post(AUTH_ENDPOINTS.VERIFY_OTP, {
-      email,
+      email: email.trim().toLowerCase(),
       otp,
+      role: "ADMIN",
     });
     const result = response.data;
     if (result?.success !== true) {
       throw new Error(result?.message || "Invalid or expired OTP");
     }
     const verified = result.data;
-    if (
-      verified?.role !== "ADMIN" ||
-      verified.isResetVerified !== true ||
-      typeof verified.userId !== "string" ||
-      !/^[a-f0-9]{24}$/i.test(verified.userId)
-    ) {
+    if (!validResetGrant(verified)) {
       throw new Error("Could not verify an administrator password reset. Please start over.");
     }
     toast.success("OTP verified! You can now reset password.", { id: tid });
-    return { success: true, data: { userId: verified.userId } };
+    return { success: true, data: { userId: verified.userId, resetToken: verified.resetToken } };
   } catch (error) {
     const message = handleError(error, "Invalid or expired OTP");
     toast.error(message, { id: tid });
@@ -160,12 +160,13 @@ export const verifyOtp = async ({ email, otp }) => {
   }
 };
 
-export const resetPassword = async ({ userId, newPassword }) => {
+export const resetPassword = async ({ userId, newPassword, resetToken }) => {
   const tid = toast.loading("Updating your password...");
   try {
     const response = await axiosInstance.post(AUTH_ENDPOINTS.RESET_PASSWORD, {
       userId,
       newPassword,
+      resetToken,
     });
     if (response.data?.success !== true) {
       throw new Error(response.data?.message || "Failed to reset password");

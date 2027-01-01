@@ -171,7 +171,6 @@ const ManageRoles = () => {
       name: key === "name" ? editValue : selectedRole.name,
       key: key === "key" ? editValue : selectedRole.key,
       description: key === "description" ? editValue : selectedRole.description,
-      permissions: selectedRole.permissions?.map((p) => p._id?.$oid || p._id || p.id || p) || [],
     };
     updateMutation.mutate(payload);
   };
@@ -373,20 +372,15 @@ const ManageRoles = () => {
                     <span style={{ color: "#888", fontSize: "14px" }}>No permissions assigned</span>
                   )}
                 </div>
-                <button
-                  onClick={() => setIsModalOpen(true)}
-                  style={{
-                    padding: "6px 12px",
-                    background: "#1089cb",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "4px",
-                    cursor: "pointer",
-                    fontSize: "13px",
-                  }}
-                >
-                  Manage Permissions
-                </button>
+                {canAccess("rbac.manage") && isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(true)}
+                    className={commonStyles.secondaryBtn}
+                  >
+                    Manage Permissions
+                  </button>
+                )}
               </div>
             </div>
           </div>

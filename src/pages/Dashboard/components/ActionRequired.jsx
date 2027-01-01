@@ -46,7 +46,9 @@ export default function ActionRequired({ query }) {
           </span>
           <div>
             <h2>Needs attention</h2>
-            <p>Review pending tasks and jump directly to management.</p>
+            <p>
+              Review pending tasks and jump directly to management. Booking categories may overlap.
+            </p>
           </div>
         </div>
         {!loading && (

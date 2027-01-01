@@ -119,7 +119,7 @@ export function useDashboardActions(enabled = true) {
   return useQuery({
     queryKey: ["dashboard", "actions", sessionKey, authorizedKeys],
 
-    queryFn: ({ signal }) => fetchDashboardActions(signal),
+    queryFn: ({ signal }) => fetchDashboardActions(signal, authorizedKeys),
 
     enabled: enabled && isReady && authorizedKeys.length > 0,
 

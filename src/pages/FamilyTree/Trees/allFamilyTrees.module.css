@@ -162,3 +162,129 @@
     width: auto;
   }
 }
+
+/* Research Requests toolbar */
+
+.researchToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+
+.researchSearch {
+  flex: 0 1 250px;
+  min-width: 0;
+}
+
+.researchSearch>div {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.researchSearch input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.researchFilter {
+  flex: 0 0 190px;
+  min-width: 0;
+}
+
+.researchFilter select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.researchRefresh {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Responsive layout */
+
+@media (max-width: 700px) {
+  .researchToolbar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .researchSearch {
+    flex: 1 1 100%;
+  }
+
+  .researchFilter {
+    flex: 1 1 160px;
+  }
+}
+
+/* Shared table spacing — Members, Linked Users, Research Requests */
+
+.familyDataTable {
+  margin-top: 0;
+  padding: 12px 16px;
+}
+
+.familyDataTable table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* Header: horizontal spacing only */
+.familyDataTable table thead th {
+  padding: 8px 16px !important;
+  height: auto !important;
+  vertical-align: middle;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Data rows: compact vertical spacing */
+.familyDataTable table tbody td {
+  padding: 8px 16px !important;
+  height: auto !important;
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+/* First and last columns */
+.familyDataTable table th:first-child,
+.familyDataTable table td:first-child {
+  padding-left: 16px !important;
+}
+
+.familyDataTable table th:last-child,
+.familyDataTable table td:last-child {
+  padding-right: 16px !important;
+}
+
+/* Row borders */
+.familyDataTable table tbody tr {
+  border-bottom: 1px solid #e9edf3;
+}
+
+.familyDataTable table tbody tr:last-child {
+  border-bottom: none;
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .familyDataTable {
+    padding: 10px 12px;
+  }
+
+  .familyDataTable table thead th,
+  .familyDataTable table tbody td {
+    padding: 8px 12px !important;
+  }
+}
